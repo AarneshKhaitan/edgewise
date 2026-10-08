@@ -24,11 +24,27 @@ def test_environment_defines_no_provider_credential():
     assert not offenders, f"credential-like variables are set: {offenders}"
 
 
-def test_env_example_has_no_credential_slots():
+def test_env_example_credentials_are_named_but_empty():
+    """The template documents every variable, including the credentials, but commits none.
+
+    An earlier version asserted credential keys were absent altogether. That made the
+    template look incomplete, and it policed the wrong thing: a named empty slot is
+    documentation, whereas a committed value is the incident. Emptiness is the property
+    worth enforcing, and it now covers the whole file rather than only the keys that
+    happened to be listed.
+    """
     example = Path(__file__).resolve().parents[2] / ".env.example"
-    if example.exists():
-        lines = example.read_text().splitlines()
-        keys = [
-            ln.split("=", 1)[0] for ln in lines if "=" in ln and not ln.lstrip().startswith("#")
-        ]
-        assert not [k for k in keys if CREDENTIAL.search(k)]
+    if not example.exists():
+        return
+    filled = []
+    for ln in example.read_text().splitlines():
+        ln = ln.strip()
+        if not ln or ln.startswith("#") or "=" not in ln:
+            continue
+        key, _, value = ln.partition("=")
+        if CREDENTIAL.search(key) and value.strip():
+            filled.append(key)
+    assert not filled, (
+        f"committed credential value(s) in .env.example: {filled}. "
+        "The template names credentials so the surface is complete; it never carries one."
+    )

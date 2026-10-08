@@ -127,7 +127,7 @@ Commit the lock in the same merge request. `scripts/check` installs with `--requ
 
 Add the field to `core/config.py` **and** the key to `src/backend/.env.example`, in the phase that reads it. An unused setting is a claim that something reads it.
 
-**No credential slot appears in `.env.example` before the phase that needs it.** An empty `EDGEWISE_LLM_API_KEY=` invites someone to fill it, and spend caps (D5) are not settled. Gitignoring `.env` prevents a repository leak, not uncapped spend.
+**`.env.example` lists every variable the project will require**, grouped by the phase that first reads it — `Settings` is `extra="ignore"`, so an unread key is harmless. Add your new key to the right phase block and to `core/config.py` together. **The credentials are named but must stay empty** until D5's provider-side cap exists; a test asserts no credential-like key in the template carries a value.
 
 ---
 

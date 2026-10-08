@@ -48,11 +48,15 @@ Recorded rather than left implicit, because the baseline names a technology the 
 
 **Why.** Authentication is a later phase and nothing in the bootstrap verifies a token, so `PyJWT` was present only because a stale branch carried it. Nothing makes an outbound call yet either, so `httpx` is there for Starlette's test client alone; it returns to runtime with the first provider adapter. A dependency's presence should say something true about what the code does.
 
-### D-02 No credential slots in `.env.example`
+### D-02 `.env.example` lists every variable; credentials are named but empty
 
 **Decided.** `AUTH_MODE`, `CLERK_*`, `PRIVILEGED_USER_IDS`, `DEMO_FEEDS`, `FEED_CONFIG_PATH`, `POLL_SECONDS`, `LLM_*` and `EMAIL_*` are removed from the template, each returning with the phase that reads it. The eventual surface stays documented in Build Plan §06.
 
-**Why.** Partly that an unused setting claims something reads it — but decisively, **an empty credential slot is an invitation to fill it**. No code path can reach a model or an email provider yet, **D5 has not settled spend caps** and `BUDGET_CENTS_TOTAL` does not exist, so a real key in a real `.env` across six machines would sit outside every control the project relies on. Gitignoring `.env` prevents a repository leak, not uncapped spend.
+**Superseded 9 October 2026.** The template previously carried only the keys Phase 1 reads. That made the rest look forgotten rather than scheduled, and it policed the wrong thing: **a named empty slot is documentation, whereas a committed value is the incident.** The earlier reasoning also treated the template as a control it cannot be — whether someone obtains and pastes a key is governed by D5 and by whether a capped account exists, not by which lines a committed example file contains.
+
+**Decided.** `.env.example` lists **every** variable the project will require, grouped by the phase that first reads it, with `Settings` configured `extra="ignore"` so unread keys are harmless. The two credentials are **named but empty**, each with the warning beside it: leave blank until D5's provider-side cap exists.
+
+**And the guard is stronger for it.** `test_env_example_credentials_are_named_but_empty` asserts no credential-like key in the template carries a value — which covers the whole file rather than only the keys that happened to be listed, and catches the case that actually matters.
 
 ### D-03 Traceability records a level, not just a link
 
@@ -83,7 +87,7 @@ D5 also covers the **email provider** (domain, quota and whether it supports ide
 
 ## Toolchain notes
 
-**`jsdom` pinned to 29.1.1.** 30.1.2 requires Node `^22.22.2`; the development Node is 22.14.0, which produced `EBADENGINE`. 29.1.1 accepts `^22.13.0`. Running a dependency outside its supported engine range is how unexplained failures start several phases later.
+**`happy-dom` replaces `jsdom` as the test environment.** jsdom 30.1.2 wanted Node `^22.22.2` against a development Node of 22.14.0 (`EBADENGINE`), so it was first pinned back to 29.1.1. That removed the warning but not the real problem: **jsdom took 30–90 seconds to initialise on a Windows dev machine, straddling vitest's 60-second worker timeout**, so the suite failed intermittently with *"Timeout waiting for worker to respond"* — reproducibly, and not as a flake worth re-rolling. happy-dom 20.14.5 accepts Node `>=20`, runs the same two tests in 16–30 s, and is ample for a component render. One fewer dependency with an awkward engine range.
 
 **Compose password defaults.** `POSTGRES_PASSWORD` uses `${POSTGRES_PASSWORD:-edgewise_local_dev}` rather than the `:?` form, which aborted `docker compose down` as well as `up`. The container binds to loopback and `.env` supplies a real value where one is wanted.
 

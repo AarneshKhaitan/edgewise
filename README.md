@@ -118,4 +118,4 @@ The five other processes run as `python -m app.workers.<ingest|dispatch|detect|e
 
 `/ready` reports Postgres as required and Redis as optional: with Redis stopped it answers `degraded` (200); with Postgres stopped it answers `unavailable` (503). `/health` never touches a dependency.
 
-Only `.env.example`, with empty values, is committed. It contains no model or email credential slot: nothing in Phase 1 can use one and spend caps are not settled.
+Only `.env.example` is committed, and it lists **every** variable the project will require, grouped by the phase that first reads it — unread keys are ignored, so the file is a map rather than a minimum. The model and email credentials are named but **must stay empty** until D5 settles the provider-side spend cap; a test asserts the committed template carries no credential value.
