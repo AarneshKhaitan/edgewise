@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from app.api.app import create_app
 from app.core.config import Settings
 
-pytestmark = pytest.mark.req("MON-01")
+pytestmark = pytest.mark.req("MON-01", level="foundation")
 
 
 def test_health_contract_with_no_dependencies():

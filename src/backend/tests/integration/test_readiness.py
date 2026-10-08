@@ -11,7 +11,7 @@ from app.core.config import Settings
 PG, RD = "postgres", "redis"
 
 
-pytestmark = pytest.mark.req("MON-01", "SEC-07")
+pytestmark = pytest.mark.req("MON-01", "SEC-07", level="foundation")
 
 
 def _client(*probes: Probe, deadline_ms: int = 500) -> TestClient:

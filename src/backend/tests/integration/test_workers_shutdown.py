@@ -12,7 +12,7 @@ WORKERS = ["ingest", "dispatch", "detect", "explain", "notify"]
 WIN = sys.platform == "win32"
 
 
-pytestmark = pytest.mark.req("OPS-01")
+pytestmark = pytest.mark.req("OPS-01", level="foundation")
 
 
 @pytest.mark.parametrize("name", WORKERS)

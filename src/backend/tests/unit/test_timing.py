@@ -6,7 +6,7 @@ import pytest
 from app.core.logging import configure_logging
 from app.core.timing import timed
 
-pytestmark = pytest.mark.req("PERF-08")
+pytestmark = pytest.mark.req("PERF-08", level="foundation")
 
 
 def test_timed_logs_duration_for_sync_and_async():

@@ -4,7 +4,7 @@ import pytest
 
 from app.core.shutdown import ShutdownSignal
 
-pytestmark = pytest.mark.req("OPS-01")
+pytestmark = pytest.mark.req("OPS-01", level="foundation")
 
 
 async def test_request_shutdown_releases_waiter():

@@ -9,7 +9,7 @@ from app.core.logging import configure_logging, correlation_id
 SECRET = "sk-test-SHOULDNOTAPPEAR"
 
 
-pytestmark = pytest.mark.req("OPS-01", "SEC-07")
+pytestmark = pytest.mark.req("OPS-01", "SEC-07", level="foundation")
 
 
 def _capture(fn):

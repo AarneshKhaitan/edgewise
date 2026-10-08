@@ -3,7 +3,7 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 
-pytestmark = pytest.mark.req("SEC-07")
+pytestmark = pytest.mark.req("SEC-07", level="foundation")
 
 
 def test_development_defaults(monkeypatch):

@@ -6,7 +6,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect
 
-pytestmark = [pytest.mark.requires_services, pytest.mark.req("DATA-01")]
+pytestmark = [pytest.mark.requires_services, pytest.mark.req("DATA-01", level="foundation")]
 
 ROOT = Path(__file__).resolve().parents[2]
 

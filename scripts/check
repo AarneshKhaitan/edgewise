@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Interim local gate (Phase 1 plan, section 2 / check 10). NOT a CI pipeline: it proves
 # this machine passed, not that a clean checkout does. Attach its output to the MR.
-# Usage: scripts/check [--with-services]   (starts Postgres/Redis via Compose)
+# Usage: scripts/check [--with-services] [--with-linux-shutdown]
+#   --with-services        start Postgres/Redis via Compose
+#   --with-linux-shutdown  run the SIGTERM shutdown test in a Linux container (plan check 6)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 BACKEND="$ROOT/src/backend"
 fail() { echo "CHECK FAILED: $*" >&2; exit 1; }
+has_flag() { for a in "$@"; do [ "$a" = "$FLAG" ] && return 0; done; return 1; }
+flag() { FLAG="$1"; shift; has_flag "$@"; }
 
 echo "== host: $(hostname) | $(uname -s) | $(date -u +%Y-%m-%dT%H:%M:%SZ) | git $(git rev-parse --short HEAD)"
 
@@ -34,7 +38,7 @@ if [ -d "$BACKEND/app" ]; then
   "$VPY" -m ruff format --check .
 
   # 4. Optional services
-  if [ "${1:-}" = "--with-services" ]; then
+  if flag --with-services "$@"; then
     : "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
     (cd "$ROOT" && docker compose up -d --wait)
     export EDGEWISE_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5432/postgres"
@@ -60,6 +64,24 @@ fi
 if [ -f src/frontend/package.json ]; then
   # --script-shell: npm's default cmd.exe shell cannot find node when started from Git Bash on Windows.
   (cd src/frontend && npm ci --no-audit --no-fund     && npm --script-shell="$(command -v bash)" test     && npm --script-shell="$(command -v bash)" run build)
+fi
+
+# 8. Linux SIGTERM shutdown (plan check 6). The worker test selects CTRL_BREAK_EVENT on
+#    Windows and SIGTERM elsewhere; only the Linux branch is the production path under
+#    Compose, so it cannot be evidenced from a Windows host alone. Opt-in: needs Docker
+#    and pulls python:3.11-slim.
+if flag --with-linux-shutdown "$@"; then
+  echo "== linux SIGTERM shutdown in python:3.11-slim"
+  # MSYS_NO_PATHCONV: Git Bash rewrites the container path /w into W:/ otherwise.
+  # --pull=never: pull the image first (docker pull python:3.11-slim); Docker Desktop's
+  #   credential helper is not on PATH under Git Bash, so a pull from here fails.
+  MSYS_NO_PATHCONV=1 docker run --rm --pull=never     -e PYTHONDONTWRITEBYTECODE=1 -e EDGEWISE_ENVIRONMENT=development     -v "$ROOT/src/backend:/w" -w /w python:3.11-slim bash -euc '
+      pip install --quiet uv
+      uv pip install --system --quiet --require-hashes --no-deps -r requirements.lock
+      python -m pytest tests/integration/test_workers_shutdown.py -ra
+    ' || fail "linux SIGTERM shutdown"
+else
+  echo "!! linux SIGTERM shutdown NOT verified (plan check 6 is partial): run scripts/check --with-linux-shutdown"
 fi
 
 echo "== scripts/check: ALL PASSED (local run, not a pipeline)"

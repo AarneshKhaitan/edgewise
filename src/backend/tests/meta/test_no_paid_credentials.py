@@ -16,7 +16,7 @@ CREDENTIAL = re.compile(
 )
 
 
-pytestmark = pytest.mark.req("SEC-07")
+pytestmark = pytest.mark.req("SEC-07", level="foundation")
 
 
 def test_environment_defines_no_provider_credential():

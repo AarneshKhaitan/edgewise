@@ -2,7 +2,7 @@ import socket
 
 import pytest
 
-pytestmark = pytest.mark.req("SEC-07")
+pytestmark = pytest.mark.req("SEC-07", level="foundation")
 
 
 def test_non_loopback_connection_is_blocked():

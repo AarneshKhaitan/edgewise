@@ -26,8 +26,11 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 markers = [
   "requires_services: needs Postgres or Redis",
-  "req: requirement ids a test evidences (traceability matrix, QP M11)",
+  "req(*ids, level): requirement ids a test evidences, and whether it covers them\n    or only builds their foundation. level is mandatory (traceability matrix, QP M11)",
 ]
 
 [tool.ruff]
 line-length = 100
+# Explicit, not inferred: this is what rejects 3.12-only syntax (PEP 695 generics,
+# itertools.batched) written on a machine that happens to have 3.12 installed.
+target-version = "py311"
