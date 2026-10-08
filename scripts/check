@@ -43,6 +43,18 @@ if [ -d "$BACKEND/app" ]; then
     (cd "$ROOT" && docker compose up -d --wait)
     export EDGEWISE_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5432/postgres"
     export EDGEWISE_REDIS_URL="redis://127.0.0.1:6379/0"
+    # Compose healthchecks run INSIDE the container, so `up --wait` reports healthy even when
+    # the host cannot reach the published port -- a container left over from a port conflict
+    # runs fine and publishes nothing. Without this, the suite spends minutes timing out and
+    # then fails somewhere misleading. Assert host reachability here, where the cause is obvious.
+    for hostport in 127.0.0.1:5432 127.0.0.1:6379; do
+      "$VPY" - "$hostport" <<'PROBE' || fail "service not reachable from the host at $hostport (is a stale container publishing no ports? try: docker compose down)"
+import socket, sys
+host, port = sys.argv[1].split(":")
+with socket.create_connection((host, int(port)), timeout=3):
+    pass
+PROBE
+    done
   fi
   if [ -z "${EDGEWISE_DATABASE_URL:-}" ]; then
     echo "!! requires_services tests will be SKIPPED (no services): run scripts/check --with-services for full evidence"

@@ -6,6 +6,8 @@ Phase plans are working documents and are not committed, so decisions taken whil
 
 ---
 
+**B3 is approved** as of 9 October 2026, covering B3.1 to B3.3 below.
+
 ## B3 — Infrastructure
 
 ### B3.1 Python 3.11, pinned to 3.11.0
@@ -16,7 +18,7 @@ Phase plans are working documents and are not committed, so decisions taken whil
 
 **What it costs, and the mitigation.** 3.12 adds syntax that would pass on a teammate's machine and fail on the pinned toolchain — PEP 695 generics (`def f[T]()`), `itertools.batched`, `typing.override`. Since other team members may have 3.12 or later installed, this is a live risk rather than a theoretical one, so **`[tool.ruff] target-version = "py311"` is set explicitly** rather than inferred, and lint rejects that syntax before it reaches anyone else. `scripts/check` additionally refuses to run on an interpreter other than the pinned version.
 
-**Open.** `3.11.0` is the original October 2022 release; later 3.11.x patches carry security fixes. Moving the pin forward is recommended when convenient and does not change this decision. **Kelvin's sign-off outstanding.**
+**Approved** 9 October 2026. `3.11.0` is the original October 2022 release; later 3.11.x patches carry security fixes, so moving the pin forward is recommended when convenient and does not change this decision.
 
 ### B3.2 Plain PostgreSQL, not TimescaleDB
 

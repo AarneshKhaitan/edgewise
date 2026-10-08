@@ -15,6 +15,13 @@ EDGEWISE ingests live odds/prices from multiple public markets, detects statisti
 | Bernard Iskandar | Front-end Developer |
 | Kelvin Lek Teng Chee | Release Engineer / Manager |
 
+## Where to start
+
+- **Running it** — *Getting started*, below.
+- **Changing it** — [`docs/design/DEVELOPING.md`](docs/design/DEVELOPING.md): how the code is laid out, where a change goes, how to add an endpoint, a migration, a worker, a test or a dependency, and the conventions that will otherwise bite you.
+- **Submitting it** — [`CONTRIBUTING.md`](CONTRIBUTING.md): the branch, commit, review and approval cycle, which is graded.
+- **Why it is built this way** — [`docs/design/EDGEWISE_Build_Plan.md`](docs/design/EDGEWISE_Build_Plan.md), and [`docs/quality/DECISIONS.md`](docs/quality/DECISIONS.md) for approved decisions.
+
 ## Repository structure
 
 ```
@@ -63,7 +70,10 @@ The project has no registered CI runner yet, so the gate is a committed script w
 scripts/bootstrap          # once per clone: installs the pre-push hook
 scripts/check              # install from the lock, lint, tests, traceability matrix
 scripts/check --with-services   # also starts Postgres and Redis via Docker Compose
+scripts/check --with-linux-shutdown   # runs the SIGTERM shutdown test in a Linux container
 ```
+
+`--with-linux-shutdown` needs the image pulled first (`docker pull python:3.11-slim`): Docker Desktop's credential helper is not on PATH under Git Bash, so the script uses `--pull=never`.
 
 `scripts/check` installs only from `src/backend/requirements.lock` (it fails on a hash mismatch), asserts that no provider credential is set in your shell, and writes the generated requirements traceability matrix to `src/backend/build/traceability.md`. The `pre-push` hook runs it before each push; `git push --no-verify` skips it, because the hook is a prompt and the merge request evidence is the gate.
 
