@@ -1,0 +1,7 @@
+# Requirements Phase 1 commits to evidence (foundation only; see the phase plan, section 1).
+# The traceability run fails when any of these has no collected test.
+OPS-01
+SEC-07
+DATA-01
+PERF-08
+MON-01
