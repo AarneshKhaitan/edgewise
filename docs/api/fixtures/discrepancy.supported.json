@@ -1,0 +1,55 @@
+{
+  "id": "d-1006",
+  "event": "Synthetic FC v Example United",
+  "outcome": "Synthetic FC to win",
+  "venues": [
+    {
+      "venue": "venue-a",
+      "price": 0.62,
+      "observed_at": "2026-10-08T14:20:55.000000Z",
+      "freshness_seconds": 14
+    },
+    {
+      "venue": "venue-b",
+      "price": 0.55,
+      "observed_at": "2026-10-08T14:20:58.000000Z",
+      "freshness_seconds": 11
+    }
+  ],
+  "divergence": 0.07,
+  "observed_at": "2026-10-08T14:20:58.000000Z",
+  "explanation_state": "done",
+  "classification": "supported",
+  "attribution": {
+    "category": "team news",
+    "confidence": 0.74,
+    "candidates": [
+      {
+        "category": "team news",
+        "selected": true,
+        "rationale": "Lineup report preceded the move on venue-a."
+      },
+      {
+        "category": "liquidity",
+        "selected": false,
+        "rationale": "Volume did not change materially."
+      },
+      {
+        "category": "stale quote",
+        "selected": false,
+        "rationale": "Both quotes were fresh."
+      }
+    ],
+    "rationale": "A starting-lineup report was first observed before the divergence opened.",
+    "limitations": "Single source; availability time estimated.",
+    "evidence": [
+      {
+        "id": 1,
+        "summary": "Synthetic lineup announcement",
+        "source_url": "https://example.invalid/lineup",
+        "published_at": "2026-10-08T14:00:00.000000Z",
+        "first_observed_at": "2026-10-08T14:05:00.000000Z"
+      }
+    ]
+  }
+}

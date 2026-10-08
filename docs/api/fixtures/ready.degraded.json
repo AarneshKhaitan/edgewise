@@ -1,0 +1,14 @@
+{
+  "status": "degraded",
+  "dependencies": {
+    "postgres": {
+      "class": "required",
+      "state": "up"
+    },
+    "redis": {
+      "class": "optional",
+      "state": "down"
+    }
+  },
+  "checked_at": "2026-10-08T14:21:09.250000Z"
+}
