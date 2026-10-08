@@ -45,3 +45,12 @@ EDGEWISE ingests live odds/prices from multiple public markets, detects statisti
 ### File naming
 
 Documents are named `EDGEWISE_<Document>_v<version>.<ext>`, for example `EDGEWISE_SRS_v1.8.docx`. Per-lab records are named `EDGEWISE_Lab<N>_<Document>.<ext>`. File names do not include author names or spaces.
+
+### What must never be committed
+
+- `graphify-out/` and any other Graphify-generated file. It holds full copies of submitted documents and is ignored in `.gitignore`; do not force-add it.
+- Secrets: `.env` files, API keys, tokens and credentials. Only `.env.example`, with empty values, is committed.
+- Provider data obtained under paid or restricted terms.
+- Build and environment output: `.venv/`, `node_modules/`, `dist/` and `__pycache__/`.
+
+Stage specific paths with `git add <path>`; do not use `git add -A` or `git add .`.
