@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Interim local gate (Phase 1 plan, section 2 / check 10). NOT a CI pipeline: it proves
+# this machine passed, not that a clean checkout does. Attach its output to the MR.
+# Usage: scripts/check [--with-services]   (starts Postgres/Redis via Compose)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT="$PWD"
+BACKEND="$ROOT/src/backend"
+fail() { echo "CHECK FAILED: $*" >&2; exit 1; }
+
+echo "== host: $(hostname) | $(uname -s) | $(date -u +%Y-%m-%dT%H:%M:%SZ) | git $(git rev-parse --short HEAD)"
+
+# 1. No provider/paid credential in this shell (SEC-07; defence in depth with the meta test).
+if env | grep -Ei '^(ANTHROPIC|OPENAI|EDGEWISE_(LLM|EMAIL))[A-Z_]*(KEY|TOKEN|SECRET)=.+' >/dev/null; then
+  fail "a provider credential is set in this shell"
+fi
+
+if [ -d "$BACKEND/app" ]; then
+  PYVER="$(cat .python-version)"
+  PY=python
+  echo "== python: $($PY -V) (pinned $PYVER)"
+  [ "$($PY -V 2>&1)" = "Python $PYVER" ] || fail "python is not the pinned $PYVER (see .python-version)"
+
+  # 2. Install from the committed lock only; fails on a hash mismatch or missing pin.
+  $PY -m pip install --quiet uv
+  [ -d "$BACKEND/.venv" ] || $PY -m uv venv "$BACKEND/.venv"
+  VPY="$BACKEND/.venv/bin/python"; [ -x "$VPY" ] || VPY="$BACKEND/.venv/Scripts/python.exe"
+  $PY -m uv pip install --quiet --python "$VPY" --require-hashes --no-deps -r "$BACKEND/requirements.lock"
+  $PY -m uv pip check --python "$VPY"
+
+  cd "$BACKEND"
+  # 3. Lint
+  "$VPY" -m ruff check .
+  "$VPY" -m ruff format --check .
+
+  # 4. Optional services
+  if [ "${1:-}" = "--with-services" ]; then
+    : "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
+    (cd "$ROOT" && docker compose up -d --wait)
+    export EDGEWISE_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@localhost:5432/postgres"
+    export EDGEWISE_REDIS_URL="redis://localhost:6379/0"
+  fi
+  if [ -z "${EDGEWISE_DATABASE_URL:-}" ]; then
+    echo "!! requires_services tests will be SKIPPED (no services): run scripts/check --with-services for full evidence"
+  fi
+
+  # 5. Tests + generated traceability matrix (QP M11)
+  "$VPY" -m pytest -ra
+  echo "== traceability matrix"; cat build/traceability.md
+  cd "$ROOT"
+fi
+
+# 6. Contract (MR-C)
+if [ -f docs/api/openapi.yaml ]; then
+  VPY="$BACKEND/.venv/bin/python"; [ -x "$VPY" ] || VPY="$BACKEND/.venv/Scripts/python.exe"
+  "$VPY" scripts/check_contract.py
+fi
+
+# 7. Frontend (MR5)
+if [ -f src/frontend/package.json ]; then
+  (cd src/frontend && npm ci --no-audit --no-fund && npm test && npm run build)
+fi
+
+echo "== scripts/check: ALL PASSED (local run, not a pipeline)"

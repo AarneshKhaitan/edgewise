@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# One-time setup per clone: install the committed pre-push hook.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+chmod +x scripts/check scripts/hooks/pre-push scripts/bootstrap 2>/dev/null || true
+git config core.hooksPath scripts/hooks
+echo "pre-push hook installed (core.hooksPath=scripts/hooks)"

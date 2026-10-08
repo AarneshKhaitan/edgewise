@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Prompt, not a gate: skip with `git push --no-verify`. The MR evidence is the gate.
+exec "$(git rev-parse --show-toplevel)/scripts/check"

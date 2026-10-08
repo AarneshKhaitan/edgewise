@@ -54,3 +54,19 @@ Documents are named `EDGEWISE_<Document>_v<version>.<ext>`, for example `EDGEWIS
 - Build and environment output: `.venv/`, `node_modules/`, `dist/` and `__pycache__/`.
 
 Stage specific paths with `git add <path>`; do not use `git add -A` or `git add .`.
+
+## Local checks (interim, not CI)
+
+The project has no registered CI runner yet, so the gate is a committed script whose output is attached to every merge request. Run it from the repository root in Git Bash (Windows) or any POSIX shell:
+
+```
+scripts/bootstrap          # once per clone: installs the pre-push hook
+scripts/check              # install from the lock, lint, tests, traceability matrix
+scripts/check --with-services   # also starts Postgres and Redis via Docker Compose
+```
+
+`scripts/check` installs only from `src/backend/requirements.lock` (it fails on a hash mismatch), asserts that no provider credential is set in your shell, and writes the generated requirements traceability matrix to `src/backend/build/traceability.md`. The `pre-push` hook runs it before each push; `git push --no-verify` skips it, because the hook is a prompt and the merge request evidence is the gate.
+
+A local run proves that *your machine* passed. It is not a pipeline and must not be described as one. When a runner exists, CI will invoke the same script.
+
+The Python toolchain is pinned in `.python-version`; `scripts/check` stops if your `python` differs.
