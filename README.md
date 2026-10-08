@@ -68,10 +68,22 @@ The project has no registered CI runner yet, so the gate is a committed script w
 
 ```
 scripts/bootstrap          # once per clone: installs the pre-push hook
-scripts/check              # install from the lock, lint, tests, traceability matrix
-scripts/check --with-services   # also starts Postgres and Redis via Docker Compose
-scripts/check --with-linux-shutdown   # runs the SIGTERM shutdown test in a Linux container
+scripts/check --changed    # fast path, what the pre-push hook runs
+scripts/check              # every block that needs no Docker
+scripts/check --with-services --with-linux-shutdown   # full merge-request evidence
 ```
+
+**Two levels, because the full gate is minutes and most pushes do not need it.**
+
+`--changed` runs only the blocks the branch touches, and the frontend reinstalls
+dependencies only when `package-lock.json` has moved. On this machine `npm ci` was
+105 s of the gate and pure waste when the lock had not changed; a docs-only push now
+runs in seconds. The `pre-push` hook uses this level.
+
+The full invocation is what a merge request needs, and only it may be described as all
+checks having run. Any other invocation prints **PASSED WITH CHECKS NOT RUN** and lists
+what it skipped. Run the full one before requesting review, and after any backend or
+Compose change.
 
 `--with-linux-shutdown` needs the image pulled first (`docker pull python:3.11-slim`): Docker Desktop's credential helper is not on PATH under Git Bash, so the script uses `--pull=never`.
 

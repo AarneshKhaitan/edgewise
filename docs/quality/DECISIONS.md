@@ -40,13 +40,29 @@ Recorded rather than left implicit, because the baseline names a technology the 
 
 ---
 
+## B14 — Dependency and configuration scope
+
+**Approved** 9 October 2026. Propagated into Build Plan §05 and §06 and recorded in the §25 change register, because an approved change belongs in the baselined document and not only here.
+
+**Decided.** Three things, which together replace the phase-by-phase approach D-01 and D-02 set out:
+
+1. **Every dependency is installed and locked up front**, declared in phase-grouped extras — `explain` (anthropic, langgraph), `evaluate` (polars), and respx and time-machine under `dev`. The lock compiles with `--all-extras`, so the whole set installs and the gate runs against it: **83 packages, 59 s cold**, cached thereafter.
+2. **`.env.example` lists every variable the project will require**, grouped by the phase that first reads it. See D-02.
+3. **happy-dom replaces jsdom** as the test environment. See the toolchain notes.
+
+**Why.** A new teammate installs once rather than fighting dependencies at each phase boundary, which matters more than usual with no CI and six machines. The signal the earlier rule protected — *which phase does this belong to* — is preserved by the extras grouping rather than by withholding the install, so the manifest still records it.
+
+**What it costs.** An installed package no longer implies the code uses it, so `pyproject.toml` is the record of intent and the import graph is the record of use. The two can now disagree, and reviewers should read the group a dependency sits in rather than its mere presence.
+
 ## Dependency and configuration scope
 
-### D-01 `PyJWT` removed; `httpx` is a dev dependency
+### D-01 `PyJWT` removed; `httpx` is a dev dependency — *partly superseded by B14*
 
 **Decided.** The manifest inherited from `origin/backend` is **filtered**, not adopted. `PyJWT[crypto]` is removed; `httpx` moves to the dev extra.
 
-**Why.** Authentication is a later phase and nothing in the bootstrap verifies a token, so `PyJWT` was present only because a stale branch carried it. Nothing makes an outbound call yet either, so `httpx` is there for Starlette's test client alone; it returns to runtime with the first provider adapter. A dependency's presence should say something true about what the code does.
+**Why.** Authentication is a later phase and nothing in the bootstrap verifies a token, so `PyJWT` was present only because a stale branch carried it. Nothing makes an outbound call yet either, so `httpx` is there for Starlette's test client alone; it returns to runtime with the first provider adapter.
+
+**Superseded in part by B14.** The wider rule this rested on — add a dependency only in the phase that uses it — no longer holds: every dependency is now installed and locked up front, so a new teammate installs once. What survives is the *record*: `[project.optional-dependencies]` groups them by phase (`explain`, `evaluate`, `dev`), so the manifest still says what belongs where even though everything installs. `PyJWT` stays out until Phase 10 writes the verification it is for.
 
 ### D-02 `.env.example` lists every variable; credentials are named but empty
 
@@ -84,6 +100,22 @@ What has to exist before the first paid call, in this order:
 D5 also covers the **email provider** (domain, quota and whether it supports idempotency — unresolved, and until it is tested this plan does not claim duplicate-free handoff) and **hosting and storage** before any deployment.
 
 **CI never holds a paid credential**, whatever D5 settles. `scripts/check` asserts none is set in the shell and the suite blocks non-loopback connections; the control that matters is that no credential exists where tests run.
+
+## Governance: phase plans are not committed
+
+**Decided.** `docs/design/phases/` is gitignored. Phase plans are working documents; they are drafted, reviewed in conversation, and superseded.
+
+**The obligation that creates.** A plan that is not in the repository cannot be reviewed through the graded merge-request process, so nothing binding may live only there. Everything that governs implementation is tracked:
+
+| Binding content | Tracked in |
+| --- | --- |
+| Decisions, their reasoning and what they supersede | this file |
+| Scope, exclusions, exit criteria and their evidence | `docs/testing/PHASE-0N-ACCEPTANCE.md` |
+| Architecture and the design being implemented | `docs/design/EDGEWISE_Build_Plan.md` |
+| Approved changes to the baseline | Build Plan §25 change register |
+| How to work in the repository | `CONTRIBUTING.md`, `docs/design/DEVELOPING.md` |
+
+**The reviewer's alternative was to commit the plans**, which is also coherent and arguably simpler. It was not chosen: the plans carry conversational revision history and superseded reasoning that would need curating before each merge request, and the acceptance record is what a reviewer actually needs. The cost is this table — if a binding rule ever exists only in an untracked plan, the policy has been broken rather than merely bent.
 
 ## Toolchain notes
 

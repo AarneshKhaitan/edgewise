@@ -7,7 +7,17 @@ The submitted **UCM v1.8**, **SRS v1.8**, **Quality Plan v0.10** and the baselin
 ## The cycle
 
 1. **Branch** from the latest `origin/main`, short-lived, named `<type>/<scope>` — `feat/`, `fix/`, `chore/`, `ci/`, `docs/`. Never commit or push to `main`. If your work depends on an unmerged branch, say so in the merge request.
-2. **Commit** coherent, reviewable steps with descriptive messages. Stage specific paths — `git add <path>`, never `git add -A` or `git add .`. Run `scripts/check` before pushing; the `pre-push` hook does it for you.
+2. **Commit** coherent, reviewable steps with descriptive messages. Stage specific paths — `git add <path>`, never `git add -A` or `git add .`. Run the checks before pushing; the `pre-push` hook runs the fast level for you.
+
+| Level | Command | When |
+| --- | --- | --- |
+| **Fast** | `scripts/check --changed` | Every push. The hook. Only the blocks your branch touches |
+| **Full** | `scripts/check --with-services --with-linux-shutdown` | Before requesting review, and after any backend or Compose change |
+
+Only the full invocation may be described as all checks having run; anything else says
+**PASSED WITH CHECKS NOT RUN** and lists what it skipped. `git push --no-verify` skips
+the hook: acceptable in a documented emergency, and then run the fast level by hand
+before opening the merge request.
 3. **Open a merge request** targeting `main`. See the checklist below. Use draft status while it is unfinished.
 4. **Get a substantive peer review**, and the release manager's approval. Keep comments, revisions, follow-up commits and check results in the merge request; resolve blocking threads and rerun affected checks. **Do not self-approve**, and do not merge around a failing check — the review trail is the evidence, so an unreviewed merge costs marks even when the code is right.
 5. **Merge** only after the required reviews, the release manager's approval and passing checks: the CI pipeline where a runner is available, otherwise `scripts/check` output attached to the merge request and identified as a local run on a named machine. **A local run is never described as a pipeline.** Do not force-push away reviewed history or squash unrelated work into one merge request. If GitLab cannot enforce an approval setting, record the manual approval in the merge request before merging.

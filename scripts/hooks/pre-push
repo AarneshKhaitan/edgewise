@@ -1,3 +1,11 @@
 #!/usr/bin/env bash
-# Prompt, not a gate: skip with `git push --no-verify`. The MR evidence is the gate.
-exec "$(git rev-parse --show-toplevel)/scripts/check"
+# Fast path. --changed runs only the blocks this branch touches, and the frontend
+# reinstalls dependencies only when package-lock.json has moved. Seconds on a docs or
+# backend-only push, where running everything was minutes.
+#
+# A prompt, not a gate: skip with `git push --no-verify`, and if you do, run it manually
+# before opening the merge request. The merge-request evidence is the gate, and this is
+# deliberately NOT that evidence. Before requesting review, and after any backend or
+# Compose change, run and attach:
+#     scripts/check --with-services --with-linux-shutdown
+exec "$(git rev-parse --show-toplevel)/scripts/check" --changed

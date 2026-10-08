@@ -180,19 +180,19 @@ edgewise/
 
 | Layer | Choice | Status |
 | --- | --- | --- |
-| Runtime | Python 3.12 | `pyproject.toml` declares **`>=3.12`, not an exact pin** — CI and development must fix one explicit toolchain |
+| Runtime | **Python 3.11**, pinned to 3.11.0 in `.python-version` | **Baselined under B3** (9 Oct 2026), superseding the 3.12 proposal: nothing in the stack needs 3.12, and 3.11 is the installed toolchain. `requires-python = ">=3.11"`; Ruff `target-version = "py311"` rejects 3.12-only syntax |
 | API · data access | FastAPI 0.141 · SQLAlchemy 2.0 + psycopg 3 (async) | Pinned; nothing written. **Pin held through G3a** — see below |
 | Database | PostgreSQL 16, **unpartitioned** | Proposed |
-| Migrations | Alembic | **Missing from lockfile** |
-| LLM client | `anthropic` (official SDK) | **Missing from lockfile** |
+| Migrations | Alembic | **Installed and locked** |
+| LLM client | `anthropic` (official SDK) | **Installed and locked** under the `explain` extra; no call site until Phase 9 |
 | Queue · optional detector projection | Redis Streams 7; projection added only after a measured need | Proposed |
-| Graph | LangGraph — deterministic pipeline, model calls via the SDK | **Missing** |
-| Bulk analytics | Polars — **optional** replay acceleration, behind parity tests (§13) | **Missing** |
+| Graph | LangGraph — deterministic pipeline, model calls via the SDK | **Installed and locked** under the `explain` extra |
+| Bulk analytics | Polars — **optional** replay acceleration, behind parity tests (§13) | **Installed and locked** under the `evaluate` extra |
 | Auth | Clerk + PyJWT/JWKS | Env keys present; nothing written |
 | Frontend | React 19 + Vite + TypeScript + TanStack Query | Proposed |
 | Email | provider TBD | **Open — D5** |
-| CI | GitLab CI + uv | To build |
-| Tests | pytest · pytest-asyncio · respx · time-machine · Ruff · Vitest · Playwright | To build |
+| CI | **Interim: `scripts/check` with a `pre-push` hook.** GitLab CI + uv when a runner exists | **Baselined under B3** — the project has no registered runner, so `.gitlab-ci.yml` is deferred and the gate is a committed script whose output is attached to each MR, labelled a local run and never called a pipeline |
+| Tests | pytest · pytest-asyncio · respx · time-machine · Ruff · Vitest · **happy-dom** · Playwright | Installed and locked; Playwright not yet used. happy-dom replaces jsdom (B14) |
 
 **The FastAPI pin is held deliberately, not by neglect.** 0.142.2 is the current release; the lockfile pins 0.141. Nothing in G3a or G3b touches FastAPI — the integrity layer is schema, triggers and privilege — so bumping now buys nothing and moves a variable during the only period where the foundations must be stable. The pin is reviewed at **G4**, with a compatibility run of T01/T07/T09 before it changes, and the decision recorded either way. A maintenance item, not a defect.
 
@@ -256,6 +256,8 @@ EDGEWISE_SESSION_LEASE_SECONDS  run/worker lease, drives §07 recovery
 ```
 
 Per-provider cadence, freshness and comparability rules live in the file at `EDGEWISE_FEED_CONFIG_PATH`, versioned in the repo, because B2 sets them from measurement rather than code.
+
+**Amended by B14.** `.env.example` lists **every** variable above, grouped by the phase that first reads it, with `Settings` configured `extra="ignore"` so an unread key is inert. The two credentials are named but must stay empty until D5 settles the provider-side spend cap. The rule that an unused setting claims something reads it still governs `core/config.py`, where a `Settings` field is added only by the phase that reads it.
 
 ```yaml
 # docker-compose.yml — services only; the app runs on the host for fast reload
@@ -858,6 +860,7 @@ Approval **and baselining** precede any implementation relying on the change.
 | B11 | Session-scoped operation. **Boundary:** G3a primitives and G1b-syn fixtures do not depend on it; G1b-real does (§18) | SRS §5.4, UC5 trigger, UC10 wording, PERF-02/03 cycle, QP-W1, QP-F1, T04 |
 | B12 | Notification session-scoping and the three clocks | UC13, FR-11, RES-03, DATA-03, OUT-04, QP-N1, QP M8, T10 |
 | **B13** | **Provider quota disposition** — whether the ≥3-venue commitment survives the 500-credit free tier, and at what cost | PERF-02, SCAL-01, SRS §2 claims, UC5, QP-F1, B1 topology, budget |
+| **B14** | **Dependency and configuration scope**: every dependency installed and locked up front in phase-grouped extras, rather than added per phase; `.env.example` lists every variable the project will require, with credentials named but empty; happy-dom replaces jsdom | §05 stack statuses, §06 configuration surface, Phase 1 plan §3/§4.3, DECISIONS D-01/D-02 |
 | — | GitLab corrections | SRS §6.1, §6.2, §11.4, §12.4; QP §8–§10; proposal. Per-item equivalents, not substitution |
 
 ---

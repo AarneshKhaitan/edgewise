@@ -135,6 +135,14 @@ Add the field to `core/config.py` **and** the key to `src/backend/.env.example`,
 
 **Use `127.0.0.1`, never `localhost`.** On Windows `localhost` resolves to IPv6 first and stalls before falling back — long enough to blow the `/ready` deadline.
 
+**The gate has two levels, and only one of them is evidence.** `scripts/check --changed`
+is the pre-push path: it runs only the blocks your branch touches and skips `npm ci` when
+`package-lock.json` has not moved. `scripts/check --with-services --with-linux-shutdown`
+is the merge-request evidence. Anything else prints **PASSED WITH CHECKS NOT RUN** with a
+list, so a partial run cannot be mistaken for a complete one. If you add a block, give it
+a `touches` predicate — the helper returns true when no scope was computed, so a block
+added without one errs toward running rather than toward silently skipping.
+
 **The pinned interpreter is enforced.** `scripts/check` stops if `python -V` differs from `.python-version`. Ruff is set to `target-version = "py311"` explicitly, so 3.12-only syntax — PEP 695 generics, `itertools.batched`, `typing.override` — is rejected at lint rather than failing on someone else's machine.
 
 **Import at module level, not inside a request handler.** A first-call import of `psycopg` and `redis` inside the `/ready` deadline made a cold request time out.

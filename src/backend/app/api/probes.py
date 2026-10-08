@@ -22,9 +22,20 @@ class Probe:
     check: Callable[[], Awaitable[str]]
 
 
+# Bounded in the driver, not only in asyncio. Cancelling the readiness task when the
+# deadline expires does NOT stop this thread, so an unbounded query would keep a worker
+# thread alive after /ready has already answered; repeated stalls would accumulate them.
+# connect_timeout bounds the handshake and statement_timeout bounds the query, so the
+# thread cannot outlive the deadline by more than a round of each.
+_PROBE_CONNECT_TIMEOUT_S = 1
+_PROBE_STATEMENT_TIMEOUT_MS = 1000
+
+
 def _postgres_sync(url: str) -> None:
     with psycopg.connect(
-        url.replace("postgresql+psycopg", "postgresql"), connect_timeout=1
+        url.replace("postgresql+psycopg", "postgresql"),
+        connect_timeout=_PROBE_CONNECT_TIMEOUT_S,
+        options=f"-c statement_timeout={_PROBE_STATEMENT_TIMEOUT_MS}",
     ) as conn:
         conn.execute("SELECT 1")
 

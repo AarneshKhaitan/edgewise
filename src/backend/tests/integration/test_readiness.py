@@ -1,4 +1,5 @@
 import asyncio
+import os
 import time
 
 import pytest
@@ -78,3 +79,32 @@ def test_real_redis_down_is_degraded():
     s = Settings(_env_file=None, redis_url="redis://127.0.0.1:1/0")
     r = TestClient(create_app(s)).get("/ready")
     assert r.status_code == 200 and r.json()["status"] == "degraded"
+
+
+@pytest.mark.requires_services
+def test_postgres_probe_work_is_bounded_in_the_driver():
+    """A stalled server cannot pin a worker thread past the probe's own budget.
+
+    Cancelling the readiness task when the deadline expires does not stop the thread
+    running `asyncio.to_thread`, so the bound has to live in the driver. This drives a
+    deliberately long query through the same connection options the probe uses and
+    asserts the driver aborts it, rather than asserting that asyncio gave up waiting.
+    """
+    import psycopg
+
+    from app.api.probes import _PROBE_CONNECT_TIMEOUT_S, _PROBE_STATEMENT_TIMEOUT_MS
+
+    url = os.environ["EDGEWISE_DATABASE_URL"].replace("postgresql+psycopg", "postgresql")
+    budget_s = _PROBE_STATEMENT_TIMEOUT_MS / 1000
+    start = time.perf_counter()
+    with (
+        pytest.raises(psycopg.errors.QueryCanceled),
+        psycopg.connect(
+            url,
+            connect_timeout=_PROBE_CONNECT_TIMEOUT_S,
+            options=f"-c statement_timeout={_PROBE_STATEMENT_TIMEOUT_MS}",
+        ) as conn,
+    ):
+        conn.execute("SELECT pg_sleep(30)")
+    elapsed = time.perf_counter() - start
+    assert elapsed < budget_s + 2, f"driver did not abort the query: took {elapsed:.2f}s"
