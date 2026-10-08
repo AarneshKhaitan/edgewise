@@ -58,7 +58,8 @@ fi
 
 # 7. Frontend (MR5)
 if [ -f src/frontend/package.json ]; then
-  (cd src/frontend && npm ci --no-audit --no-fund && npm test && npm run build)
+  # --script-shell: npm's default cmd.exe shell cannot find node when started from Git Bash on Windows.
+  (cd src/frontend && npm ci --no-audit --no-fund     && npm --script-shell="$(command -v bash)" test     && npm --script-shell="$(command -v bash)" run build)
 fi
 
 echo "== scripts/check: ALL PASSED (local run, not a pipeline)"
