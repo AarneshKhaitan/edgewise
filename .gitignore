@@ -14,9 +14,5 @@ __pycache__/
 # Node / frontend
 node_modules/
 dist/
-<<<<<<< HEAD
-
 # Phase plans are working documents, not committed
 docs/design/phases/
-=======
->>>>>>> cc87208 (Add root .gitignore and note on files that must not be committed)
