@@ -62,6 +62,25 @@ Recorded rather than left implicit, because the baseline names a technology the 
 
 ---
 
+## D5 — Paid resources: account, caps and keys
+
+**Open. Required before G5a, which is the first thing in this project that spends money.** Owners: Kelvin and Aditi.
+
+**Yes, an Anthropic API key is needed** — by **Phase 9** (UC7, the explanation pipeline), first used at **G5a**, the configuration spike. Nothing before that can consume one: there is no `anthropic` dependency, no prompt and no call site, so a key issued today would sit unused on six machines with no cap behind it. That is the whole of D-02.
+
+What has to exist before the first paid call, in this order:
+
+1. **An account that owns the spend**, and a decision on whose it is — a team account, or one member's with reimbursement. This is lead time, not code, and it is the item most likely to be left until the week it blocks something.
+2. **A hard limit set at the provider**, in a workspace scoped to EDGEWISE. The budget is **$75 total: $60 model, $15 embeddings** (project proposal). A provider-side cap is the control that still holds when **our own guard is the thing that is broken** — a retry loop or a mis-sized `max_tokens` cannot exceed it.
+3. **`EDGEWISE_BUDGET_CENTS_TOTAL`**, server-enforced, as the second layer. It stops the run cleanly and records `resource_deferred` rather than failing mid-case, which is an operational outcome and **never** `unresolved` (Build Plan §14). Defence in depth, not the primary control.
+4. **A key scoped to that workspace**, delivered into `.env` locally and into deployment configuration for anything deployed. Never into the repository, a log line or an exported artifact (SEC-07). Then `EDGEWISE_LLM_API_KEY` is added to `.env.example` in the same merge request as the `Settings` field and the budget guard.
+
+**Cost estimate to size the cap against** (Build Plan §14): roughly **$0.027–0.042 per attribution call**, about **$0.035–0.060 per committed explanation** including retries, failures and escalation, and **$8–17 for the semester** at ~200 episodes × ~1.2 revisions. Comfortably inside the $60 line — which is the reason to cap it rather than to trust the estimate.
+
+D5 also covers the **email provider** (domain, quota and whether it supports idempotency — unresolved, and until it is tested this plan does not claim duplicate-free handoff) and **hosting and storage** before any deployment.
+
+**CI never holds a paid credential**, whatever D5 settles. `scripts/check` asserts none is set in the shell and the suite blocks non-loopback connections; the control that matters is that no credential exists where tests run.
+
 ## Toolchain notes
 
 **`jsdom` pinned to 29.1.1.** 30.1.2 requires Node `^22.22.2`; the development Node is 22.14.0, which produced `EBADENGINE`. 29.1.1 accepts `^22.13.0`. Running a dependency outside its supported engine range is how unexplained failures start several phases later.
