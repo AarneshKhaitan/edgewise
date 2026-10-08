@@ -1,0 +1,19 @@
+# Graphify-generated output (never commit; holds copies of submitted documents)
+graphify-out/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Node / frontend
+node_modules/
+dist/
+
+# Phase plans are working documents, not committed
+docs/design/phases/
