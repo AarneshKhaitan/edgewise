@@ -70,3 +70,42 @@ scripts/check --with-services   # also starts Postgres and Redis via Docker Comp
 A local run proves that *your machine* passed. It is not a pipeline and must not be described as one. When a runner exists, CI will invoke the same script.
 
 The Python toolchain is pinned in `.python-version`; `scripts/check` stops if your `python` differs.
+
+## Getting started
+
+Requires Python 3.11.0 (see `.python-version`), Docker with Compose, Git Bash on Windows (or any POSIX shell) and Node 22 for the frontend. GNU `make` is optional; every step below is an explicit command.
+
+```
+# 1. Install the pre-push hook (once per clone)
+scripts/bootstrap
+
+# 2. Configure: copy the template and fill in the two service URLs and a Postgres password
+cp src/backend/.env.example src/backend/.env
+#    POSTGRES_PASSWORD=<any local password>
+#    EDGEWISE_DATABASE_URL=postgresql://postgres:<that password>@127.0.0.1:5432/postgres
+#    EDGEWISE_REDIS_URL=redis://127.0.0.1:6379/0
+#    Use 127.0.0.1, not localhost: on Windows localhost tries IPv6 first and stalls.
+
+# 3. Start Postgres 16 and Redis 7 (POSTGRES_PASSWORD must be in your shell or a root .env)
+export POSTGRES_PASSWORD=<that password>
+docker compose up -d --wait
+
+# 4. Create the virtual environment from the committed lock
+python -m pip install uv
+cd src/backend
+python -m uv venv .venv
+python -m uv pip install --python .venv/bin/python --require-hashes -r requirements.lock   # Windows: .venv/Scripts/python.exe
+
+# 5. Migrate (the baseline creates no application table) and run the API
+python -m alembic upgrade head
+python -m app.workers.api          # http://127.0.0.1:8000/health and /ready
+
+# 6. Run every check, with the services, from the repository root
+cd ../.. && scripts/check --with-services
+```
+
+The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`; in Phase 1 they log `worker.start`, idle, and exit 0 on SIGTERM (Linux) or Ctrl+C / `CTRL_BREAK_EVENT` (Windows).
+
+`/ready` reports Postgres as required and Redis as optional: with Redis stopped it answers `degraded` (200); with Postgres stopped it answers `unavailable` (503). `/health` never touches a dependency.
+
+Only `.env.example`, with empty values, is committed. It contains no model or email credential slot: nothing in Phase 1 can use one and spend caps are not settled.

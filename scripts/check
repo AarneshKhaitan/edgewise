@@ -37,8 +37,8 @@ if [ -d "$BACKEND/app" ]; then
   if [ "${1:-}" = "--with-services" ]; then
     : "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
     (cd "$ROOT" && docker compose up -d --wait)
-    export EDGEWISE_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@localhost:5432/postgres"
-    export EDGEWISE_REDIS_URL="redis://localhost:6379/0"
+    export EDGEWISE_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5432/postgres"
+    export EDGEWISE_REDIS_URL="redis://127.0.0.1:6379/0"
   fi
   if [ -z "${EDGEWISE_DATABASE_URL:-}" ]; then
     echo "!! requires_services tests will be SKIPPED (no services): run scripts/check --with-services for full evidence"
