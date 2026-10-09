@@ -138,8 +138,11 @@ if flag --with-linux-shutdown "$@"; then
   # --pull=never: pull the image first (docker pull python:3.11-slim); Docker Desktop's
   #   credential helper is not on PATH under Git Bash, so a pull from here fails.
   MSYS_NO_PATHCONV=1 docker run --rm --pull=never     -e PYTHONDONTWRITEBYTECODE=1 -e EDGEWISE_ENVIRONMENT=development     -v "$ROOT/src/backend:/w" -w /w python:3.11-slim bash -euc '
+      # --compile-bytecode: uv does not by default, and PYTHONDONTWRITEBYTECODE stops Python
+      # doing it lazily, so every import recompiled from source and a worker took ~15 s to log
+      # worker.start -- longer than the test waits.
       pip install --quiet uv
-      uv pip install --system --quiet --require-hashes --no-deps -r requirements.lock
+      uv pip install --system --quiet --compile-bytecode --require-hashes --no-deps -r requirements.lock
       python -m pytest tests/integration/test_workers_shutdown.py -ra
     ' || fail "linux SIGTERM shutdown"
 else
