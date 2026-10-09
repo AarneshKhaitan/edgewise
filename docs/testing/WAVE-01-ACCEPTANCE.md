@@ -418,7 +418,11 @@ Revision 2.0 required a backup and restore drill as B1 evidence while **D6 has n
 
 ## 9. Wave 1 exit evidence
 
-**Re-run independently on the branch tip `383a935`**, on `LAPTOP-5CUTNN56` (Windows 11, Git Bash, Docker Desktop), 9 October 2026, `2026-10-09T14:51:01Z`. **A local run, not a pipeline**: it proves this machine passed, not that a clean checkout does.
+**Re-run after the review fixes, on `f5dbf94`**, `2026-10-09T15:23:19Z`: **627 backend tests 0 skipped, 52 frontend across 9 files**, 22 operations and 44 fixtures, Linux SIGTERM 5 passed, all nine requirements at `foundation`. Raw output attached to the merge request.
+
+**A P0 found in review invalidated C-4 as it was first recorded.** The client called `http://127.0.0.1:8000` while the dev server runs on `5173`, and `EDGEWISE_CORS_ORIGINS` is empty in `.env.example`, so no CORS middleware was registered and **no browser on a fresh clone could call the API**. The browser smoke could only have passed with an undocumented local change. The dev server now proxies, the client calls relative paths, and the README documents the two-process startup — so C-4 is reproducible rather than asserted. Five further fixes are in `f5dbf94`: exhaustive status/outcome agreement, query-string redaction in the request digest, a live-only detail route (BR-08), an `http(s)` allowlist for evidence links, and bigint ids accepted by value.
+
+**Earlier, re-run independently on the branch tip `383a935`**, on `LAPTOP-5CUTNN56` (Windows 11, Git Bash, Docker Desktop), 9 October 2026, `2026-10-09T14:51:01Z`. **A local run, not a pipeline**: it proves this machine passed, not that a clean checkout does.
 
 | Check | Result |
 | --- | --- |
