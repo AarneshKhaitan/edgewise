@@ -1,0 +1,75 @@
+"""The whole 0002-0005 chain: round trip twice (B-10), each step reversible, schema at 0005 (B-11)."""
+
+import pytest
+from alembic.script import ScriptDirectory
+
+from tests.support.db import _config, connect, run_alembic, tables
+
+pytestmark = [pytest.mark.requires_services, pytest.mark.req("DATA-01", level="covered")]
+
+CHAIN = [
+    "0001_baseline",
+    "0002_collection_sessions",
+    "0003_raw_capture",
+    "0004_integrity_guards",
+    "0005_privilege_separation",
+]
+APP_TABLES = {
+    "collection_sessions",
+    "providers",
+    "poll_attempts",
+    "poll_attempt_results",
+    "poll_responses",
+}
+
+
+def _objects(url):
+    with connect(url, autocommit=True) as c:
+        fns = {
+            r[0]
+            for r in c.execute(
+                "SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace"
+            ).fetchall()
+        }
+        trig = c.execute("SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal").fetchone()[0]
+        views = c.execute(
+            "SELECT count(*) FROM information_schema.views WHERE table_schema = 'public'"
+        ).fetchone()[0]
+        grants = c.execute(
+            "SELECT count(*) FROM information_schema.role_table_grants WHERE grantee = 'edgewise_app'"
+        ).fetchone()[0]
+    return tables(url), fns, trig, views, grants
+
+
+def test_the_revision_chain_is_linear_and_in_the_agreed_order():
+    script = ScriptDirectory.from_config(_config())
+    revisions = [r.revision for r in reversed(list(script.walk_revisions()))]
+    assert revisions[: len(CHAIN)] == CHAIN  # later revisions may extend it; these never move
+    assert len(script.get_heads()) == 1
+
+
+def test_full_round_trip_twice_leaves_nothing_behind(database_at):
+    url = database_at("base")
+    for _ in range(2):
+        run_alembic(url, "upgrade", "head")
+        assert APP_TABLES <= tables(url)
+        run_alembic(url, "downgrade", "base")
+        assert _objects(url) == ({"alembic_version"}, set(), 0, 0, 0)
+
+
+def test_every_step_reverses_on_its_own(database_at):
+    """Four revisions rather than one so each reverts independently (the agreed split points)."""
+    url = database_at("0005_privilege_separation")
+    for revision in reversed(CHAIN[1:]):
+        before = _objects(url)
+        run_alembic(url, "downgrade", "-1")
+        assert _objects(url) != before, f"downgrading {revision} changed nothing"
+    assert _objects(url) == ({"alembic_version"}, set(), 0, 0, 0)
+
+
+def test_schema_at_0005_is_the_0004_schema_plus_grants_only(database_at):
+    at_4 = _objects(database_at("0004_integrity_guards"))
+    at_5 = _objects(database_at("0005_privilege_separation"))
+    assert at_4[:4] == at_5[:4], "0005 changes privileges, not objects"
+    assert at_4[4] == 0 < at_5[4]
+    assert at_5[0] == {"alembic_version", *APP_TABLES}
