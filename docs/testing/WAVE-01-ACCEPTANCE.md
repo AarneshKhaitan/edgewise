@@ -413,3 +413,57 @@ Revision 2.0 required a backup and restore drill as B1 evidence while **D6 has n
 **Some requirements are not satisfiable by code at all.** MON-01 is a requirement on the Quality Plan. No schema, however good, can discharge it — and tagging tests `covered` against it would have put a false row in the matrix that a reviewer might reasonably have trusted.
 
 **A level is a claim about a quoted requirement, not about effort.** B1 is the largest and most careful unit in the project so far, and it still claims nothing beyond foundation. That is the mechanism working: the matrix fails when a declared level is not evidenced, so the honest reading is that Wave 1 builds foundations very thoroughly.
+
+---
+
+## 9. Wave 1 exit evidence
+
+**Generated after the last code commit, `0287541`**, on `LAPTOP-5CUTNN56` (Windows 11, Git Bash, Docker Desktop), 9 October 2026. **A local run, not a pipeline**: it proves this machine passed, not that a clean checkout does.
+
+```
+scripts/check --with-services --with-linux-shutdown
+  backend   605 passed, 0 skipped      lint and format clean
+  contract  22 operations on 18 paths, 44 fixtures valid, 37 states covered,
+            12 metadata carriers, 10 error codes
+  frontend  47 tests passed, build clean
+  linux     5 passed (SIGTERM shutdown in python:3.11-slim)
+  ALL CHECKS RAN AND PASSED (local run, not a pipeline)
+```
+
+The commit after `0287541` changes only this file. An earlier run on `5d9713a` was red (2 failed, 603 passed): the A-9 structural test had not allowed for the new read-only Postgres reader, and a config test depended on an environment variable the gate exports. Both were test faults, fixed in `0287541`; the evidence above is from the green run on a clean tree.
+
+### Branch stack
+
+Nothing is pushed. Each unit branches from the previous tip because Phase 1 is not merged.
+
+| Unit | Branch | Tip | Depends on |
+| --- | --- | --- | --- |
+| Phase 1 | `feat/phase-1-bootstrap` | `df4e411` | not merged |
+| A0 contract | `docs/api-contract-v2` | `aaf5155` | Phase 1 |
+| B1 G3a | `feat/g3a-data-foundation` | `df4e411` | A0 |
+| A1 routes | `feat/phase-2-api-contract` | `f66d9cd` | B1 |
+| D1 frontend | `feat/frontend-views` | `bdb7b65` | A1 (+ correction `a6a7e17`) |
+| C1 exit | `chore/wave-1-exit` | `0287541` | D1 |
+
+### Criteria
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| **A0-0 to A0-8** | Pass | `scripts/check_contract.py`: 22 operations, bearer auth with 401/403/501 on every `/api/*` operation, `ResponseMetadata` on exactly twelve, closed set of ten codes with a fixture each; no route code in the A0 diff. Four deliberate breaks each failed the lint |
+| **A-1 to A-10** | Pass, with two rescopes | `tests/api`. A-3c: codes reachable only through later-wave routes are validated against the envelope schema; **`409 conflict` has no producing route until a write route exists** and is a tested gap. `GET /api/me` documents no `403`: a pending principal gets `200 pending`. A-9 is a structural test (no driver or write statement under `app/api` apart from the probe and the read-only reader, and every non-GET operation a 501 stub) |
+| **B-1 to B-16a** | Pass | `tests/integration/g3a`, `tests/meta`. Races force both admissible serialisations against real PostgreSQL. Seven classes of omission were introduced on purpose and each meta-test failed. **B-16b is open** |
+| **D-1 to D-10** | Pass for the four mandatory views | Feed, report, feed health, sessions, each with loading, error and empty states; all five job states and both results distinct; `unavailable` never zero; demonstration data labelled; `401`/`403`/`pending` handled. **Optional views not built**: analytics, backtests, configuration, dataset administration and the write-form stubs (so D-6b, the freeze confirmation and packet export, does not apply) |
+| **C-1** | Pass | `tests/api/test_sessions_reader_swap.py`: one dataset, written through the real state machine into PostgreSQL and given to the fixture reader; 28 checks, including identical bodies. A reversed tie-break failed three of them |
+| **C-2** | Pass | The run above |
+| **C-3** | Pass | Every Wave 1 level is `foundation` (section 8); the matrix has no `covered` row |
+| **C-4** | Pass | Run by hand in Chrome: the API served with `AUTH_MODE=disabled` and `SESSION_READER=postgres` against a seeded scratch database, the Vite dev server, and the four views. The feed rendered six distinct explanation states; the report showed prices, attribution and source-linked evidence; feed health showed a venue with no data as "No data" and "Unavailable"; sessions listed twelve sessions in numeric tie-break order, and session 9 showed attempts 5, results 3, responses 2, failed 1, no result at seal 2 |
+| **C-5** | This section | |
+| **C-6** | Pass | `docs/design/ERD.md` is generated from the migrated schema and a test regenerates and compares it |
+
+### Open
+
+- **Phase 1 criterion 1**, the independent clean-clone check, remains open and cannot be author-run. Nothing here replaces it.
+- **B-16b**, the real restore drill against the D6 target, is open. `DATA-02` stays `foundation`.
+- No CI runner exists; the frontend is only exercised by `scripts/check`.
+- A bearer token in `localStorage` is a development placeholder; Clerk (Phase 10) replaces the token provider.
+
