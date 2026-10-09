@@ -43,6 +43,24 @@ def _admin_url(url: str) -> str:
     return _with_database(url.replace("postgresql+psycopg://", "postgresql://", 1), "postgres")
 
 
+class UnsafeMigrationTarget(RuntimeError):
+    """Raised rather than asserted: a bare assert disappears under python -O."""
+
+
+def assert_disposable(url: str) -> None:
+    """The safety mechanism, as a callable so it can be exercised directly.
+
+    Inlining this in the fixture meant the only test of it restated its arithmetic
+    instead of invoking it -- the test passed whatever the guard did.
+    """
+    name = _database_name(url)
+    if not name.startswith(DISPOSABLE_PREFIX):
+        raise UnsafeMigrationTarget(
+            f"refusing to run destructive migration tests against {name!r}: "
+            f"the target database name must start with {DISPOSABLE_PREFIX!r}"
+        )
+
+
 @pytest.fixture(scope="session")
 def disposable_database() -> str:
     """Create a database for this session alone, and drop it afterwards."""
@@ -66,16 +84,8 @@ def disposable_database() -> str:
 
 @pytest.fixture(autouse=True)
 def _guard_disposable_target(disposable_database, monkeypatch):
-    """Point Alembic at the disposable database, and prove that is where it points.
-
-    The assertion is the safety mechanism. Without it, a stray environment variable or a
-    future fixture ordering change silently returns this suite to destroying real data.
-    """
-    name = _database_name(disposable_database)
-    assert name.startswith(DISPOSABLE_PREFIX), (
-        f"refusing to run destructive migration tests against {name!r}: "
-        f"the target database name must start with {DISPOSABLE_PREFIX!r}"
-    )
+    """Point Alembic at the disposable database, having proved that is where it points."""
+    assert_disposable(disposable_database)
     monkeypatch.setenv("EDGEWISE_DATABASE_URL", disposable_database)
     monkeypatch.chdir(ROOT)
     command.downgrade(_cfg(), "base")
@@ -107,7 +117,17 @@ def test_baseline_creates_only_alembic_version():
 
 
 def test_guard_rejects_a_non_disposable_target():
-    """The guard is itself tested, because a safety check nobody exercises is decoration."""
+    """Invoke the guard, rather than restating the comparison it makes.
+
+    The earlier version asserted two name prefixes and would have passed even if the
+    guard did nothing at all.
+    """
     configured = os.environ["EDGEWISE_DATABASE_URL"]
-    assert not _database_name(_with_database(configured, "postgres")).startswith(DISPOSABLE_PREFIX)
-    assert _database_name(configured).startswith(DISPOSABLE_PREFIX)
+
+    # The development database, the maintenance database, and a plausible near-miss.
+    for unsafe in ("postgres", "edgewise", "edgewise_prod", "test_edgewise"):
+        with pytest.raises(UnsafeMigrationTarget, match="refusing to run"):
+            assert_disposable(_with_database(configured, unsafe))
+
+    # And the target the fixture actually chose is accepted.
+    assert_disposable(configured)

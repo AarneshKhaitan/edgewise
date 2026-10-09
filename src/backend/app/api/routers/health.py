@@ -30,12 +30,19 @@ async def _run_probes(probes: list[Probe], deadline_s: float) -> dict[str, str]:
     tasks = {p.name: asyncio.ensure_future(p.check()) for p in probes}
     await asyncio.wait(tasks.values(), timeout=deadline_s)
     states: dict[str, str] = {}
+    cancelled = []
     for name, task in tasks.items():
         if task.done() and not task.cancelled():
             states[name] = task.result() if task.exception() is None else "down"
         else:
             task.cancel()
+            cancelled.append(task)
             states[name] = "timeout"
+    # Cancelling only requests cancellation. Without awaiting, the event loop reports
+    # "Task was destroyed but it is pending" and the CancelledError surfaces as an
+    # unretrieved exception -- noise that would eventually mask a real probe failure.
+    if cancelled:
+        await asyncio.gather(*cancelled, return_exceptions=True)
     return states
 
 
