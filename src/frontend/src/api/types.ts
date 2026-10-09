@@ -1,0 +1,140 @@
+// Types for docs/api/openapi.yaml. They are hand-written, so drift is guarded two ways:
+// contract-types.test.ts assigns every fixture to its type (tsc fails the build on drift), and
+// the backend tests validate the same fixtures against the contract itself.
+
+export type JobState = "queued" | "running" | "done" | "failed" | "deferred";
+export type Classification = "supported" | "unresolved" | null;
+
+export interface ResponseMetadata {
+  generated_at: string;
+  config_version: string;
+  derivation_version: string | null;
+  identity_version: string | null;
+  detector_version: string | null;
+  run_id: number | null;
+  manifest_ref: string | null;
+}
+
+export interface VenuePrice {
+  venue: string;
+  price: number;
+  observed_at: string;
+  freshness_seconds: number;
+}
+
+export interface DiscrepancySummary {
+  id: string;
+  event: string;
+  outcome: string;
+  venues: VenuePrice[];
+  divergence: number;
+  observed_at: string;
+  explanation_state: JobState;
+  classification: Classification;
+}
+
+export interface DiscrepancyPage {
+  metadata: ResponseMetadata;
+  items: DiscrepancySummary[];
+  next_cursor: string | null;
+}
+
+export interface EvidenceItem {
+  id: number;
+  summary: string;
+  source_url: string;
+  published_at: string;
+  first_observed_at: string;
+}
+
+export interface Candidate {
+  category: string;
+  selected: boolean;
+  rationale: string;
+}
+
+export interface Attribution {
+  category: string;
+  confidence: number;
+  candidates: Candidate[];
+  rationale: string;
+  limitations: string;
+  evidence: EvidenceItem[];
+}
+
+export interface DiscrepancyDetail extends DiscrepancySummary {
+  metadata: ResponseMetadata;
+  attribution: Attribution | null;
+}
+
+export type VenueState = "up" | "degraded" | "down" | "unknown";
+
+export interface VenueHealth {
+  venue: string;
+  state: VenueState;
+  last_success_at: string | null;
+  rejection_rate: number | null;
+  recent_events: { at: string; event: string }[];
+}
+
+export interface FeedsHealth {
+  metadata: ResponseMetadata;
+  venues: VenueHealth[];
+}
+
+export type SessionState = "planned" | "active" | "closing" | "draining" | "sealed" | "failed";
+
+export interface SessionSummary {
+  id: string;
+  state: SessionState;
+  planned_start: string;
+  planned_end: string;
+  opened_at: string | null;
+  closed_at: string | null;
+  sealed_at: string | null;
+  drain_outcome: "complete" | "incomplete" | null;
+  failure_reason: string | null;
+}
+
+export interface SessionCounts {
+  attempts: number;
+  results: number;
+  responses: number;
+  failed_results: number;
+  no_result_at_seal: number | null;
+}
+
+export interface SessionPage {
+  metadata: ResponseMetadata;
+  items: SessionSummary[];
+  next_cursor: string | null;
+}
+
+export interface SessionDetail {
+  metadata: ResponseMetadata;
+  session: SessionSummary;
+  counts: SessionCounts;
+}
+
+export interface Me {
+  state: "provisioned" | "pending";
+  user_id: string | null;
+  display_name: string | null;
+  privileged: boolean;
+}
+
+export type ErrorCode =
+  | "unauthenticated"
+  | "forbidden"
+  | "not_found"
+  | "conflict"
+  | "validation_failed"
+  | "unknown_filter"
+  | "invalid_cursor"
+  | "limit_too_large"
+  | "not_implemented"
+  | "dependency_unavailable";
+
+export interface ErrorEnvelope {
+  error: { code: ErrorCode; message: string; request_id: string };
+}
