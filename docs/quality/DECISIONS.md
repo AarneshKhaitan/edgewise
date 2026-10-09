@@ -30,7 +30,11 @@ Recorded rather than left implicit, because the baseline names a technology the 
 
 ### B3.3 No CI runner; an interim local gate instead
 
-**Decided.** The project has no registered GitLab runner. Rather than block, `scripts/check` is the gate and `scripts/hooks/pre-push` invokes it; `.gitlab-ci.yml` waits for a runner.
+**Decided.** The project has no registered GitLab runner. Rather than block, `scripts/check` is the gate; `.gitlab-ci.yml` waits for a runner.
+
+**Amended 9 October 2026: no push hook.** The hook was installed by `scripts/bootstrap` and ran the fast level on every push. Measured, that cost more time than it returned — `npm ci` alone was 105 s before it was stamped, and a branch touching backend and frontend ran for minutes — so the team runs the checks deliberately and `scripts/bootstrap` installs nothing. It remains available per-clone via `--with-hook`.
+
+**What this costs, stated rather than glossed.** With no runner and no hook, **nothing executes the checks automatically**. The three meta-tests exist precisely to fail when someone adds an unguarded relation or an unchecked state, and they can only do that when something runs them. The remaining control is the **merge request**: a reviewer refuses one whose evidence is absent, stale against the final commit, or a partial run presented as a full one. That is a human gate where a machine gate was intended, and it is recorded here so the weakening is visible rather than discovered later. It is also a second reason a runner is worth thirty minutes.
 
 **Why, and what it is not.** Deployment automation was never in scope. What the project needs is the integrity suite running without someone remembering to run it — the meta-tests exist to fail when a relation is added unguarded, and a test nobody runs cannot do that.
 

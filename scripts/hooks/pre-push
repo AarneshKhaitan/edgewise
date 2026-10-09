@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Fast path. --changed runs only the blocks this branch touches, and the frontend
-# reinstalls dependencies only when package-lock.json has moved. Seconds on a docs or
-# backend-only push, where running everything was minutes.
+# OPT-IN, and not installed by default. `scripts/bootstrap` does not enable it: running
+# the gate on every push cost too much time to be worth it, so the team runs the checks
+# deliberately instead (see CONTRIBUTING.md).
 #
-# A prompt, not a gate: skip with `git push --no-verify`, and if you do, run it manually
-# before opening the merge request. The merge-request evidence is the gate, and this is
-# deliberately NOT that evidence. Before requesting review, and after any backend or
-# Compose change, run and attach:
+# Enable for your clone only:   scripts/bootstrap --with-hook
+# Disable again:                git config --unset core.hooksPath
+#
+# It runs the fast level: only the blocks your branch touches, and the frontend
+# reinstalls dependencies only when package-lock.json has moved. This is NOT the
+# merge-request evidence; that is:
 #     scripts/check --with-services --with-linux-shutdown
 exec "$(git rev-parse --show-toplevel)/scripts/check" --changed

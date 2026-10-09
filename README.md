@@ -67,8 +67,8 @@ Stage specific paths with `git add <path>`; do not use `git add -A` or `git add 
 The project has no registered CI runner yet, so the gate is a committed script whose output is attached to every merge request. Run it from the repository root in Git Bash (Windows) or any POSIX shell:
 
 ```
-scripts/bootstrap          # once per clone: installs the pre-push hook
-scripts/check --changed    # fast path, what the pre-push hook runs
+scripts/bootstrap          # once per clone (installs no push hook)
+scripts/check --changed    # fast path, while working
 scripts/check              # every block that needs no Docker
 scripts/check --with-services --with-linux-shutdown   # full merge-request evidence
 ```
@@ -78,7 +78,14 @@ scripts/check --with-services --with-linux-shutdown   # full merge-request evide
 `--changed` runs only the blocks the branch touches, and the frontend reinstalls
 dependencies only when `package-lock.json` has moved. On this machine `npm ci` was
 105 s of the gate and pure waste when the lock had not changed; a docs-only push now
-runs in seconds. The `pre-push` hook uses this level.
+runs in seconds. Use it while working.
+
+**Nothing runs the checks automatically.** There is no CI runner, and no push hook:
+running the gate on every push cost more time than it was worth. So the checks are run
+**deliberately**, and the control that remains is the merge request — a reviewer should
+refuse one that does not carry the full evidence. If you want the hook for your own
+clone, `scripts/bootstrap --with-hook` installs it; it is local configuration and
+affects nobody else.
 
 The full invocation is what a merge request needs, and only it may be described as all
 checks having run. Any other invocation prints **PASSED WITH CHECKS NOT RUN** and lists
@@ -98,7 +105,7 @@ The Python toolchain is pinned in `.python-version`; `scripts/check` stops if yo
 Requires Python 3.11.0 (see `.python-version`), Docker with Compose, Git Bash on Windows (or any POSIX shell) and Node 22 for the frontend. GNU `make` is optional; every step below is an explicit command.
 
 ```
-# 1. Install the pre-push hook (once per clone)
+# 1. One-time setup (installs no push hook; run the checks deliberately)
 scripts/bootstrap
 
 # 2. Configure: copy the template and fill in the two service URLs and a Postgres password

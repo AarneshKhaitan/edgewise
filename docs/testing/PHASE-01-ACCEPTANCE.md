@@ -56,7 +56,7 @@ A run without those flags reports **"PASSED WITH CHECKS NOT RUN"** and lists wha
 | 7 | Logging redaction over the named cases | `test_logging_redaction.py` | Met |
 | 8 | The network guard fires on a non-loopback connection | `test_network_guard.py`. **Defence in depth, not a proof** — a subprocess or C-level resolver would evade it | Met |
 | 9 | No provider credential where the checks run; the committed template carries no credential **value** | `test_no_paid_credentials.py`, both directions verified | Met |
-| 10 | Interim gate green, identified as a **local run on a named machine**, never called a pipeline. Triggered by the committed `pre-push` hook | `scripts/check` output attached to the MR | Met |
+| 10 | Interim gate green, identified as a **local run on a named machine**, never called a pipeline | `scripts/check --with-services --with-linux-shutdown` output attached to the MR. **Run deliberately: there is no push hook and no runner** (B3.3, amended), so the merge-request review is the only thing that enforces it | Met |
 | 10b | CI pipeline green | — | **Not met: no registered runner.** Phase 1 exits without it, with the gap carried as a risk (B3.3). Later phases may not |
 | 11 | The frontend renders the `ok` and degraded states **from the contract fixtures**, with no API involved | `App.test.tsx`, 2 tests | Met |
 | 12 | Toolchain pinned; the gate refuses a different interpreter | `.python-version` = 3.11.0; `scripts/check` asserts `python -V` | Met |

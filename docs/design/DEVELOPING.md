@@ -136,7 +136,7 @@ Add the field to `core/config.py` **and** the key to `src/backend/.env.example`,
 **Use `127.0.0.1`, never `localhost`.** On Windows `localhost` resolves to IPv6 first and stalls before falling back — long enough to blow the `/ready` deadline.
 
 **The gate has two levels, and only one of them is evidence.** `scripts/check --changed`
-is the pre-push path: it runs only the blocks your branch touches and skips `npm ci` when
+is the working path: it runs only the blocks your branch touches and skips `npm ci` when
 `package-lock.json` has not moved. `scripts/check --with-services --with-linux-shutdown`
 is the merge-request evidence. Anything else prints **PASSED WITH CHECKS NOT RUN** with a
 list, so a partial run cannot be mistaken for a complete one. If you add a block, give it
