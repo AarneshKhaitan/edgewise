@@ -1,14 +1,21 @@
-# Requirements Phase 1 commits to evidence, with the level it commits to.
+# Requirements the project commits to evidence, with the level it commits to.
 #
 #   foundation  tests exercise what the requirement will later be measured on;
 #               the requirement is NOT satisfied by this phase
 #   covered     tests establish the requirement itself
 #
 # The traceability run fails when a listed requirement has no collected test, or
-# when its tests do not claim the level declared here. Phase 1 is foundation
-# throughout: it implements no use case (phase plan, section 1).
+# when its tests do not claim the level declared here.
+#
+# Wave 1 (raw-capture foundation) is the first to claim `covered`, for the capture
+# path only, per docs/testing/WAVE-01-ACCEPTANCE.md section 8. SEC-07 stays
+# foundation until the API's fail-closed authentication (A1) is also evidenced.
 OPS-01 foundation
 SEC-07 foundation
-DATA-01 foundation
+DATA-01 covered
+DATA-02 foundation
+BR-03 covered
+BR-04 covered
+PROC-05 covered
 PERF-08 foundation
-MON-01 foundation
+MON-01 covered
