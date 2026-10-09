@@ -125,6 +125,8 @@ def _is_filtered(session) -> bool:
 
 
 def pytest_sessionfinish(session, exitstatus):
+    if session.config.getoption("collectonly", False):
+        return  # a collection-only run (the meta-tests spawn one) must not overwrite the matrix
     collected = _collected
     declared = _declared()
     partial = _is_filtered(session)
