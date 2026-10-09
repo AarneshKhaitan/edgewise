@@ -33,9 +33,9 @@ In Phase 1 the five non-API workers log `worker.start`, idle, and exit 0 on shut
 
 ```
 src/backend/app/
-  core/       config, logging, shutdown, timing        — no domain knowledge
+  core/       config, logging, shutdown, timing, privilege — no domain knowledge
   models/     SQLAlchemy models + alembic/versions/
-  ingest/     adapters, normalise (mapping + de-vig), session lifecycle
+  ingest/     payload_store, capture (bytes-before-commit) now; adapters, normalise, session lifecycle later
   detect/     rule (pure function over arrays), episodes, calibration
   explain/    graph, retrieve, evidence registry, validate, budget
   evaluate/   runner, manifest, metrics, clv
@@ -76,6 +76,12 @@ python -m alembic downgrade -1                      # prove it reverses
 ```
 
 Write `downgrade()` properly. `tests/integration/test_migration_baseline_creates_no_tables.py` asserts that **revision `0001_baseline` creates exactly one table, `alembic_version`** — it is pinned to that revision, not to `head`, so your new tables will not break it. When you add real schema, add assertions over **your** revisions in the same style.
+
+**Migration tests never touch your development database.** `tests/support/db.py` creates an `edgewise_test_<suffix>` database per module and `run_alembic` refuses any target without that prefix, so a downgrade cannot reach real data. Use the `database_at("<revision>")` fixture and assert the schema **at your revision**, not at `head`.
+
+**Every relation needs a disposition.** `app/models/integrity.py` lists, per operation (`INSERT`, `UPDATE`, `DELETE`), how each existing relation is guarded, and `tests/meta` fails the build when a table exists without an entry, when an entry's claim is not true of the live schema (a "trigger" with no trigger, a "lock" that does not take `FOR SHARE`, a "privilege" the application role actually holds), when a state is added without rules, or when a lock-guarded path has no race test. Add your relation's dispositions, its row in `APP_PRIVILEGES` (what the application role may do; a new table is unwritable until declared), and tests tagged `@pytest.mark.path("<id>", "rejection" | "race")`. Do not register relations that do not exist yet.
+
+**The application role holds almost nothing.** `edgewise_app` (created `NOLOGIN` by `0005`) has no `TRUNCATE`, no `DELETE`, owns nothing, and cannot disable a trigger; `core/privilege.py` asserts that on the live connection at startup outside development. Giving it a login is a deployment decision, never a value in the repository.
 
 The integrity layer the build plan specifies — trigger-acquired locks, composite foreign keys on generated columns, one-way state transitions, entry preconditions, privilege separation — belongs to G3a and after. Read §§07–11 before writing the first table; the design is load-bearing and was expensive to get right.
 
