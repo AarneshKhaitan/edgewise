@@ -108,3 +108,9 @@ def test_postgres_probe_work_is_bounded_in_the_driver():
         conn.execute("SELECT pg_sleep(30)")
     elapsed = time.perf_counter() - start
     assert elapsed < budget_s + 2, f"driver did not abort the query: took {elapsed:.2f}s"
+
+
+def test_no_dependencies_is_ok_not_a_crash():
+    """With nothing to probe, /ready has nothing to report down (asyncio.wait rejects an empty set)."""
+    r = _client().get("/ready")
+    assert r.status_code == 200 and r.json()["status"] == "ok" and r.json()["dependencies"] == {}
