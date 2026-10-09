@@ -86,6 +86,50 @@ Recorded rather than left implicit, because the baseline names a technology the 
 
 ---
 
+## Wave 1 — API contract, routes, G3a data foundation and frontend
+
+Decisions taken while building Wave 1. Binding scope and evidence: `docs/testing/WAVE-01-ACCEPTANCE.md`.
+
+### W1-01 The API boundary fails closed
+
+**Decided.** `EDGEWISE_AUTH_MODE` defaults to `required`. With no verifier configured every `/api/*` route answers `501 not_implemented`, never `200`. `disabled` serves a fixed development identity (`EDGEWISE_DEV_IDENTITY`: analyst, privileged or pending) and `Settings` refuse it at startup unless `EDGEWISE_ENVIRONMENT=development`. Clerk (Phase 10) replaces only the verifier.
+
+**Why.** Build Plan section 16 says every route is behind Clerk; the contract said nothing about security; an earlier plan said the routes were anonymous. Three sources, three stories. Deny-by-default with an explicit, development-only bypass means nothing ships anonymously while claiming to be protected.
+
+### W1-02 `403` means any authorisation failure, and `/api/me` has no `403`
+
+**Decided.** `403 forbidden` covers both a principal that is not privileged for a privileged operation and a principal that is authenticated but `pending` (no usable profile). `GET /api/me` documents no `403`: a pending principal receives `200` with `state: "pending"`, which is how it learns it is pending. Contract lint fails in both directions: a `403` where nothing can produce it, and a missing `403` where something can.
+
+**Why.** A narrower definition licensed deleting a correct response from thirteen operations. A narrow definition is more dangerous than a vague one because it licenses deletion.
+
+### W1-03 Specified-but-unimplemented operations answer `501`
+
+**Decided.** The 14 contract operations no wave has implemented answer `501 not_implemented` in the standard envelope, behind the same authentication and privilege checks, instead of FastAPI's default `404`. A test asserts implemented routes plus these stubs equal the contract exactly.
+
+**Why.** `404` says "no such resource"; `501` is the truth for a declared operation. It is also what a client built against the contract expects. Codes reachable only through later-wave routes are validated against the envelope schema, not a live condition; `409 conflict` stays a tested gap until a write route exists.
+
+### W1-04 Readers are selected by configuration, and the session reader is Postgres-backed
+
+**Decided.** `EDGEWISE_DISCREPANCY_READER`, `EDGEWISE_FEED_HEALTH_READER` and `EDGEWISE_SESSION_READER` choose implementations in one place (`app/api/deps.py`); never an environment check. Sessions order by `planned_start` then numeric id in both implementations, and cursors zero-pad the id so string order is numeric order. `PostgresSessionReader` serves identical responses to the fixture reader with no route change (criterion C-1).
+
+**Why.** An environment check is how a stub reaches production. A string tie-break would have put session `"10"` before `"9"` on one reader and not the other.
+
+### W1-05 A session can only be created `planned`; raw capture is append-only
+
+**Decided.** A `BEFORE INSERT` trigger refuses a session created in any state but `planned`; the transition matrix, write-once timestamps, terminal immutability and the sealing precondition (every `ok` result has its response) are enforced in the database. The three raw-capture relations have no `UPDATE` or `DELETE`. The application role `edgewise_app` is `NOLOGIN`, owns nothing and holds no `TRUNCATE` or `DELETE`; giving it a login is a deployment decision, never a value in the repository.
+
+**Why.** The matrix said `planned` was insert-only, but the transition trigger fired only on `UPDATE`, so `INSERT ... state = 'sealed'` bypassed the state machine entirely.
+
+### W1-06 Frontend dependencies and on-screen labelling of demonstration data
+
+**Decided.** The frontend adds `@tanstack/react-query` (part of the stack the plan fixes) and `react-router-dom`. Until Wave 3, every discrepancy is served from published fixtures, so the layout carries a persistent "Demonstration data" banner (BR-08), switched off with `VITE_DEMO_DATA=false` when real data lands. Test environment stays `happy-dom`.
+
+### W1-07 What Wave 1 deliberately does not claim
+
+**Decided.** Every requirement level in Wave 1 is `foundation` (acceptance record section 8). `DATA-02` stays `foundation` until the real restore drill (B-16b) against the D6 backup target. The independent clean-clone check of Phase 1 criterion 1 remains open and cannot be author-run.
+
+---
+
 ## D5 — Paid resources: account, caps and keys
 
 **Open. Required before G5a, which is the first thing in this project that spends money.** Owners: Kelvin and Aditi.
