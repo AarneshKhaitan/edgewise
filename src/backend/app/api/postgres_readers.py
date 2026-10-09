@@ -52,6 +52,9 @@ def _key(session: dict[str, Any]) -> Key:
     return (session["planned_start"], session["id"].zfill(ID_WIDTH))
 
 
+BIGINT_MAX = 9223372036854775807
+
+
 class PostgresSessionReader:
     # Sessions are durable rows ordered by a keyset, so a cursor cannot go stale the way a replaced
     # in-memory dataset can: a constant epoch is the honest value.
@@ -88,8 +91,10 @@ class PostgresSessionReader:
         return Page(chunk, _key(chunk[-1]) if len(sessions) > limit else None)
 
     def _get(self, session_id: str) -> dict[str, Any] | None:
-        if not session_id.isdigit() or len(session_id) > 18:
-            return None  # not a bigint we could have issued: no such session
+        # A bigint reaches 9223372036854775807, which is 19 digits, so rejecting every
+        # 19-digit id refused ids the database can legitimately hold. Bound by value.
+        if not session_id.isdigit() or int(session_id) > BIGINT_MAX:
+            return None  # not an id we could have issued: no such session
         try:
             with self._connect() as conn:
                 row = conn.execute(

@@ -133,6 +133,28 @@ python -m app.workers.api          # http://127.0.0.1:8000/health and /ready
 cd ../.. && scripts/check --with-services
 ```
 
+### Running the frontend against the API
+
+Two processes, in two shells. The dashboard needs the API running.
+
+```
+# shell 1 -- the API, from src/backend
+python -m app.workers.api                      # http://127.0.0.1:8000
+
+# shell 2 -- the dashboard, from src/frontend
+npm install                                    # once per clone
+npm run dev                                    # http://127.0.0.1:5173
+```
+
+**The dev server proxies `/api`, `/health` and `/ready` to `127.0.0.1:8000`** (`vite.config.ts`),
+so the browser makes same-origin requests and **CORS is not involved**. That is deliberate: the
+client used to call `http://127.0.0.1:8000` directly, which is a different origin from the dev
+server, and `EDGEWISE_CORS_ORIGINS` is empty in `.env.example` — so a fresh clone could not call
+the API at all, from any browser. Proxying removes the failure rather than documenting around it.
+
+Set `EDGEWISE_CORS_ORIGINS` only for a **split-origin deployment**, where the dashboard is served
+from somewhere other than the API. `VITE_API_URL` overrides the client's base for that case.
+
 The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`; in Phase 1 they log `worker.start`, idle, and exit 0 on SIGTERM (Linux) or Ctrl+C / `CTRL_BREAK_EVENT` (Windows).
 
 The API is **fail-closed**: every `/api/*` route answers `501 not_implemented` until an authentication verifier is configured (Clerk, Phase 10). To work against the fixture-backed routes locally, set `EDGEWISE_AUTH_MODE=disabled` in your `.env`; startup refuses it unless `EDGEWISE_ENVIRONMENT=development`. `EDGEWISE_DEV_IDENTITY` (`analyst`, `privileged` or `pending`) chooses who the development session is, so the frontend can be exercised in each state.

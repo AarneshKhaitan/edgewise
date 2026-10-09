@@ -58,7 +58,9 @@ export function mockApi(handlers: Handlers): { calls: URL[] } {
     ...handlers,
   };
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
-    const url = new URL(String(input));
+    // The client calls relative paths (Vite proxies them in development), so resolve against a
+    // base the way a browser does rather than requiring an absolute URL.
+    const url = new URL(String(input), "http://localhost");
     calls.push(url);
     const handler = all[url.pathname];
     if (!handler) throw new Error(`unhandled request in test: ${url.pathname}`);

@@ -68,9 +68,23 @@ def upgrade() -> None:
           UNIQUE (attempt_id, session_id, is_ok),
           FOREIGN KEY (attempt_id, session_id)
             REFERENCES poll_attempts (id, session_id) ON DELETE RESTRICT,
-          -- Only a timeout has no status. http_error (5xx) and rate_limited (429) keep theirs.
-          CHECK ((http_status IS NULL) = (outcome = 'timeout')),
-          CHECK (http_status IS NULL OR http_status BETWEEN 100 AND 599),
+          -- Status and outcome agree, exhaustively over the enum. The earlier pair of checks
+          -- only required "null exactly when timeout" and a 100..599 range, which permitted
+          -- ok + 500, rate_limited + 200 and http_error + 200 -- three contradictions in a
+          -- column whose purpose is to say what happened. CASE over outcome cannot omit a
+          -- branch without returning NULL, which a CHECK treats as satisfied, so the enum
+          -- constraint above and this one are what make it total.
+          -- coalesce(..., false) is what makes this total. A CHECK treats NULL as satisfied,
+          -- and NULL arises two ways here: an outcome with no CASE branch, and a branch whose
+          -- comparison takes a NULL status -- `NULL BETWEEN 200 AND 299` is NULL, not false,
+          -- so without the coalesce a missing status passed on every non-timeout outcome.
+          CHECK (coalesce(
+            CASE outcome
+              WHEN 'timeout'      THEN http_status IS NULL
+              WHEN 'ok'           THEN http_status BETWEEN 200 AND 299
+              WHEN 'rate_limited' THEN http_status = 429
+              WHEN 'http_error'   THEN http_status BETWEEN 400 AND 599 AND http_status <> 429
+            END, false)),
           -- A failure says why; a success has nothing to explain.
           CHECK ((outcome = 'ok') = (error_class IS NULL))
         )
