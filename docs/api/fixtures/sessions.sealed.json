@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "generated_at": "2026-10-09T09:00:00.000000Z",
+    "config_version": "cfg-1",
+    "derivation_version": null,
+    "identity_version": null,
+    "detector_version": null,
+    "run_id": null,
+    "manifest_ref": null
+  },
+  "session": {
+    "id": "3",
+    "state": "sealed",
+    "planned_start": "2026-10-09T08:00:00.000000Z",
+    "planned_end": "2026-10-09T09:00:00.000000Z",
+    "opened_at": "2026-10-09T08:00:02.000000Z",
+    "closed_at": "2026-10-09T09:00:00.000000Z",
+    "sealed_at": "2026-10-09T09:00:07.000000Z",
+    "drain_outcome": "complete",
+    "failure_reason": null
+  },
+  "counts": {
+    "attempts": 1800,
+    "results": 1800,
+    "responses": 1764,
+    "failed_results": 36,
+    "no_result_at_seal": 0
+  }
+}

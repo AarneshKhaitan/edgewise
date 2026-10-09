@@ -1,0 +1,22 @@
+{
+  "metadata": {
+    "generated_at": "2026-10-09T09:00:00.000000Z",
+    "config_version": "cfg-1",
+    "derivation_version": null,
+    "identity_version": null,
+    "detector_version": null,
+    "run_id": 17,
+    "manifest_ref": "manifest-17"
+  },
+  "backtest": {
+    "id": "17",
+    "state": "aborted",
+    "created_at": "2026-10-09T07:00:00.000000Z",
+    "dataset_id": "ds-2",
+    "bound_count": 100,
+    "attempted_count": 30,
+    "unfinished_count": 70
+  },
+  "failure_reason": "aborted by operator",
+  "analytics": null
+}
