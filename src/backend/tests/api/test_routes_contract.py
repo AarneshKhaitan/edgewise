@@ -79,7 +79,7 @@ def _scenarios():
     for method, spec_path, url in LIVE_READ:
         sec, unconf = _secured(), make_client(auth="required")
         out[(method, spec_path, "401")] = lambda c=sec, u=url: c.get(u)
-        if spec_path != "/api/me":  # a pending principal gets 200 "pending" from /api/me by design
+        if spec_path != "/api/me":  # /api/me answers 200 "pending"; it documents no 403
             out[(method, spec_path, "403")] = lambda c=sec, u=url: c.get(
                 u, headers=bearer("pending")
             )
@@ -107,9 +107,10 @@ def test_every_documented_status_of_an_implemented_route_is_covered_by_a_scenari
 ):
     documented = documented_statuses(method, spec_path)
     covered = {status for (m, p, status) in SCENARIOS if (m, p) == (method, spec_path)}
-    # /api/me documents 403 and 503, and nothing can produce either today: a pending principal is
-    # answered 200 "pending" (that is how it learns), and identity needs no storage until Phase 10.
-    expected_gap = {"403", "503"} if spec_path == "/api/me" else set()
+    # /api/me no longer documents 403: a pending principal is answered 200 "pending", which is how
+    # it learns its own state, so nothing could produce one and the response was removed from the
+    # contract. 503 remains a documented gap because identity needs no storage until Phase 10.
+    expected_gap = {"503"} if spec_path == "/api/me" else set()
     assert documented - covered == expected_gap, (
         f"undocumented or untested statuses for {spec_path}"
     )
