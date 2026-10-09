@@ -18,7 +18,7 @@ from app.ingest.payload_store import (
 )
 
 pytestmark = [
-    pytest.mark.req("BR-03", "BR-04", level="covered"),
+    pytest.mark.req("BR-03", "BR-04", level="foundation"),
     pytest.mark.req("SEC-07", level="foundation"),
 ]
 

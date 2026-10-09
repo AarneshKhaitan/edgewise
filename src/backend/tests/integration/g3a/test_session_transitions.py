@@ -15,7 +15,7 @@ from tests.support.db import connect
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DATA-01", "BR-03", level="covered"),
+    pytest.mark.req("DATA-01", "BR-03", level="foundation"),
 ]
 
 STATES = ["planned", "active", "closing", "draining", "sealed", "failed"]

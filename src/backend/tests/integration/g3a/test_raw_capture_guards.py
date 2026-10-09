@@ -13,7 +13,7 @@ from tests.support.db import connect
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DATA-01", "BR-03", "BR-04", level="covered"),
+    pytest.mark.req("DATA-01", "BR-03", "BR-04", level="foundation"),
 ]
 
 APPEND_ONLY = psycopg.errors.RestrictViolation

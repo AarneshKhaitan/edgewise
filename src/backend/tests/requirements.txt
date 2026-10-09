@@ -12,10 +12,10 @@
 # foundation until the API's fail-closed authentication (A1) is also evidenced.
 OPS-01 foundation
 SEC-07 foundation
-DATA-01 covered
+DATA-01 foundation
 DATA-02 foundation
-BR-03 covered
-BR-04 covered
-PROC-05 covered
+BR-03 foundation
+BR-04 foundation
+PROC-05 foundation
 PERF-08 foundation
-MON-01 covered
+MON-01 foundation

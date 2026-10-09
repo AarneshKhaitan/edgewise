@@ -31,7 +31,7 @@ from tests.support.race import Worker, wait_until_blocked
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DATA-01", "BR-03", level="covered"),
+    pytest.mark.req("DATA-01", "BR-03", level="foundation"),
 ]
 
 NOT_ADMISSIBLE = psycopg.errors.ObjectNotInPrerequisiteState

@@ -10,7 +10,7 @@ from tests.support.db import connect, run_alembic, tables
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DATA-01", level="covered"),
+    pytest.mark.req("DATA-01", level="foundation"),
 ]
 
 T0, T1, T2 = "2026-10-09T08:00Z", "2026-10-09T09:00Z", "2026-10-09T09:01Z"

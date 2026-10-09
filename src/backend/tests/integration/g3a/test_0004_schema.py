@@ -4,7 +4,7 @@ import pytest
 
 from tests.support.db import connect, run_alembic, tables
 
-pytestmark = [pytest.mark.requires_services, pytest.mark.req("DATA-01", level="covered")]
+pytestmark = [pytest.mark.requires_services, pytest.mark.req("DATA-01", level="foundation")]
 
 REV = "0004_integrity_guards"
 

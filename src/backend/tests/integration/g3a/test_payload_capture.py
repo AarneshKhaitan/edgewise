@@ -22,7 +22,7 @@ from tests.support.db import connect
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("BR-03", "BR-04", level="covered"),
+    pytest.mark.req("BR-03", "BR-04", level="foundation"),
 ]
 
 DAY = timedelta(days=1)

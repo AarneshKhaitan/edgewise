@@ -12,7 +12,7 @@ from tests.support.db import connect, run_alembic, tables
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DATA-01", "BR-03", "BR-04", level="covered"),
+    pytest.mark.req("DATA-01", "BR-03", "BR-04", level="foundation"),
 ]
 
 RAW = {"providers", "poll_attempts", "poll_attempt_results", "poll_responses"}
@@ -236,7 +236,7 @@ def test_one_response_per_attempt(conn, session_and_provider):
 # --- PROC-05: three distinct timestamps, never collapsed ----------------------------------------
 
 
-@pytest.mark.req("PROC-05", level="covered")
+@pytest.mark.req("PROC-05", level="foundation")
 def test_requested_completed_and_received_are_three_columns(conn):
     def cols(table):
         return {
@@ -262,7 +262,7 @@ def _counts(conn, sid):
     ).fetchone()
 
 
-@pytest.mark.req("MON-01", level="covered")
+@pytest.mark.req("MON-01", level="foundation")
 def test_counts_distinguish_provider_failures_from_attempts_without_a_result(conn):
     """Crashed or in-flight attempts are reported as no_result_at_seal, never as failures."""
     sid, pid = rows.new_session(conn, "draining"), rows.new_provider(conn)
@@ -278,13 +278,13 @@ def test_counts_distinguish_provider_failures_from_attempts_without_a_result(con
     assert _counts(conn, sid) == (4, 2, 1, 1, 2)
 
 
-@pytest.mark.req("MON-01", level="covered")
+@pytest.mark.req("MON-01", level="foundation")
 def test_zero_attempts_is_zero_not_a_rate(conn):
     sid = rows.new_session(conn, "sealed")
     assert _counts(conn, sid) == (0, 0, 0, 0, 0)
 
 
-@pytest.mark.req("MON-01", level="covered")
+@pytest.mark.req("MON-01", level="foundation")
 def test_failed_session_reports_no_result_at_seal_as_null(conn):
     sid, pid = rows.new_session(conn, "active"), rows.new_provider(conn)
     rows.new_attempt(conn, sid, pid)

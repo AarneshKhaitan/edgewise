@@ -372,7 +372,7 @@ Within B1 the commit order is `0002` sessions → `0003` providers and raw captu
 
 ### C1 — wave exit
 
-**C-1** `/api/sessions` on the **Postgres** reader satisfies the same contract tests that passed against the fixture reader, **with no route change**. **C-2** full gate green — `scripts/check --with-services --with-linux-shutdown`, attached as a local run on a named machine, **generated after the final commit**. **C-3** traceability shows **DATA-01, BR-03/04, SEC-07, PROC-05 at `covered`**. **C-4** frontend smoke against the running API for the four mandatory views. **C-5** this record updated with evidence. **C-6** ERD matches the migrated schema.
+**C-1** `/api/sessions` on the **Postgres** reader satisfies the same contract tests that passed against the fixture reader, **with no route change**. **C-2** full gate green — `scripts/check --with-services --with-linux-shutdown`, attached as a local run on a named machine, **generated after the final commit**. **C-3** traceability matches §8 exactly — **every Wave 1 level is `foundation`**, each against the quoted requirement, and the run fails if a declared level is not evidenced. **C-4** frontend smoke against the running API for the four mandatory views. **C-5** this record updated with evidence. **C-6** ERD matches the migrated schema.
 
 ---
 
@@ -391,15 +391,23 @@ Revision 2.0 required a backup and restore drill as B1 evidence while **D6 has n
 
 ## 8. Requirement levels claimed
 
-| ID | Level | Basis |
-| --- | --- | --- |
-| **DATA-01** | **covered** | The raw-capture schema exists and is authoritative |
-| **BR-03 / BR-04** | **covered** (capture only) | Attempt, result, response and payload provenance recorded and immutable |
-| **SEC-07** | **covered** (capture path) | Metadata redacted before persistence; credential-in-body is an incident; auth fail-closed |
-| **PROC-05** | **covered** (capture only) | `requested_at`, `completed_at`, `received_at` are three columns, never collapsed |
-| **MON-01** | **covered** (denominator) | The attempt/result split makes the rate computable, including `no_result_at_seal` |
-| **DATA-02** | foundation | Until **B-16b** against the D6 target |
-| **OPS-01** | foundation | Capture failures now have identifiers worth logging |
-| **PROC-04** | foundation | `GET /api/me` shape and the `pending` state; provisioning itself is Phase 10 |
+**Every level in Wave 1 is `foundation`. The five `covered` claims in the previous version of this section were wrong**, and the error was in this document rather than in the implementation: the levels were written from paraphrase, so tests were built and tagged against a description of each requirement rather than the requirement. Each is quoted here, so the mistake cannot repeat.
 
-These are the project's first `covered` claims. The traceability run fails if a declared level is not evidenced, so each is a commitment rather than a label.
+| ID | Baselined wording, quoted | Wave 1 contributes | `covered` needs |
+| --- | --- | --- | --- |
+| **DATA-01** | *"PostgreSQL … shall be EDGEWISE's authoritative persistent system of record for application/domain state, **including observations, discrepancies, evidence and explanations, backtests**…"* | Raw capture is stored and authoritative | Discrepancies, evidence, explanations and backtests also stored — Waves 3 and 4 |
+| **BR-03** | *"Market observations and evidence **used in an explanation** must retain source identifiers and timestamps."* | Captures retain provider identity and timestamps | An explanation exists whose inputs retain them — Wave 4 |
+| **BR-04** | *"**Completed historical results** must remain linked to immutable versions of the source data, detection method, explanation-pipeline configuration, model/prompt configuration, evidence snapshot, and evaluation dataset."* | Immutable source data, and the sealed-session key a run will reference | A completed run linked to all six — Wave 4 |
+| **MON-01** | *"**The Quality Plan shall document and version** the criteria for up, degraded and down, applicable staleness limits, the rejection-rate numerator and denominator, and its rolling time window."* | `poll_attempts` makes the denominator computable, including `no_result_at_seal` | **A Quality Plan change, not code** — Sean, after B2's measurements |
+| **PROC-05** | *"A valid late or out-of-order observation shall be retained as historical data under the active ordering policy and shall not replace a newer accepted live observation."* | Receipt time is captured, which the ordering key needs | The ordering policy and late-observation handling — Waves 2 and 3 |
+| **SEC-07** | Secrets reside in server-side deployment configuration | Metadata redacted before persistence; credential-in-body is an incident | The auth boundary in A1, then Clerk in Phase 10 |
+| **DATA-02** | Retain the full semester's history | Storage and the local restore drill | **B-16b** against the D6 target |
+| **OPS-01** · **PERF-08** | — | Logger with correlation ids; the `@timed` decorator | Failures worth logging; an auth path to measure |
+
+**Three things this changes about how levels are used.**
+
+**A requirement scoped to a later artefact cannot be covered early.** BR-03 says *used in an explanation*; BR-04 says *completed historical results*. Building the storage those will rest on is foundation by definition, however complete the storage is.
+
+**Some requirements are not satisfiable by code at all.** MON-01 is a requirement on the Quality Plan. No schema, however good, can discharge it — and tagging tests `covered` against it would have put a false row in the matrix that a reviewer might reasonably have trusted.
+
+**A level is a claim about a quoted requirement, not about effort.** B1 is the largest and most careful unit in the project so far, and it still claims nothing beyond foundation. That is the mechanism working: the matrix fails when a declared level is not evidenced, so the honest reading is that Wave 1 builds foundations very thoroughly.

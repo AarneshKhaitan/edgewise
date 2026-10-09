@@ -30,7 +30,7 @@ from tests.support.registry_checks import (
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DATA-01", "BR-03", level="covered"),
+    pytest.mark.req("DATA-01", "BR-03", level="foundation"),
 ]
 
 REFUSED = (psycopg.errors.ObjectNotInPrerequisiteState, psycopg.errors.RestrictViolation)

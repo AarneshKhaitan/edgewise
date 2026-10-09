@@ -30,7 +30,7 @@ from tests.support.registry_checks import (
     state_machine_problems,
 )
 
-pytestmark = pytest.mark.req("DATA-01", level="covered")
+pytestmark = pytest.mark.req("DATA-01", level="foundation")
 
 TABLES = {
     "collection_sessions",
