@@ -32,7 +32,8 @@ def test_outside_development_ok_when_configured(monkeypatch):
     assert Settings(_env_file=None).environment == "production"
 
 
-def test_the_postgres_session_reader_needs_a_database():
+def test_the_postgres_session_reader_needs_a_database(monkeypatch):
+    monkeypatch.delenv("EDGEWISE_DATABASE_URL", raising=False)  # the gate exports one
     with pytest.raises(ValidationError, match="EDGEWISE_SESSION_READER=postgres needs"):
         Settings(_env_file=None, session_reader="postgres")
     ok = Settings(_env_file=None, session_reader="postgres", database_url="postgresql://u:p@h/d")
