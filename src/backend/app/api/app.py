@@ -10,10 +10,12 @@ from app.api.probes import Probe, default_probes
 from app.api.routers import health
 from app.core.config import Settings, load_settings
 from app.core.logging import configure_logging, correlation_id
+from app.core.privilege import assert_at_startup
 
 
 def create_app(settings: Settings | None = None, probes: list[Probe] | None = None) -> FastAPI:
     settings = settings or load_settings()  # fails fast, before a port is bound
+    assert_at_startup(settings)  # outside development: refuse a connection holding too many rights
     log = configure_logging("api", settings.log_level)
 
     app = FastAPI(title="EDGEWISE API", version="0.1.0")
