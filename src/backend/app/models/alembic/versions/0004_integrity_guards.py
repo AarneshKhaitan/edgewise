@@ -10,7 +10,8 @@ Mechanisms (Build Plan section 11), applied to raw capture:
                           guarantee and a writer that forgot to cooperate cannot bypass it.
   append-only             no UPDATE or DELETE on poll_attempts, poll_attempt_results or
                           poll_responses, ever. Also freezes payload_ref and body_sha256.
-  transition + terminal   enforce_session_transition(): legal origins, write-once timestamps,
+  insert + transition     enforce_session_insert(): a session is created planned.
+                          enforce_session_transition(): legal origins, write-once timestamps,
                           sealed and failed immutable, and the sealing precondition.
   entry precondition      a session cannot seal while an ok result lacks its response.
 
@@ -180,6 +181,24 @@ def upgrade() -> None:
     )
     op.execute(
         """
+        CREATE FUNCTION enforce_session_insert() RETURNS trigger AS $$
+        BEGIN
+          -- planned is the only state with no legal origin: it is reached by INSERT alone, and
+          -- every other state only through enforce_session_transition().
+          IF NEW.state <> 'planned' THEN
+            RAISE EXCEPTION 'a session is created planned, not %', NEW.state
+              USING ERRCODE = 'object_not_in_prerequisite_state';
+          END IF;
+          RETURN NEW;
+        END $$ LANGUAGE plpgsql
+        """
+    )
+    op.execute(
+        "CREATE TRIGGER collection_sessions_insert_planned BEFORE INSERT ON collection_sessions "
+        "FOR EACH ROW EXECUTE FUNCTION enforce_session_insert()"
+    )
+    op.execute(
+        """
         CREATE FUNCTION forbid_session_delete() RETURNS trigger AS $$
         BEGIN
           -- Only a session that never started may be removed; history is never deleted.
@@ -220,6 +239,8 @@ def downgrade() -> None:
     op.execute("DROP FUNCTION providers_slug_immutable()")
     op.execute("DROP TRIGGER collection_sessions_no_delete ON collection_sessions")
     op.execute("DROP FUNCTION forbid_session_delete()")
+    op.execute("DROP TRIGGER collection_sessions_insert_planned ON collection_sessions")
+    op.execute("DROP FUNCTION enforce_session_insert()")
     op.execute("DROP TRIGGER collection_sessions_transition ON collection_sessions")
     op.execute("DROP FUNCTION enforce_session_transition()")
     for table in ("poll_attempt_results", "poll_responses"):

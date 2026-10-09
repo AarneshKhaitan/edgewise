@@ -86,6 +86,19 @@ def test_planned_never_fails_and_sealed_is_reachable_only_from_draining(conn):
         rows.advance(conn, sid, "failed")
 
 
+@pytest.mark.parametrize("state", [s for s in STATES if s != "planned"])
+def test_a_session_can_only_be_inserted_planned(conn, state):
+    """planned is the one state with no legal origin: it is reached by INSERT alone."""
+    fields = {"state": state, **rows.STATE_FIELDS[state]}
+    names = ", ".join(["planned_start", "planned_end", *fields])
+    marks = ", ".join(["%s"] * (len(fields) + 2))
+    with pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState, match="created planned"):
+        conn.execute(
+            f"INSERT INTO collection_sessions ({names}) VALUES ({marks})",
+            [rows.T0, rows.T1, *fields.values()],
+        )
+
+
 # --- required and forbidden fields on entry ---------------------------------------------------
 
 MISSING = {

@@ -17,6 +17,7 @@ TRIGGERS = {
     ("poll_responses", "poll_responses_session_not_sealed"),
     ("collection_sessions", "collection_sessions_transition"),
     ("collection_sessions", "collection_sessions_no_delete"),
+    ("collection_sessions", "collection_sessions_insert_planned"),
     ("providers", "providers_slug_immutable"),
 }
 FUNCTIONS = {
@@ -25,6 +26,7 @@ FUNCTIONS = {
     "assert_session_not_sealed",
     "enforce_session_transition",
     "forbid_session_delete",
+    "enforce_session_insert",
     "providers_slug_immutable",
 }
 
