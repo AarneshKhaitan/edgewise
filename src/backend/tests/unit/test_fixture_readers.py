@@ -266,7 +266,7 @@ def test_sessions_page_by_planned_start_then_id_with_no_duplicates():
             break
         after = page.next_key
     assert len(seen) == len(set(seen)) == 39
-    keys = [(next(s for s in sessions if s["id"] == i)["planned_start"], i) for i in seen]
+    keys = [(next(s for s in sessions if s["id"] == i)["planned_start"], int(i)) for i in seen]
     assert keys == sorted(keys, reverse=True)
 
 

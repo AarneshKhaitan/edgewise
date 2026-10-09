@@ -30,3 +30,10 @@ def test_outside_development_ok_when_configured(monkeypatch):
     monkeypatch.setenv("EDGEWISE_DATABASE_URL", "postgresql://u:p@db/x")
     monkeypatch.setenv("EDGEWISE_REDIS_URL", "redis://cache:6379/0")
     assert Settings(_env_file=None).environment == "production"
+
+
+def test_the_postgres_session_reader_needs_a_database():
+    with pytest.raises(ValidationError, match="EDGEWISE_SESSION_READER=postgres needs"):
+        Settings(_env_file=None, session_reader="postgres")
+    ok = Settings(_env_file=None, session_reader="postgres", database_url="postgresql://u:p@h/d")
+    assert ok.session_reader == "postgres"

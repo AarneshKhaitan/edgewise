@@ -31,8 +31,14 @@ class Settings(BaseSettings):
     # stub reaches production. Wave 3 adds Postgres discrepancy and feed-health readers.
     discrepancy_reader: Literal["fixture"] = "fixture"
     feed_health_reader: Literal["fixture"] = "fixture"
-    session_reader: Literal["fixture"] = "fixture"
+    session_reader: Literal["fixture", "postgres"] = "fixture"
     fixtures_dir: str | None = None  # defaults to docs/api/fixtures in the repository
+
+    @model_validator(mode="after")
+    def _postgres_reader_needs_a_database(self) -> Settings:
+        if self.session_reader == "postgres" and not self.database_url:
+            raise ValueError("EDGEWISE_SESSION_READER=postgres needs EDGEWISE_DATABASE_URL")
+        return self
 
     @model_validator(mode="after")
     def _refuse_disabled_auth_outside_development(self) -> Settings:
