@@ -1,4 +1,13 @@
 {
+  "metadata": {
+    "generated_at": "2026-10-09T09:00:00.000000Z",
+    "config_version": "cfg-1",
+    "derivation_version": null,
+    "identity_version": null,
+    "detector_version": null,
+    "run_id": null,
+    "manifest_ref": null
+  },
   "id": "d-1006",
   "event": "Synthetic FC v Example United",
   "outcome": "Synthetic FC to win",

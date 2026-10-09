@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "The request body is not valid.",
+    "request_id": "req-0001"
+  }
+}
