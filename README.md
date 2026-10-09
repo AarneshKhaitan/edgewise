@@ -94,7 +94,7 @@ Compose change.
 
 `--with-linux-shutdown` needs the image pulled first (`docker pull python:3.11-slim`): Docker Desktop's credential helper is not on PATH under Git Bash, so the script uses `--pull=never`.
 
-`scripts/check` installs only from `src/backend/requirements.lock` (it fails on a hash mismatch), asserts that no provider credential is set in your shell, and writes the generated requirements traceability matrix to `src/backend/build/traceability.md`. The `pre-push` hook runs it before each push; `git push --no-verify` skips it, because the hook is a prompt and the merge request evidence is the gate.
+`scripts/check` installs only from `src/backend/requirements.lock` (it fails on a hash mismatch), asserts that no provider credential is set in your shell, and writes the generated requirements traceability matrix to `src/backend/build/traceability.md`. **Nothing runs it on push.** A pre-push hook is optional and installed only through `scripts/bootstrap --with-hook`, which configures `core.hooksPath` for your clone alone; plain `scripts/bootstrap` leaves it off and clears one an earlier run installed.
 
 A local run proves that *your machine* passed. It is not a pipeline and must not be described as one. When a runner exists, CI will invoke the same script.
 
