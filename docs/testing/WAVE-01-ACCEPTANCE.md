@@ -418,7 +418,18 @@ Revision 2.0 required a backup and restore drill as B1 evidence while **D6 has n
 
 ## 9. Wave 1 exit evidence
 
-**Generated after the last code commit, `0287541`**, on `LAPTOP-5CUTNN56` (Windows 11, Git Bash, Docker Desktop), 9 October 2026. **A local run, not a pipeline**: it proves this machine passed, not that a clean checkout does.
+**Re-run independently on the branch tip `383a935`**, on `LAPTOP-5CUTNN56` (Windows 11, Git Bash, Docker Desktop), 9 October 2026, `2026-10-09T14:51:01Z`. **A local run, not a pipeline**: it proves this machine passed, not that a clean checkout does.
+
+| Check | Result |
+| --- | --- |
+| Backend | **605 passed, 0 skipped** |
+| Lint and format | clean |
+| Contract | 22 operations on 18 paths, 44 fixtures, 37 states, 12 metadata carriers, 10 error codes |
+| Frontend | **47 passed across 7 files**, build clean |
+| Linux SIGTERM | 5 passed |
+| Requirement levels | **all nine at `foundation`**, 0 failed |
+
+The first evidence named `0287541`, with the tip one docs-only commit ahead. That is the staleness this project's own contributing guide tells a reviewer to reject, and the fact that the commit could not change an outcome is not the point — the rule exists so nobody has to judge that. Re-run on the tip rather than argued about.
 
 ```
 scripts/check --with-services --with-linux-shutdown
@@ -430,7 +441,7 @@ scripts/check --with-services --with-linux-shutdown
   ALL CHECKS RAN AND PASSED (local run, not a pipeline)
 ```
 
-The commit after `0287541` changes only this file. An earlier run on `5d9713a` was red (2 failed, 603 passed): the A-9 structural test had not allowed for the new read-only Postgres reader, and a config test depended on an environment variable the gate exports. Both were test faults, fixed in `0287541`; the evidence above is from the green run on a clean tree.
+The commit after `0287541`, `383a935`, changes only this file — which is why the re-run above was cheap rather than why it was unnecessary. An earlier run on `5d9713a` was red (2 failed, 603 passed): the A-9 structural test had not allowed for the new read-only Postgres reader, and a config test depended on an environment variable the gate exports. Both were test faults, fixed in `0287541`; the evidence above is from the green run on a clean tree.
 
 ### Branch stack
 
