@@ -35,6 +35,7 @@ class CaptureConfig:
     max_attempts_per_session: int
     max_retries_per_request: int
     gate_references: tuple[tuple[str, str], ...]
+    active_session_id: int | None = None
 
     def due(self, now: datetime, last_attempt_at: dict[str, datetime]) -> tuple[VenueSchedule, ...]:
         """Return venues due according to their own cadence; there is no global poll interval."""
@@ -66,6 +67,13 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
     schedules_raw = raw.get("venues")
     if not isinstance(schedules_raw, list) or not schedules_raw:
         raise CaptureConfigError("venues must be a non-empty list")
+    active_session_id = raw.get("active_session_id")
+    if live_enabled and (
+        isinstance(active_session_id, bool)
+        or not isinstance(active_session_id, int)
+        or active_session_id <= 0
+    ):
+        raise CaptureConfigError("live capture requires a positive active_session_id")
 
     schedules: list[VenueSchedule] = []
     identities: set[tuple[str, str]] = set()
@@ -97,12 +105,13 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
             raise CaptureConfigError(
                 f"venues[{index}].retry_backoff_seconds must be a non-negative integer"
             )
-        if live_enabled and (
+        if credential_env is not None and (
             not isinstance(credential_env, str)
-            or not credential_env.startswith("EDGEWISE_PROVIDER_")
+            or credential_env not in {"EDGEWISE_ODDS_API_KEY"}
+            and not credential_env.startswith("EDGEWISE_PROVIDER_")
         ):
             raise CaptureConfigError(
-                f"venues[{index}].credential_env must name an EDGEWISE_PROVIDER_* variable"
+                f"venues[{index}].credential_env must name an approved provider variable"
             )
         if live_enabled and retry_backoff <= 0:
             raise CaptureConfigError(
@@ -127,6 +136,7 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         session_ceiling,
         max_retries,
         tuple(sorted(gates.items())),
+        active_session_id,
     )
 
 
