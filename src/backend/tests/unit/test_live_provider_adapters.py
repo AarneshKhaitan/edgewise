@@ -24,7 +24,18 @@ def test_polymarket_public_discovery_and_orderbook_parsing():
     assert [item.price for item in parsed[0].outcomes] == ["0.4", "0.6"]
     book_request = adapter.request_plan(AdapterContext("", "", event_id="token/1"))[0]
     assert book_request.url.endswith("/book")
-    assert book_request.params["token_id"] == "token%2F1"
+    assert book_request.params["token_id"] == "token/1"
+    book = adapter.parse_response(
+        book_request,
+        raw(
+            b'{"market":"c1","asset_id":"token/1","timestamp":"1760123400000","bids":[{"price":"0.41","size":"3"},{"price":"0.44","size":"2"}],"asks":[{"price":"0.48","size":"4"}],"lastTradePrice":"0.46"}'
+        ),
+    )[0]
+    assert len(book.outcomes) == 1
+    assert book.outcomes[0].provider_outcome_key == "token/1"
+    assert book.outcomes[0].bid == "0.44"
+    assert book.outcomes[0].ask == "0.48"
+    assert book.outcomes[0].price == "0.46"
 
 
 def test_kalshi_public_market_and_orderbook_parsing():
@@ -40,9 +51,11 @@ def test_kalshi_public_market_and_orderbook_parsing():
     assert parsed[0].provider_event_key == "E1"
     book = adapter.request_plan(AdapterContext("", "", event_id="M1"))[0]
     parsed_book = adapter.parse_response(
-        book, raw(b'{"orderbook":{"yes":[[42,10]],"no":[[51,4]]}}')
+        book,
+        raw(b'{"orderbook_fp":{"yes_dollars":[["0.42","10.0"]],"no_dollars":[["0.51","4.0"]]}}'),
     )
-    assert [o.provider_outcome_key for o in parsed_book[0].outcomes] == ["yes", "no"]
+    assert [o.provider_outcome_key for o in parsed_book[0].outcomes] == ["M1:YES", "M1:NO"]
+    assert [o.price for o in parsed_book[0].outcomes] == ["0.455", "0.545"]
 
 
 def test_odds_adapter_uses_one_region_and_h2h_and_parses_provider_timestamp():
@@ -58,6 +71,7 @@ def test_odds_adapter_uses_one_region_and_h2h_and_parses_provider_timestamp():
                 "bookmakers": [
                     {
                         "key": "book1",
+                        "last_update": "2026-10-11T09:30:00Z",
                         "markets": [
                             {
                                 "key": "h2h",
@@ -74,7 +88,9 @@ def test_odds_adapter_uses_one_region_and_h2h_and_parses_provider_timestamp():
     ).encode()
     parsed = adapter.parse_response(request, raw(body))
     assert parsed[0].provider_event_key == "event1"
-    assert parsed[0].provider_ts == datetime(2026, 10, 11, 10, tzinfo=UTC)
+    assert parsed[0].provider_ts == datetime(2026, 10, 11, 9, 30, tzinfo=UTC)
+    assert parsed[0].provider_market_key == "book1:h2h"
+    assert parsed[0].outcomes[0].provider_outcome_key == "book1:h2h:Home"
 
 
 @pytest.mark.parametrize(

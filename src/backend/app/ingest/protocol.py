@@ -8,7 +8,7 @@ the capture worker after the relevant gates are approved.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal, Protocol
 
@@ -41,6 +41,7 @@ class RequestSpec:
     url: str
     headers: Mapping[str, str]
     params: Mapping[str, str]
+    context: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,10 @@ class ParsedOutcome:
     provider_outcome_key: str
     name: str
     price: str
+    bid: str | None = None
+    ask: str | None = None
+    last: str | None = None
+    depth: str | None = None
 
 
 @dataclass(frozen=True)
@@ -69,6 +74,9 @@ class ParsedMarket:
     name: str
     outcomes: tuple[ParsedOutcome, ...]
     provider_ts: datetime | None = None
+    price_format: Literal["decimal", "probability", "american"] = "decimal"
+    bookmaker_key: str | None = None
+    provider_market_name: str | None = None
 
 
 class Adapter(Protocol):
