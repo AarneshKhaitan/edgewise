@@ -24,7 +24,7 @@ class VenueSchedule:
     provider_slug: str
     venue_slug: str
     cadence_seconds: int
-    max_attempts_per_session: int
+    retry_backoff_seconds: int
     credential_env: str | None = None
 
 
@@ -32,6 +32,8 @@ class VenueSchedule:
 class CaptureConfig:
     live_enabled: bool
     schedules: tuple[VenueSchedule, ...]
+    max_attempts_per_session: int
+    max_retries_per_request: int
     gate_references: tuple[tuple[str, str], ...]
 
     def due(self, now: datetime, last_attempt_at: dict[str, datetime]) -> tuple[VenueSchedule, ...]:
@@ -51,6 +53,16 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
     live_enabled = raw.get("live_enabled", False)
     if not isinstance(live_enabled, bool):
         raise CaptureConfigError("live_enabled must be a boolean")
+    session_ceiling = raw.get("max_attempts_per_session")
+    if (
+        isinstance(session_ceiling, bool)
+        or not isinstance(session_ceiling, int)
+        or session_ceiling <= 0
+    ):
+        raise CaptureConfigError("max_attempts_per_session must be a positive integer")
+    max_retries = raw.get("max_retries_per_request", 0)
+    if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 0:
+        raise CaptureConfigError("max_retries_per_request must be a non-negative integer")
     schedules_raw = raw.get("venues")
     if not isinstance(schedules_raw, list) or not schedules_raw:
         raise CaptureConfigError("venues must be a non-empty list")
@@ -73,13 +85,17 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         identities.add(identity)
         slugs.add(venue)
         cadence = item.get("cadence_seconds")
-        ceiling = item.get("max_attempts_per_session")
+        retry_backoff = item.get("retry_backoff_seconds", 0)
         credential_env = item.get("credential_env")
         if isinstance(cadence, bool) or not isinstance(cadence, int) or cadence <= 0:
             raise CaptureConfigError(f"venues[{index}].cadence_seconds must be a positive integer")
-        if isinstance(ceiling, bool) or not isinstance(ceiling, int) or ceiling <= 0:
+        if (
+            isinstance(retry_backoff, bool)
+            or not isinstance(retry_backoff, int)
+            or retry_backoff < 0
+        ):
             raise CaptureConfigError(
-                f"venues[{index}].max_attempts_per_session must be a positive integer"
+                f"venues[{index}].retry_backoff_seconds must be a non-negative integer"
             )
         if live_enabled and (
             not isinstance(credential_env, str)
@@ -88,7 +104,11 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
             raise CaptureConfigError(
                 f"venues[{index}].credential_env must name an EDGEWISE_PROVIDER_* variable"
             )
-        schedules.append(VenueSchedule(provider, venue, cadence, ceiling, credential_env))
+        if live_enabled and retry_backoff <= 0:
+            raise CaptureConfigError(
+                f"venues[{index}].retry_backoff_seconds must be positive for live capture"
+            )
+        schedules.append(VenueSchedule(provider, venue, cadence, retry_backoff, credential_env))
 
     gates = raw.get("gate_references", [])
     required_gates = {"G1", "B1", "B11", "B13"}
@@ -101,7 +121,13 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         )
     if live_enabled and not required_gates <= set(gates):
         raise CaptureConfigError("live capture requires G1, B1, B11, and B13 evidence references")
-    return CaptureConfig(live_enabled, tuple(schedules), tuple(sorted(gates.items())))
+    return CaptureConfig(
+        live_enabled,
+        tuple(schedules),
+        session_ceiling,
+        max_retries,
+        tuple(sorted(gates.items())),
+    )
 
 
 def validate_live_credentials(
@@ -125,7 +151,11 @@ def validate_live_credentials(
         )
 
 
-def load_capture_config(path: str | Path) -> CaptureConfig:
+def load_capture_config(path: str | Path | None = None) -> CaptureConfig:
+    if path is None:
+        path = os.environ.get("FEED_CONFIG_PATH")
+        if not path:
+            raise CaptureConfigError("FEED_CONFIG_PATH is not set")
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:

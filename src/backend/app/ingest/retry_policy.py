@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-RETRYABLE_OUTCOMES = frozenset({"network_error", "rate_limited", "http_error"})
+RETRYABLE_OUTCOMES = frozenset({"timeout", "rate_limited", "http_error"})
 
 
 def should_retry(
@@ -19,4 +19,4 @@ def should_retry(
         return False
     if outcome == "http_error":
         return error_class == "http_5xx"
-    return True
+    return outcome in {"timeout", "rate_limited"}

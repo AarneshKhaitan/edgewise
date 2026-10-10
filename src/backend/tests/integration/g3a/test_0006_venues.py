@@ -149,6 +149,8 @@ def test_attempt_ceiling_is_serially_enforced_for_the_session(database_at):
             ).fetchone()[0]
             == 1
         )
+        fresh_session_id = rows.new_session(conn, "active")
+        assert create_attempt(conn, **{**kwargs, "session_id": fresh_session_id})
 
 
 def test_venue_capture_inputs_preserve_zero_denominators_and_sealed_failures(database_at):
