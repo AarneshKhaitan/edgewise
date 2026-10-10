@@ -2,8 +2,8 @@
 // contract-types.test.ts assigns every fixture to its type (tsc fails the build on drift), and
 // the backend tests validate the same fixtures against the contract itself.
 
-export type JobState = "queued" | "running" | "done" | "failed" | "deferred";
-export type Classification = "supported" | "unresolved" | null;
+export type ExplanationState = "not_requested";
+export type ScreeningLabel = "experimental";
 
 export interface ResponseMetadata {
   generated_at: string;
@@ -29,8 +29,9 @@ export interface DiscrepancySummary {
   venues: VenuePrice[];
   divergence: number;
   observed_at: string;
-  explanation_state: JobState;
-  classification: Classification;
+  screening_label: ScreeningLabel;
+  threshold_ref: string;
+  explanation_state: ExplanationState;
 }
 
 export interface DiscrepancyPage {
@@ -39,32 +40,9 @@ export interface DiscrepancyPage {
   next_cursor: string | null;
 }
 
-export interface EvidenceItem {
-  id: number;
-  summary: string;
-  source_url: string;
-  published_at: string;
-  first_observed_at: string;
-}
-
-export interface Candidate {
-  category: string;
-  selected: boolean;
-  rationale: string;
-}
-
-export interface Attribution {
-  category: string;
-  confidence: number;
-  candidates: Candidate[];
-  rationale: string;
-  limitations: string;
-  evidence: EvidenceItem[];
-}
-
 export interface DiscrepancyDetail extends DiscrepancySummary {
   metadata: ResponseMetadata;
-  attribution: Attribution | null;
+  attribution: null;
 }
 
 export type VenueState = "up" | "degraded" | "down" | "unknown";

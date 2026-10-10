@@ -35,16 +35,13 @@ export const useFeed = (filters: FeedFilters) =>
       apiGet<DiscrepancyPage>("/api/discrepancies", { ...filters, cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    refetchInterval: POLL_MS, // the feed is polled; in-flight explanations show as themselves
+    refetchInterval: POLL_MS,
   });
 
 export const useDiscrepancy = (id: string) =>
   useQuery({
     queryKey: ["discrepancy", id],
     queryFn: () => apiGet<DiscrepancyDetail>(`/api/discrepancies/${encodeURIComponent(id)}`),
-    // An explanation still in flight is re-read until it lands.
-    refetchInterval: (query) =>
-      ["queued", "running"].includes(query.state.data?.explanation_state ?? "") ? 5_000 : false,
   });
 
 export const useFeedHealth = () =>

@@ -29,8 +29,9 @@
       ],
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "done",
-      "classification": "supported"
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "not_requested"
     },
     {
       "id": "d-1005",
@@ -52,8 +53,9 @@
       ],
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "failed",
-      "classification": null
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "not_requested"
     },
     {
       "id": "d-1004",
@@ -75,8 +77,9 @@
       ],
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "deferred",
-      "classification": null
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "not_requested"
     },
     {
       "id": "d-1003",
@@ -98,8 +101,9 @@
       ],
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "queued",
-      "classification": null
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "not_requested"
     },
     {
       "id": "d-1002",
@@ -121,8 +125,9 @@
       ],
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "running",
-      "classification": null
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "not_requested"
     },
     {
       "id": "d-1001",
@@ -144,8 +149,9 @@
       ],
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "done",
-      "classification": "unresolved"
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "not_requested"
     }
   ],
   "next_cursor": "Y18xMDA2"

@@ -9,11 +9,7 @@ import type {
 } from "../api/types";
 import feedPage from "@fixtures/discrepancies.page.json";
 import feedEmpty from "@fixtures/discrepancies.empty.json";
-import supported from "@fixtures/discrepancy.supported.json";
-import unresolved from "@fixtures/discrepancy.unresolved.json";
-import inFlight from "@fixtures/discrepancy.in_flight.json";
-import deferred from "@fixtures/discrepancy.deferred.json";
-import failed from "@fixtures/discrepancy.failed.json";
+import discrepancyDetail from "@fixtures/discrepancy.detail.json";
 import feeds from "@fixtures/feeds.health.json";
 import sessionsList from "@fixtures/sessions.list.json";
 import sessionSealed from "@fixtures/sessions.sealed.json";
@@ -26,7 +22,7 @@ import mePending from "@fixtures/me.pending.json";
 const checked = {
   feedPage: feedPage as DiscrepancyPage,
   feedEmpty: feedEmpty as DiscrepancyPage,
-  details: [supported, unresolved, inFlight, deferred, failed] as DiscrepancyDetail[],
+  details: [discrepancyDetail] as DiscrepancyDetail[],
   feeds: feeds as FeedsHealth,
   sessionsList: sessionsList as SessionPage,
   sessions: [sessionSealed, sessionFailed] as SessionDetail[],
@@ -34,10 +30,11 @@ const checked = {
 };
 
 describe("types match the published fixtures", () => {
-  it("covers every explanation state the contract defines", () => {
+  it("labels experimental screening and truthfully reports no explanation request", () => {
     const states = new Set(checked.feedPage.items.map((i) => i.explanation_state));
-    expect(states).toEqual(new Set(["queued", "running", "done", "deferred", "failed"]));
-    const classes = new Set(checked.feedPage.items.map((i) => i.classification));
-    expect(classes).toEqual(new Set([null, "supported", "unresolved"]));
+    expect(states).toEqual(new Set(["not_requested"]));
+    expect(checked.feedPage.items.every((i) => i.screening_label === "experimental")).toBe(true);
+    expect(checked.feedPage.items.every((i) => i.threshold_ref.length > 0)).toBe(true);
+    expect(checked.details[0].attribution).toBeNull();
   });
 });

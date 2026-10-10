@@ -8,26 +8,17 @@
     "run_id": null,
     "manifest_ref": null
   },
-  "id": "d-1001",
+  "id": "d-1006",
   "event": "Synthetic FC v Example United",
   "outcome": "Synthetic FC to win",
   "venues": [
-    {
-      "venue": "venue-a",
-      "price": 0.62,
-      "observed_at": "2026-10-08T14:20:55.000000Z",
-      "freshness_seconds": 14
-    },
-    {
-      "venue": "venue-b",
-      "price": 0.55,
-      "observed_at": "2026-10-08T14:20:58.000000Z",
-      "freshness_seconds": 11
-    }
+    { "venue": "venue-a", "price": 0.62, "observed_at": "2026-10-08T14:20:55.000000Z", "freshness_seconds": 14 },
+    { "venue": "venue-b", "price": 0.55, "observed_at": "2026-10-08T14:20:58.000000Z", "freshness_seconds": 11 }
   ],
   "divergence": 0.07,
   "observed_at": "2026-10-08T14:20:58.000000Z",
-  "explanation_state": "deferred",
-  "classification": null,
+  "screening_label": "experimental",
+  "threshold_ref": "synthetic-wave2-v1",
+  "explanation_state": "not_requested",
   "attribution": null
 }
