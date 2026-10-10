@@ -30,7 +30,9 @@ pytestmark = [
 
 REV = "0005_privilege_separation"
 INSUFFICIENT = psycopg.errors.InsufficientPrivilege
-TABLES = sorted(APP_PRIVILEGES)
+# This module exercises revision 0005 specifically; venue access is added by 0006.
+TABLES = sorted(table for table in APP_PRIVILEGES if table != "venues")
+REVISION_PRIVILEGES = {table: APP_PRIVILEGES[table] for table in TABLES}
 
 
 @pytest.fixture(scope="module")
@@ -73,7 +75,7 @@ def test_grants_equal_the_declared_policy_exactly(owner):
         granted.setdefault(table, set()).add(privilege)
     views = {"session_capture_counts"}
     assert {t: p for t, p in granted.items() if t not in views} == {
-        t: set(p) for t, p in APP_PRIVILEGES.items()
+        t: set(p) for t, p in REVISION_PRIVILEGES.items()
     }
     assert granted["session_capture_counts"] == {"SELECT"}
 

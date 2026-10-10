@@ -1,4 +1,4 @@
-"""The whole 0002-0005 chain: round trip twice (B-10), each step reversible, schema at 0005 (B-11)."""
+"""The whole migration chain: round trip twice and each revision reverses independently."""
 
 import pytest
 from alembic.script import ScriptDirectory
@@ -13,6 +13,7 @@ CHAIN = [
     "0003_raw_capture",
     "0004_integrity_guards",
     "0005_privilege_separation",
+    "0006_venues_and_seed",
 ]
 APP_TABLES = {
     "collection_sessions",
@@ -20,6 +21,7 @@ APP_TABLES = {
     "poll_attempts",
     "poll_attempt_results",
     "poll_responses",
+    "venues",
 }
 
 
@@ -59,7 +61,7 @@ def test_full_round_trip_twice_leaves_nothing_behind(database_at):
 
 def test_every_step_reverses_on_its_own(database_at):
     """Four revisions rather than one so each reverts independently (the agreed split points)."""
-    url = database_at("0005_privilege_separation")
+    url = database_at("head")
     for revision in reversed(CHAIN[1:]):
         before = _objects(url)
         run_alembic(url, "downgrade", "-1")

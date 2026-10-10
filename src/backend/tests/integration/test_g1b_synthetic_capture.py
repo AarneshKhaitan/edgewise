@@ -49,6 +49,26 @@ def _responses(adapter):
     return plan, responses
 
 
+def _provider_and_venue(conn, adapter):
+    provider_id = conn.execute(
+        "INSERT INTO providers (slug, display_name, domain) VALUES (%s, %s, %s) RETURNING id",
+        (adapter.provider_slug, adapter.provider_slug, "synthetic.invalid"),
+    ).fetchone()[0]
+    venue_id = conn.execute(
+        "INSERT INTO venues (provider_id, slug, display_name, failure_domain, b1_reference, created_at) "
+        "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+        (
+            provider_id,
+            adapter.venue_slug,
+            adapter.venue_slug,
+            f"synthetic-{adapter.venue_slug}",
+            "synthetic-test-only",
+            RECEIVED_AT,
+        ),
+    ).fetchone()[0]
+    return provider_id, venue_id
+
+
 @pytest.mark.parametrize("adapter", [SyntheticAlphaAdapter(), SyntheticBetaAdapter()])
 def test_fixture_capture_writes_raw_rows_seals_and_parses_retained_bytes(
     database_at, tmp_path, adapter
@@ -59,15 +79,13 @@ def test_fixture_capture_writes_raw_rows_seals_and_parses_retained_bytes(
 
     with connect(url, autocommit=True) as conn:
         session_id = rows.new_session(conn, "planned")
-        provider_id = conn.execute(
-            "INSERT INTO providers (slug, display_name, domain) VALUES (%s, %s, %s) RETURNING id",
-            (adapter.provider_slug, adapter.venue_slug, "synthetic.invalid"),
-        ).fetchone()[0]
+        provider_id, venue_id = _provider_and_venue(conn, adapter)
         captured = capture_fixture_session(
             conn,
             store,
             session_id=session_id,
             provider_id=provider_id,
+            venue_id=venue_id,
             adapter=adapter,
             context=AdapterContext("football", "cup"),
             responses=responses,
@@ -92,12 +110,13 @@ def test_fixture_capture_writes_raw_rows_seals_and_parses_retained_bytes(
             if item.request.kind == "bulk_quotes":
                 parsed = parse_captured_response(conn, store, adapter=adapter, captured=item)
                 raw_row = conn.execute(
-                    "SELECT body_sha256, payload_ref FROM poll_responses WHERE id = %s",
+                    "SELECT body_sha256, payload_ref, venue_id FROM poll_responses WHERE id = %s",
                     (item.response_id,),
                 ).fetchone()
                 retained = store.read(raw_row[1])
                 assert rows.sha(retained) == raw_row[0]
                 assert retained == responses[item.request.request_id].body
+                assert raw_row[2] == venue_id
                 assert parsed == parse_captured_response(
                     conn, store, adapter=adapter, captured=item
                 )
@@ -115,13 +134,26 @@ def test_g1b_synthetic_capture_does_not_reopen_a_sealed_session(database_at, tmp
         session_id = rows.new_session(conn, "planned")
         provider_id = conn.execute(
             "INSERT INTO providers (slug, display_name, domain) VALUES (%s, %s, %s) RETURNING id",
-            (adapter.provider_slug, adapter.venue_slug, "synthetic.invalid"),
+            ("unrelated-provider", "Unrelated", "unrelated.invalid"),
+        ).fetchone()[0]
+        venue_id = conn.execute(
+            "INSERT INTO venues (provider_id, slug, display_name, failure_domain, b1_reference, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                provider_id,
+                "unrelated-venue",
+                "Unrelated",
+                "synthetic",
+                "synthetic-test-only",
+                RECEIVED_AT,
+            ),
         ).fetchone()[0]
         capture_fixture_session(
             conn,
             store,
             session_id=session_id,
             provider_id=provider_id,
+            venue_id=venue_id,
             adapter=adapter,
             context=AdapterContext("football", "cup"),
             responses=responses,
@@ -133,6 +165,7 @@ def test_g1b_synthetic_capture_does_not_reopen_a_sealed_session(database_at, tmp
                 store,
                 session_id=session_id,
                 provider_id=provider_id,
+                venue_id=venue_id,
                 adapter=adapter,
                 context=AdapterContext("football", "cup"),
                 responses=responses,
@@ -152,16 +185,14 @@ def test_fixture_capture_rejects_a_provider_mismatch_without_starting_the_sessio
 
     with connect(url, autocommit=True) as conn:
         session_id = rows.new_session(conn, "planned")
-        provider_id = conn.execute(
-            "INSERT INTO providers (slug, display_name, domain) VALUES (%s, %s, %s) RETURNING id",
-            ("unrelated-provider", "Unrelated", "unrelated.invalid"),
-        ).fetchone()[0]
+        provider_id, venue_id = _provider_and_venue(conn, adapter)
         with pytest.raises(ValueError, match="does not match"):
             capture_fixture_session(
                 conn,
                 store,
                 session_id=session_id,
                 provider_id=provider_id,
+                venue_id=venue_id,
                 adapter=adapter,
                 context=AdapterContext("football", "cup"),
                 responses=responses,

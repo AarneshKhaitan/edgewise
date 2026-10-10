@@ -80,7 +80,17 @@ def record_response(
     """
     stored = store.put(body)  # 1. bytes, before any database write
     return conn.execute(  # 2. the row, inside the caller's transaction
-        "INSERT INTO poll_responses (attempt_id, session_id, is_ok, received_at, body_sha256, "
-        "payload_ref, content_encoding) VALUES (%s, %s, true, %s, %s, %s, %s) RETURNING id",
-        (attempt_id, session_id, received_at, stored.digest, stored.ref, content_encoding),
+        "INSERT INTO poll_responses "
+        "(attempt_id, session_id, venue_id, is_ok, received_at, body_sha256, payload_ref, "
+        "content_encoding) SELECT %s, %s, venue_id, true, %s, %s, %s, %s "
+        "FROM poll_attempts WHERE id = %s RETURNING id",
+        (
+            attempt_id,
+            session_id,
+            received_at,
+            stored.digest,
+            stored.ref,
+            content_encoding,
+            attempt_id,
+        ),
     ).fetchone()[0]
