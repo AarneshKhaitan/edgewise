@@ -279,7 +279,7 @@ def test_threshold_ref_is_nonblank_with_positive_control(database_at, threshold_
     derivation, snapshots = _backlog_history(url)
     with connect(url, autocommit=True) as conn:
         event, outcome = conn.execute(
-            "SELECT event_id,canonical_outcome_id FROM market_snapshots ms "
+            "SELECT ms.event_id,oq.canonical_outcome_id FROM market_snapshots ms "
             "JOIN outcome_quotes oq ON oq.market_snapshot_id=ms.id "
             "WHERE ms.id=%s AND oq.provider_outcome_key='H'",
             (snapshots[0],),

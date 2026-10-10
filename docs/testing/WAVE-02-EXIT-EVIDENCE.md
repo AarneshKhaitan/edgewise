@@ -1,71 +1,88 @@
-# Wave 2 local status — not ready for review
+# Wave 2 local implementation and verification evidence
 
-Updated 11 Oct 2026 after local readiness review. This record supersedes the earlier exit claim.
-No remote state was changed, no live provider or paid API was called, and no external gate is
-represented as approved or passed.
+Updated 11 Oct 2026 on `chore/wave-2-exit`. This records local implementation and tests only. No
+remote state changed and no provider API, paid API, or live venue data was accessed. Passing local
+tests do not approve or pass an external gate.
 
-## Remediation commit
+## Implemented locally
 
-Local commit `e820048` wires a development-only, fixture-based ingest process through raw capture,
-retained-payload parsing and derivation; the detect process invokes `consume_batch`; and a process
-integration test exercises the path to the Postgres discrepancy API. It also adds the shared pure
-live/batch statistic API, comparison evidence for every detector decision, a rollback/reclaim test,
-strict requirement-ID traceability, reader parity with two actual quotes, threshold validation,
-explanation-state lint, and migration `0011` for transform-version and first-seen provenance FKs.
+- Synthetic ingest worker execution runs fixture-only raw capture, retained-payload parsing,
+  normalization and derivation. The detect worker consumes the resulting derivation; live polling
+  remains disabled. A process-level integration test starts the workers and verifies a persisted
+  discrepancy through the Postgres-backed API.
+- D-7 exposes one pure statistic/decision function to both live and batch paths with shared-fixture
+  parity. D-8 stores inputs and decisions atomically for all outcomes and proves injected rollback
+  and reclaim. D-9 backlog ordering and D-10 late arrival regressions pass.
+- Requirement collection rejects unknown IDs; the generated matrix contains Wave 2 requirements.
+- Migration 0011 ties transform versions and first-seen response provenance structurally; refusal
+  and positive controls pass. Blank threshold references are rejected. Detector evidence records
+  comparison quotes for all processed snapshots.
+- The API parity case uses two comparison venues and validates the response against OpenAPI. The
+  committed ERD has been regenerated from the migrated PostgreSQL schema.
+- C-6 checks the codebase for fabricated explanation states; API/frontend behavior remains
+  `explanation_state: not_requested` without creating explanation jobs.
 
-These are implementation and test additions, **not yet demonstrated with services in this
-environment**. The process test, migration tests, detector integrity/race tests, PostgreSQL reader
-parity test and ERD regeneration all require PostgreSQL/Redis and were skipped here. The repository
-ERD therefore has not been regenerated for migration 0011.
+## Full local verification
 
-## Commands run in this environment
+Executed from the repository root through Git Bash on Windows with PostgreSQL 16 and Redis 7 local
+Compose services, then the cached `python:3.11-slim` image for Linux shutdown verification:
 
-Commands below ran in `src/backend` unless noted.
+```text
+POSTGRES_PASSWORD=edgewise_local_dev scripts/check --with-services --with-linux-shutdown
+```
 
-| Command | Result |
+Result: `scripts/check: ALL CHECKS RAN AND PASSED (local run, not a pipeline)`.
+
+The output included:
+
+| Check | Result |
 | --- | --- |
-| `python -m ruff check app tests` | Passed |
-| `python -m ruff format --check app tests` | Passed; 131 files formatted |
-| `python -m pytest tests/meta/test_meta_tests_fail_on_omission.py tests/unit/test_detector_statistic.py tests/unit/test_detector_worker.py tests/unit/test_explanation_state_lint.py tests/unit/test_requirement_registry.py tests/api/test_routes_contract.py -q` | 117 passed |
-| `python -m pytest -ra` (unfiltered) | 369 passed, 413 skipped; all skips require service URLs. This is **not** a services-backed run. |
-| `python ..\..\scripts\check_contract.py` | Passed: 22 operations, 18 paths, 40 fixtures, 32 states, 12 metadata carriers, 10 error codes |
-| `python -m alembic history` | Passed; revision chain resolves through `0011_wave2_integrity_followups` (does not execute migrations) |
-| Frontend `npm test` / build | Not run: Node failed before test startup with sandbox `EPERM` resolving `C:\Users\HP`; no frontend source was changed |
-| Docker/service check | No `EDGEWISE_DATABASE_URL` or service credentials configured; Docker daemon/config was unavailable to this sandbox |
-| `git diff --check` | Passed |
+| Ruff lint | Passed |
+| Ruff format | Passed; 131 files |
+| Unfiltered backend suite with PostgreSQL and Redis | 782 passed in 411.42s; 0 skipped |
+| Restore-drill cases | Passed using the locally available service/container path |
+| Traceability matrix | Generated; all declared IDs had 0 skipped and 0 failed tests |
+| OpenAPI/fixture contract | Passed: 22 operations, 18 paths, 40 fixtures, 32 states, 12 metadata carriers, 10 error codes |
+| Frontend tests | 45 passed across 9 files |
+| Frontend production build | Passed (`tsc --noEmit` and Vite build) |
+| Linux worker shutdown | 5 passed in 20.10s in `python:3.11-slim` |
 
-The initial full-suite attempt before correcting the meta-test fixture had two failures. After fixing
-the fixture, the 117-test focused run and the final unfiltered run above passed with service tests
-skipped. Do not reuse the earlier claimed `764 passed, 3 skipped` as evidence: that run could not be
-independently reproduced during this review, and its output is not attached here.
+Diagnostic reruns after the initial full-suite failures:
 
-## Remaining verification and gates
+```text
+pytest tests/integration/g3a/test_0010_detector.py \
+  tests/integration/g3a/test_migration_chain.py \
+  tests/integration/test_g1b_synthetic_capture.py \
+  tests/meta/test_erd_matches_schema.py -q
+```
 
-- **Required before review-ready:** run `scripts/check --with-services --with-linux-shutdown` (or
-  equivalent service-enabled checks) after migration 0011; independently pass the synthetic worker
-  process test, D-8 rollback/reclaim, detector race/backlog/late-arrival tests, Postgres reader/API
-  parity and OpenAPI checks, transform/provenance refusal-and-acceptance tests, migration chain and
-  ERD regeneration. Attach full output naming the final commit.
-- The frontend tests/build still need to run in a frontend-capable environment; confirm the existing
-  `not_requested` presentation against the backend response.
-- **External pending:** G1, G1b-real, G2, B1, B11, B13, and B15 MR review/approval. No approval is
-  inferred from synthetic tests. The user-provided Odds API credential was not copied to the repo,
-  logged, or used; since it was disclosed in chat, treat it as compromised and rotate it.
-- Real polling is not wired. It remains disabled and requires approved terms/provider scope (G1/B1),
-  cadence and quota ceiling (B13), session operating baseline (B11), and safe local credentials.
-- B15 is implemented as a local proposal and remains unbaselined pending MR review/approval.
-- Wave 2's provisional absolute-probability-range statistic differs from Build Plan §13's clipped
-  log-odds method. The discrepancy is recorded for B7; synthetic parity does not approve either
-  statistic or threshold.
-- The Build Plan's older B2 cadence wording remains a controlled-cleanup discrepancy; the acceptance
-  record governs raw-capture cadence for this implementation.
-- Feed-health state machine, episodes, third venue, explanations, notifications, auth, backtesting
-  and Redis detector projection remain later-wave scope.
+The first diagnostic run exposed one stale expectation in the 0005 migration test; after correcting
+it, migration-chain plus ERD-focused rerun passed: 7 passed. The final full run above then passed
+the entire suite, including all previously failing cases. `git diff --check` passed.
 
-## Local handoff order
+The generated backend traceability matrix includes `PROC-05`, `PROC-04`, `DET-01`, `DET-03`,
+`DET-05`, `VAL-02`, `VAL-04`, `DATA-04`, `IN-01`, and `VAL-01`; every listed test passed. These
+remain `foundation` evidence, not a claim that acceptance gates are satisfied.
 
-Preserve the existing local commit boundaries: `feat/adapter-protocol` → `feat/live-raw-capture` →
+## External gates and deliberate limits
+
+- G1, G1b-real, G2, B1, B11, B13, and B15 review/approval remain pending. B15 is a local contract
+  proposal and cannot be treated as baselined before MR review/approval.
+- The Odds API credential disclosed in chat was not stored, logged, copied into the repository, or
+  used. No live-provider request was made. Real polling remains disabled until provider terms/scope,
+  quota/cadence, session operations, and the bounded G1 measurement procedure are approved and
+  configured. A credential by itself is not those approvals.
+- The absolute-probability-range detector statistic is explicitly provisional under pending B7 and
+  differs from Build Plan §13's clipped log-odds direction. No statistic or threshold approval is
+  claimed.
+- The older Build Plan B2 cadence wording remains a recorded controlled-cleanup discrepancy; the
+  Wave 2 acceptance record governs raw-capture cadence.
+- Feed-health state machine, episodes, third venue, LLM explanations, notifications, authentication,
+  backtesting, and Redis detector projection remain later-wave scope.
+
+## Local branch handoff
+
+Keep the local stack boundaries: `feat/adapter-protocol` → `feat/live-raw-capture` →
 `feat/mapping-and-normalisation` → `feat/derivation-layer` → `feat/thin-detector` →
-`chore/wave-2-exit`. When Wave 1 merges, rebase the stack onto the then-current `main`, preserving
-one intended future MR per branch. Do not push or open MRs until the blockers and applicable gates
-are resolved.
+`chore/wave-2-exit`. After Wave 1 is merged, rebase onto the then-current `main` before pushing or
+opening MRs. Do not push, open MRs, or merge until the applicable approvals and review are obtained.

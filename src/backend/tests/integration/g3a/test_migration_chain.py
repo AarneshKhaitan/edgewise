@@ -18,6 +18,7 @@ CHAIN = [
     "0008_derivation_layer",
     "0009_derivation_guards",
     "0010_detector_state",
+    "0011_wave2_integrity_followups",
 ]
 APP_TABLES = {
     "collection_sessions",
@@ -42,6 +43,7 @@ APP_TABLES = {
     "detector_scopes",
     "detector_inputs",
     "detector_checkpoints",
+    "detector_input_quotes",
     "discrepancies",
     "discrepancy_quotes",
 }
@@ -117,6 +119,7 @@ def test_schema_at_0005_is_the_0004_schema_plus_grants_only(database_at):
                 "quote_confirmations",
                 "detector_scopes",
                 "detector_inputs",
+                "detector_input_quotes",
                 "detector_checkpoints",
                 "discrepancies",
                 "discrepancy_quotes",
