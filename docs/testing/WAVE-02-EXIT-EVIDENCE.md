@@ -1,74 +1,71 @@
-# Wave 2 local exit evidence
+# Wave 2 local status — not ready for review
 
-Date: 11 Oct 2026. This is local implementation and test evidence only. No remote state
-was changed, no live provider or paid API was called, and no external gate is represented
-as approved or passed.
+Updated 11 Oct 2026 after local readiness review. This record supersedes the earlier exit claim.
+No remote state was changed, no live provider or paid API was called, and no external gate is
+represented as approved or passed.
 
-## Local implementation
+## Remediation commit
 
-- Adapter protocol, synthetic fixture adapters, retained-payload parsing/enumeration,
-  session-safe collection worker, and configuration that leaves real polling disabled.
-- PostgreSQL migrations `0006`–`0010`; raw capture, mapping/normalization, immutable
-  derivation accounting, identity v2, and the durable anti-join detector with Postgres
-  discrepancy reader.
-- The API contract carries `screening_label`, `threshold_ref`, and
-  `explanation_state: not_requested`; fixtures, readers, frontend rendering and tests
-  use the same shape. B15 remains planned and unapproved pending MR review.
-- D-9 backlog, D-10 late-arrival, live/replay create-then-lock races, dense sequence and
-  provenance refusal/acceptance cases are covered with synthetic/database fixtures.
+Local commit `e820048` wires a development-only, fixture-based ingest process through raw capture,
+retained-payload parsing and derivation; the detect process invokes `consume_batch`; and a process
+integration test exercises the path to the Postgres discrepancy API. It also adds the shared pure
+live/batch statistic API, comparison evidence for every detector decision, a rollback/reclaim test,
+strict requirement-ID traceability, reader parity with two actual quotes, threshold validation,
+explanation-state lint, and migration `0011` for transform-version and first-seen provenance FKs.
 
-## Commands and results
+These are implementation and test additions, **not yet demonstrated with services in this
+environment**. The process test, migration tests, detector integrity/race tests, PostgreSQL reader
+parity test and ERD regeneration all require PostgreSQL/Redis and were skipped here. The repository
+ERD therefore has not been regenerated for migration 0011.
 
-All backend commands ran from `src/backend` with local PostgreSQL and Redis URLs pointed
-to the local development services.
+## Commands run in this environment
+
+Commands below ran in `src/backend` unless noted.
 
 | Command | Result |
 | --- | --- |
-| `python -m ruff check .` | Passed |
-| `python -m ruff format --check .` | Passed; 124 files formatted |
-| `python -m pytest -ra` (unfiltered) | **764 passed, 3 skipped**, 767 collected, 431.75s; generated the complete traceability matrix |
-| `python -m pytest tests/unit/test_wave2_adapters.py tests/unit/test_identity.py tests/integration/g3a/test_0008_derivation_layer.py -q` | 78 passed, 186.24s |
-| MR11 integration/API/unit/migration/meta selection | 64 passed, 83.65s |
-| `python -m pytest tests/meta/test_erd_matches_schema.py -q` | 3 passed |
+| `python -m ruff check app tests` | Passed |
+| `python -m ruff format --check app tests` | Passed; 131 files formatted |
+| `python -m pytest tests/meta/test_meta_tests_fail_on_omission.py tests/unit/test_detector_statistic.py tests/unit/test_detector_worker.py tests/unit/test_explanation_state_lint.py tests/unit/test_requirement_registry.py tests/api/test_routes_contract.py -q` | 117 passed |
+| `python -m pytest -ra` (unfiltered) | 369 passed, 413 skipped; all skips require service URLs. This is **not** a services-backed run. |
 | `python ..\..\scripts\check_contract.py` | Passed: 22 operations, 18 paths, 40 fixtures, 32 states, 12 metadata carriers, 10 error codes |
-| `npm test -- --reporter=dot` | 45 passed across 9 files |
-| `npm run build` | Passed: TypeScript check and Vite production build |
-| Linux container `tests/integration/test_workers_shutdown.py -ra` (Python 3.11 image, `--pull=never`) | 5 passed in 19.42s |
+| `python -m alembic history` | Passed; revision chain resolves through `0011_wave2_integrity_followups` (does not execute migrations) |
+| Frontend `npm test` / build | Not run: Node failed before test startup with sandbox `EPERM` resolving `C:\Users\HP`; no frontend source was changed |
+| Docker/service check | No `EDGEWISE_DATABASE_URL` or service credentials configured; Docker daemon/config was unavailable to this sandbox |
 | `git diff --check` | Passed |
 
-The full backend run skipped three restore-drill cases because the test environment could
-not access host `pg_dump`/`psql` or its required running-container probe. DATA-02 therefore
-remains `foundation`; this run is not restore-drill evidence.
+The initial full-suite attempt before correcting the meta-test fixture had two failures. After fixing
+the fixture, the 117-test focused run and the final unfiltered run above passed with service tests
+skipped. Do not reuse the earlier claimed `764 passed, 3 skipped` as evidence: that run could not be
+independently reproduced during this review, and its output is not attached here.
 
-The repository wrapper `bash scripts/check --with-services --with-linux-shutdown` was
-attempted but could not start because Windows resolved `bash` to WSL and `/bin/bash` is
-not installed. The component checks above were run directly, including local PostgreSQL/
-Redis-backed tests and the Linux shutdown container test. The wrapper itself is not
-claimed to have passed.
+## Remaining verification and gates
 
-## Gates and follow-up
-
-- **Pending external approval/evidence:** G1, G1b-real, G2, B1, B11, B13, and B15 MR
-  review/approval. B1/B11/B13/G1/G2 were not executed or inferred from synthetic tests.
-- Real provider polling remains disabled and is not implemented as an active runtime path;
-  it requires approved terms and venue scope (G1/B1), cadence/quota (B13), session operating
-  baseline (B11), and locally supplied credentials. No live data was fetched.
-- B15 is implemented locally as a proposed contract change but is not baselined until its
-  MR review/approval. Identity v1 remains unchanged; Wave 2 observations use v2.
-- The old Build Plan B2 cadence wording conflicts with this Wave 2 acceptance record.
-  Acceptance governs this implementation; controlled Build Plan cleanup/G2 confirmation
-  remains pending.
-- Episodes, feed-health state machine, third venue, explanation jobs, notifications, auth,
-  backtesting, and Redis detector projection remain later-wave scope.
+- **Required before review-ready:** run `scripts/check --with-services --with-linux-shutdown` (or
+  equivalent service-enabled checks) after migration 0011; independently pass the synthetic worker
+  process test, D-8 rollback/reclaim, detector race/backlog/late-arrival tests, Postgres reader/API
+  parity and OpenAPI checks, transform/provenance refusal-and-acceptance tests, migration chain and
+  ERD regeneration. Attach full output naming the final commit.
+- The frontend tests/build still need to run in a frontend-capable environment; confirm the existing
+  `not_requested` presentation against the backend response.
+- **External pending:** G1, G1b-real, G2, B1, B11, B13, and B15 MR review/approval. No approval is
+  inferred from synthetic tests. The user-provided Odds API credential was not copied to the repo,
+  logged, or used; since it was disclosed in chat, treat it as compromised and rotate it.
+- Real polling is not wired. It remains disabled and requires approved terms/provider scope (G1/B1),
+  cadence and quota ceiling (B13), session operating baseline (B11), and safe local credentials.
+- B15 is implemented as a local proposal and remains unbaselined pending MR review/approval.
+- Wave 2's provisional absolute-probability-range statistic differs from Build Plan §13's clipped
+  log-odds method. The discrepancy is recorded for B7; synthetic parity does not approve either
+  statistic or threshold.
+- The Build Plan's older B2 cadence wording remains a controlled-cleanup discrepancy; the acceptance
+  record governs raw-capture cadence for this implementation.
+- Feed-health state machine, episodes, third venue, explanations, notifications, auth, backtesting
+  and Redis detector projection remain later-wave scope.
 
 ## Local handoff order
 
-Keep the local commit boundaries in this order: `feat/adapter-protocol` →
-`feat/live-raw-capture` → `feat/mapping-and-normalisation` → `feat/derivation-layer` →
-`feat/thin-detector` → `chore/wave-2-exit`. When Wave 1 is merged, rebase the stack onto
-the then-current `main`, preserving one intended future MR per branch. Do not push or
-open MRs until the applicable gates and reviews are ready.
-
-The workspace task tracker and lessons are recorded in `../tasks/todo.md` and
-`../tasks/lessons.md`; those files live outside this GitLab repository and are not part of
-the branch commit.
+Preserve the existing local commit boundaries: `feat/adapter-protocol` → `feat/live-raw-capture` →
+`feat/mapping-and-normalisation` → `feat/derivation-layer` → `feat/thin-detector` →
+`chore/wave-2-exit`. When Wave 1 merges, rebase the stack onto the then-current `main`, preserving
+one intended future MR per branch. Do not push or open MRs until the blockers and applicable gates
+are resolved.
