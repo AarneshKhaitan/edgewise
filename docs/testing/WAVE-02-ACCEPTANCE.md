@@ -1,6 +1,6 @@
 # Wave 2 acceptance record — ingestion and derivation (Phases 4–6)
 
-Status: **binding once committed and reviewed** — see section 13. Revision **3.3**, 10 Oct 2026.
+Status: **binding once committed and reviewed** — see section 13. Revision **3.4**, 10 Oct 2026.
 Owner: Khaitan Aarnesh (Lead Developer). Predecessor: `docs/testing/WAVE-01-ACCEPTANCE.md`.
 
 Revision 3.0 closes four P0 and four P1 defects found in review of 2.0, after 2.0 closed nine from 1.0.
@@ -592,15 +592,22 @@ CREATE TABLE venue_observations (
   volume                 numeric(24,6),
   depth                  numeric(24,6),
   quote_digest           bytea  NOT NULL CHECK (octet_length(quote_digest) = 32),
-  identity_version       int    NOT NULL,
+  identity_version       int    NOT NULL CHECK (identity_version = 2),
   observation_identity   bytea  NOT NULL CHECK (octet_length(observation_identity) = 32),
   first_seen_response_id bigint NOT NULL REFERENCES poll_responses(id) ON DELETE RESTRICT,
   first_seen_at          timestamptz NOT NULL,
   UNIQUE (identity_version, observation_identity),
   UNIQUE (id, venue_id, provider_market_key, canonical_outcome_id),
   CHECK (decimal_odds IS NULL OR decimal_odds > 1),
+  CHECK (decimal_odds IS NOT NULL OR bid IS NOT NULL OR ask IS NOT NULL OR last IS NOT NULL),
   CHECK (bid IS NULL OR ask IS NULL OR bid <= ask)
 );
+
+Wave 2 defaults to `identity_version = 2`; existing v1 identities remain unchanged and no existing
+observation migration is needed because `venue_observations` has not been committed. V2 includes
+`price_format` and distinct `decimal_odds` in the quote digest as specified in B16 and Build Plan §09.
+Rows without a usable price for their format are quarantined before insertion and cannot receive an
+identity.
 
 CREATE TABLE outcome_quotes (
   market_snapshot_id   bigint NOT NULL,
@@ -781,20 +788,21 @@ from the latest in the table; reading the table directly leaks later observation
 
 ### 3.13 Golden vectors
 
-Build Plan §09's preimage is implemented verbatim in `app/ingest/identity.py` and is **not restated here in
-paraphrase** — paraphrase is how Wave 1's requirement levels went wrong. Separator U+001F; `market`
-percent-encoded per RFC 3986 with **UPPERCASE** hex over every octet outside `A–Z a–z 0–9 - . _ ~`; `ts` as
-RFC 3339 UTC with `Z` and **exactly 6** fractional digits or `''` when absent; `quote_digest` a sha256 over
-the canonical-decimal fields or `''` when absent; canonical decimal with no exponent, no leading `+`, at
-most one leading `0` before the point, no trailing fraction zeros, no trailing point, and zero rendering
-exactly `0`.
+Build Plan §09's v1 and v2 preimages are implemented verbatim in `app/ingest/identity.py` and are **not
+restated here in paraphrase** — paraphrase is how Wave 1's requirement levels went wrong. Wave 2 writes
+v2 only; `golden_v1.json` remains the unchanged historical regression fixture. Both use separator U+001F;
+`market` percent-encoded per RFC 3986 with **UPPERCASE** hex over every octet outside
+`A–Z a–z 0–9 - . _ ~`; `ts` as RFC 3339 UTC with `Z` and **exactly 6** fractional digits or `''` when
+absent; numeric digest fields use canonical decimals with no exponent, no leading `+`, at most one leading
+`0` before the point, no trailing fraction zeros, no trailing point, and zero rendering exactly `0`.
 
 **Golden vectors ship with the spec and are asserted in the gate**, as
-`tests/fixtures/identity/golden_v1.json`, including both absent-field cases, a value needing uppercase
-percent-encoding, a market key containing a literal `%`, `0.6200 → "0.62"`, `62.0 → "62"`,
-`-0.5 → "-0.5"`, `0 → "0"`, and a sub-microsecond timestamp that must be **rejected, not rounded**. A
-canonical decimal is never empty, so `''` is unambiguous as *absent*; a test asserts no canonical rendering
-returns the empty string.
+`tests/fixtures/identity/golden_v1.json` and `golden_v2.json`. V1 covers absent-field cases, uppercase
+percent-encoding, literal `%`, canonical decimals and rejected sub-microsecond timestamps. V2 additionally
+proves 1.72→2.10 with absent provider time changes identity, repeated derivation remains stable,
+`decimal_odds` differs from `last`, format changes identity even with the same numbers, and no price fields
+is rejected. A canonical decimal is never empty, so `''` is unambiguous as *absent*; a test asserts no
+canonical rendering returns the empty string.
 
 ### 3.14 What has been verified against PostgreSQL 16, and what has not
 
@@ -1194,6 +1202,8 @@ free for the derived layer, as Build Plan §10 anticipated.
 | `45` | UPDATE/DELETE a `response_markets` row | TRIGGER (append-only) | no |
 | `46` | INSERT an `outcome_quote` whose canonical outcome is not the mapped outcome of its snapshot's event and provider outcome key | CONSTRAINT (composite FK) | no |
 | `47` | advance a `detector_checkpoint` created concurrently by two workers, or claim a snapshot twice across them | LOCK | **yes** |
+| `48` | INSERT a `venue_observation` with no usable price component | CONSTRAINT | no |
+| `49` | INSERT a Wave 2 `venue_observation` with `identity_version <> 2` | CONSTRAINT | no |
 
 Path `28` is VAL-04's enforcement point:
 
@@ -1603,6 +1613,11 @@ constraint rejected it. §3.14 has the four cases, and exit criterion 4 carries 
 At this revision, this record is a draft on `chore/wave-1-exit`; it becomes binding after the baseline
 commit is reviewed and approved. The previous revision's instruction to cut a separate MR6 from
 `origin/main` is superseded by revision 3.3 below.
+
+**3.4 — 10 Oct 2026.** B16 defines Identity v2: v1 remains immutable; Wave 2 observations require
+`identity_version = 2`; the digest includes format and distinct decimal odds; malformed price-less
+observations are rejected before identity assignment. Golden v2 vectors cover value, repeatability,
+field distinction, format distinction, and empty-price rejection.
 
 **3.3 — 10 Oct 2026.** One process change, no technical change.
 
