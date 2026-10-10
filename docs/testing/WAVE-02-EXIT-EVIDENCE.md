@@ -82,6 +82,40 @@ remain `foundation` evidence, not a claim that acceptance gates are satisfied.
 - Feed-health state machine, episodes, third venue, LLM explanations, notifications, authentication,
   backtesting, and Redis detector projection remain later-wave scope.
 
+## Bounded live-capture implementation update (11 Oct 2026)
+
+Local code now includes provider-specific public GET adapters, explicit development-only bounded
+capture runtime with independent provider loops, response/quota metadata and exact HTTP response
+body references, and an opt-in five-request G1 probe command. The provider parsers have unit tests
+for the documented Polymarket CLOB, Kalshi `orderbook_fp`, and Odds API bookmaker `last_update`
+formats. Service-backed capture tests cover retry/429, provider isolation, HTTP error body
+retention, attempt ceiling and drain/seal. This does not imply live derivation or detection.
+
+The one explicit G1 probe invocation used a configured ceiling of five and consumed three
+attempts. Polymarket, Kalshi and Odds API each failed before an HTTP response; no raw body, response
+header or quota/credit value was available. The redacted result is in
+[`g1-probe-report.json`](g1-probe-report.json). No provider response fixture was retained because
+there were no responses. The probe is a transport-failure record, not G1 acceptance evidence.
+
+Final local gate command, run after the final code commit:
+
+```text
+scripts/check --with-services --with-linux-shutdown
+```
+
+Result: `scripts/check: ALL CHECKS RAN AND PASSED (local run, not a pipeline)`. The backend suite
+reported 799 passed, 0 skipped; traceability listed 22 IDs, all at `foundation`; contract validation
+reported 22 operations, 18 paths, 40 fixtures, 32 states, 12 metadata carriers and 10 error codes;
+frontend tests reported 45 passed across 9 files; the production build passed; Linux shutdown
+reported 5 passed. Ruff lint and formatting passed for 141 files. Raw console output is retained at
+[`local-g1b-final-check.log`](local-g1b-final-check.log). A first run stopped on one test that
+incorrectly loaded ignored local `.env` while asserting model defaults; after isolating that test
+from `.env`, the complete wrapper passed. No CI run or provider gate is claimed.
+
+The local implementation is therefore **not Wave 2 complete** under the stated completion
+standard: a successful live response, measured Odds credit cost, comparable events, approved B1/B11/B13,
+versioned evidence-derived G2/B2 policy, and live derivation/detection/API output remain absent.
+
 ## Local branch handoff
 
 Keep the local stack boundaries: `feat/adapter-protocol` → `feat/live-raw-capture` →
