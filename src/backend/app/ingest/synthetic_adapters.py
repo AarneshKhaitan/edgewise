@@ -102,7 +102,7 @@ class _SyntheticAdapter:
         if not isinstance(value, str):
             raise FixtureAdapterError("provider timestamp must be an RFC 3339 string")
         try:
-            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(value)
         except ValueError as exc:
             raise FixtureAdapterError("invalid provider timestamp") from exc
         if parsed.tzinfo is None or parsed.utcoffset() is None:

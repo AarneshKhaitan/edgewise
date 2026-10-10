@@ -178,17 +178,13 @@ def has_usable_price_v2(
     if price_format not in {"decimal", "probability", "american"}:
         return False
     values = (decimal_odds, bid, ask, last)
-    prices = tuple(
-        None if value is None else Decimal(canonical_decimal(value)) for value in values
-    )
+    prices = tuple(None if value is None else Decimal(canonical_decimal(value)) for value in values)
     if price_format == "decimal":
         return any(value is not None and value > 1 for value in prices)
     if price_format == "probability":
         return any(value is not None and Decimal(0) < value < Decimal(1) for value in prices[1:])
     return any(
-        value is not None
-        and abs(value) >= 100
-        and value == value.to_integral_value()
+        value is not None and abs(value) >= 100 and value == value.to_integral_value()
         for value in prices[1:]
     )
 

@@ -78,7 +78,14 @@ def record_response_enumeration(
             "INSERT INTO response_derivations "
             "(derivation_id, session_id, poll_response_id, status, exclusion_reason, processed_at) "
             "VALUES (%s, %s, %s, %s, %s, %s)",
-            (derivation_id, session_id, response_id, parsed.status, parsed.exclusion_reason, processed_at),
+            (
+                derivation_id,
+                session_id,
+                response_id,
+                parsed.status,
+                parsed.exclusion_reason,
+                processed_at,
+            ),
         )
         for key in keys:
             conn.execute(
@@ -130,7 +137,9 @@ def derive_enumerated_market(
             "WHERE provider_market_id = %s AND mapping_version = %s",
             (provider_market_id, mapping_version),
         ).fetchall()
-        outcome_mapping = {provider_key: canonical_id for provider_key, canonical_id in outcome_rows}
+        outcome_mapping = {
+            provider_key: canonical_id for provider_key, canonical_id in outcome_rows
+        }
         expected = (
             {
                 row[0]

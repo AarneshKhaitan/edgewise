@@ -377,9 +377,12 @@ def test_completion_workers_settle_once(database_at):
     outcomes = _race(url, lambda conn: _complete(conn, did), lambda conn: _complete(conn, did))
     assert sorted(outcomes) == ["accepted", "refused"]
     with connect(url) as conn:
-        assert conn.execute(
-            "SELECT state FROM session_derivations WHERE id = %s", (did,)
-        ).fetchone()[0] == "complete"
+        assert (
+            conn.execute("SELECT state FROM session_derivations WHERE id = %s", (did,)).fetchone()[
+                0
+            ]
+            == "complete"
+        )
 
 
 @pytest.mark.path("16", "race")
@@ -399,12 +402,18 @@ def test_quote_confirmation_race_cannot_write_after_freeze(database_at):
 
     _race(url, add_confirmation, lambda conn: _complete(conn, did))
     with connect(url) as conn:
-        assert conn.execute(
-            "SELECT state FROM session_derivations WHERE id = %s", (did,)
-        ).fetchone()[0] == "complete"
-        assert conn.execute(
-            "SELECT count(*) FROM quote_confirmations WHERE derivation_id = %s", (did,)
-        ).fetchone()[0] <= 1
+        assert (
+            conn.execute("SELECT state FROM session_derivations WHERE id = %s", (did,)).fetchone()[
+                0
+            ]
+            == "complete"
+        )
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM quote_confirmations WHERE derivation_id = %s", (did,)
+            ).fetchone()[0]
+            <= 1
+        )
 
 
 @pytest.mark.path("18", "race")
@@ -428,9 +437,12 @@ def test_outcome_membership_race_cannot_write_after_freeze(database_at):
 
     _race(url, add_membership, lambda conn: _complete(conn, did))
     with connect(url) as conn:
-        assert conn.execute(
-            "SELECT state FROM session_derivations WHERE id = %s", (did,)
-        ).fetchone()[0] == "complete"
+        assert (
+            conn.execute("SELECT state FROM session_derivations WHERE id = %s", (did,)).fetchone()[
+                0
+            ]
+            == "complete"
+        )
         assert conn.execute(
             "SELECT count(*) FROM outcome_quotes WHERE market_snapshot_id = %s", (snapshot_id,)
         ).fetchone()[0] in (1, 2)
@@ -725,16 +737,22 @@ def test_market_enumeration_is_closed_after_accounting_starts(database_at):
     with connect(url, autocommit=True) as conn:
         data = _mapped_snapshot(conn)
         _, response_id, venue_id, derivation_id, _, _, _, _ = data
-        assert conn.execute(
-            "SELECT count(*) FROM response_markets "
-            "WHERE derivation_id = %s AND poll_response_id = %s",
-            (derivation_id, response_id),
-        ).fetchone()[0] == 1
-        assert conn.execute(
-            "SELECT count(*) FROM market_derivations "
-            "WHERE derivation_id = %s AND poll_response_id = %s",
-            (derivation_id, response_id),
-        ).fetchone()[0] == 1
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM response_markets "
+                "WHERE derivation_id = %s AND poll_response_id = %s",
+                (derivation_id, response_id),
+            ).fetchone()[0]
+            == 1
+        )
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM market_derivations "
+                "WHERE derivation_id = %s AND poll_response_id = %s",
+                (derivation_id, response_id),
+            ).fetchone()[0]
+            == 1
+        )
         with pytest.raises(
             psycopg.errors.CheckViolation,
             match="market enumeration cannot be extended after market accounting begins",
@@ -781,7 +799,10 @@ def test_retained_multimarket_parse_is_committed_before_accounting(database_at):
             (did, response_id),
         ).fetchall()
         assert tuple(row[0] for row in rows_written) == tuple(sorted(keys))
-        with pytest.raises(RuntimeError, match="commit before market accounting"), conn.transaction():
+        with (
+            pytest.raises(RuntimeError, match="commit before market accounting"),
+            conn.transaction(),
+        ):
             record_response_enumeration(
                 conn,
                 derivation_id=did,
@@ -845,18 +866,21 @@ def test_mapped_market_derivation_persists_stable_observations_and_de_vig(databa
                 "VALUES (%s, %s, %s, %s, 1)",
                 (market_id, provider_key, outcomes[slug], event_id),
             )
-        assert derive_enumerated_market(
-            conn,
-            derivation_id=did,
-            session_id=sid,
-            response_id=response_id,
-            venue_id=venue_id,
-            market=parsed_market,
-            mapping_version=1,
-            transform_version=1,
-            received_at=now,
-            processed_at=now,
-        ) == "derived"
+        assert (
+            derive_enumerated_market(
+                conn,
+                derivation_id=did,
+                session_id=sid,
+                response_id=response_id,
+                venue_id=venue_id,
+                market=parsed_market,
+                mapping_version=1,
+                transform_version=1,
+                received_at=now,
+                processed_at=now,
+            )
+            == "derived"
+        )
         snapshot_id = conn.execute(
             "SELECT id FROM market_snapshots WHERE derivation_id = %s", (did,)
         ).fetchone()[0]
@@ -876,9 +900,13 @@ def test_mapped_market_derivation_persists_stable_observations_and_de_vig(databa
             "SELECT provider_ts, ordering_basis FROM market_snapshots WHERE id = %s",
             (snapshot_id,),
         ).fetchone() == (parsed_market.provider_ts, "provider_ts")
-        assert conn.execute(
-            "SELECT count(*) FROM quote_confirmations WHERE market_snapshot_id = %s", (snapshot_id,)
-        ).fetchone()[0] == 2
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM quote_confirmations WHERE market_snapshot_id = %s",
+                (snapshot_id,),
+            ).fetchone()[0]
+            == 2
+        )
         _complete(conn, did)
 
 
