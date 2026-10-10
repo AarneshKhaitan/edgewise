@@ -9,9 +9,14 @@ from threading import Barrier
 import psycopg
 import pytest
 
-from app.ingest.derivation import parse_retained_response, record_response_enumeration
+from app.ingest.derivation import (
+    ParsedResponse,
+    derive_enumerated_market,
+    parse_retained_response,
+    record_response_enumeration,
+)
 from app.ingest.identity import observation_identity_v2, quote_digest_v2
-from app.ingest.protocol import AdapterContext, RawResponse
+from app.ingest.protocol import AdapterContext, ParsedMarket, ParsedOutcome, RawResponse
 from app.ingest.synthetic_adapters import SyntheticAlphaAdapter
 from tests.support import rows
 from tests.support.db import connect
@@ -787,6 +792,89 @@ def test_retained_multimarket_parse_is_committed_before_accounting(database_at):
                 parsed=parsed,
                 processed_at=now,
             )
+
+
+@pytest.mark.req("DATA-01", "VAL-01", "VAL-04", level="foundation")
+def test_mapped_market_derivation_persists_stable_observations_and_de_vig(database_at):
+    url = database_at(REV)
+    now = datetime(2026, 10, 10, 9, tzinfo=UTC)
+    parsed_market = ParsedMarket(
+        "synthetic-event",
+        "match-winner",
+        "Match winner",
+        (
+            ParsedOutcome("home", "Home", "1.72"),
+            ParsedOutcome("away", "Away", "2.30"),
+        ),
+    )
+    with connect(url, autocommit=True) as conn:
+        sid, response_id, venue_id = _captured(conn, body=b"retained synthetic fixture bytes")
+        did = _derivation(conn, sid)
+        parsed = ParsedResponse("derived", None, (parsed_market,))
+        assert record_response_enumeration(
+            conn,
+            derivation_id=did,
+            session_id=sid,
+            response_id=response_id,
+            venue_id=venue_id,
+            parser_version=1,
+            parsed=parsed,
+            processed_at=now,
+        ) == ("match-winner",)
+        event_id = conn.execute(
+            "INSERT INTO events (slug, description, settlement_basis, created_at) "
+            "VALUES ('derived-worker-event', 'synthetic worker event', 'regulation_time', %s) RETURNING id",
+            (rows.T0,),
+        ).fetchone()[0]
+        outcomes = {}
+        for ordinal, slug in enumerate(("home", "away")):
+            outcomes[slug] = conn.execute(
+                "INSERT INTO canonical_outcomes (event_id, slug, ordinal) VALUES (%s, %s, %s) RETURNING id",
+                (event_id, slug, ordinal),
+            ).fetchone()[0]
+        market_id = conn.execute(
+            "INSERT INTO provider_markets (venue_id, provider_market_key, event_id, mapping_version, mapping_state) "
+            "VALUES (%s, 'match-winner', %s, 1, 'mapped') RETURNING id",
+            (venue_id, event_id),
+        ).fetchone()[0]
+        for provider_key, slug in (("home", "home"), ("away", "away")):
+            conn.execute(
+                "INSERT INTO venue_outcome_map "
+                "(provider_market_id, provider_outcome_key, canonical_outcome_id, event_id, mapping_version) "
+                "VALUES (%s, %s, %s, %s, 1)",
+                (market_id, provider_key, outcomes[slug], event_id),
+            )
+        assert derive_enumerated_market(
+            conn,
+            derivation_id=did,
+            session_id=sid,
+            response_id=response_id,
+            venue_id=venue_id,
+            market=parsed_market,
+            mapping_version=1,
+            transform_version=1,
+            received_at=now,
+            processed_at=now,
+        ) == "derived"
+        snapshot_id = conn.execute(
+            "SELECT id FROM market_snapshots WHERE derivation_id = %s", (did,)
+        ).fetchone()[0]
+        rows_written = conn.execute(
+            "SELECT co.slug, dq.implied_probability, vo.identity_version "
+            "FROM derived_quotes dq JOIN outcome_quotes oq USING (market_snapshot_id, canonical_outcome_id) "
+            "JOIN canonical_outcomes co ON co.id = oq.canonical_outcome_id "
+            "JOIN venue_observations vo ON vo.id = oq.venue_observation_id "
+            "WHERE dq.market_snapshot_id = %s ORDER BY co.slug",
+            (snapshot_id,),
+        ).fetchall()
+        assert rows_written == [
+            ("away", Decimal("0.427860696517"), 2),
+            ("home", Decimal("0.572139303483"), 2),
+        ]
+        assert conn.execute(
+            "SELECT count(*) FROM quote_confirmations WHERE market_snapshot_id = %s", (snapshot_id,)
+        ).fetchone()[0] == 2
+        _complete(conn, did)
 
 
 @pytest.mark.path("28", "rejection")
