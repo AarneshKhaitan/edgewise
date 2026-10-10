@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import os
+from decimal import Decimal
 
 from app.core.config import load_settings
 from app.core.logging import configure_logging
@@ -17,7 +19,49 @@ async def _run(component: str) -> int:
     shutdown = ShutdownSignal()
     shutdown.install()
     log.info("worker.start")
-    await shutdown.wait()  # no polling, timers or connections in Phase 1
+    mode = os.environ.get(f"EDGEWISE_{component.upper()}_MODE", "disabled")
+    if component == "ingest" and mode == "synthetic":
+        if settings.environment != "development":
+            raise RuntimeError("synthetic ingestion is restricted to development")
+        if not settings.database_url or not settings.blob_uri:
+            raise RuntimeError(
+                "synthetic ingestion requires EDGEWISE_DATABASE_URL and EDGEWISE_BLOB_URI"
+            )
+        from app.ingest.synthetic_pipeline import run_synthetic_plan
+
+        derivation_id = await asyncio.to_thread(
+            run_synthetic_plan,
+            settings.database_url,
+            settings.blob_uri,
+            os.environ["EDGEWISE_SYNTHETIC_PLAN"],
+        )
+        log.info("worker.synthetic_derivation_complete", derivation_id=derivation_id)
+    elif component == "detect" and mode == "synthetic":
+        if settings.environment != "development":
+            raise RuntimeError("synthetic detection is restricted to development")
+        if not settings.database_url:
+            raise RuntimeError("synthetic detection requires EDGEWISE_DATABASE_URL")
+        from app.detector.worker import DetectorConfig, consume_batch
+
+        derivation_id = int(os.environ["EDGEWISE_DETECT_DERIVATION_ID"])
+        result = await asyncio.to_thread(
+            consume_batch,
+            settings.database_url,
+            DetectorConfig(
+                scope_key=os.environ.get("EDGEWISE_DETECT_SCOPE") or f"synthetic-{derivation_id}",
+                derivation_id=derivation_id,
+                batch_size=int(os.environ.get("EDGEWISE_DETECT_BATCH_SIZE", "100")),
+                threshold=Decimal(os.environ.get("EDGEWISE_DETECT_THRESHOLD", "0.05")),
+                threshold_ref=os.environ.get(
+                    "EDGEWISE_DETECT_THRESHOLD_REF", "synthetic-provisional-v1"
+                ),
+            ),
+        )
+        log.info("worker.detector_batch_complete", **result)
+    elif mode != "disabled":
+        raise RuntimeError(f"unsupported {component} worker mode {mode!r}; live mode is not wired")
+    else:
+        await shutdown.wait()
     log.info("worker.stop")
     return 0
 

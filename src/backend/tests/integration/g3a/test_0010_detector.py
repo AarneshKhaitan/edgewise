@@ -14,7 +14,7 @@ from tests.support.db import connect
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DET-01", "DET-05", level="foundation"),
+    pytest.mark.req("DET-01", "DET-03", "DET-05", "PERF-03", level="foundation"),
 ]
 
 
@@ -194,6 +194,12 @@ def test_d9_backlog_preserves_qualifying_historical_pair(database_at):
             "SELECT dq.implied_probability FROM discrepancy_quotes dq WHERE dq.discrepancy_id=%s ORDER BY dq.implied_probability",
             (discrepancies[0][0],),
         ).fetchall()
+        evidence_counts = conn.execute(
+            "SELECT di.seq,count(q.market_snapshot_id) FROM detector_inputs di "
+            "LEFT JOIN detector_input_quotes q USING(scope_id,seq) "
+            "WHERE di.scope_id=%s GROUP BY di.seq ORDER BY di.seq",
+            (result["scope_id"],),
+        ).fetchall()
     assert decisions == [
         (1, snapshots[0], "insufficient_coverage"),
         (2, snapshots[1], "qualifying"),
@@ -203,6 +209,106 @@ def test_d9_backlog_preserves_qualifying_historical_pair(database_at):
     assert len(discrepancies) == 1
     assert discrepancies[0][1:] == (2, Decimal("0.200000000000"), "experimental")
     assert compared == [(Decimal("0.500000000000"),), (Decimal("0.700000000000"),)]
+    assert evidence_counts == [(1, 2), (2, 4), (3, 4), (4, 4)]
+
+
+@pytest.mark.requires_services
+@pytest.mark.req("DET-01", level="foundation")
+def test_d8_crash_before_commit_reclaims_without_double_counting(database_at):
+    url = database_at("head")
+    derivation, _ = _backlog_history(url)
+    with connect(url, autocommit=True) as conn:
+        conn.execute("""
+          CREATE FUNCTION fail_detector_checkpoint_once() RETURNS trigger AS $$
+          BEGIN RAISE EXCEPTION 'injected detector crash'; END $$ LANGUAGE plpgsql
+        """)
+        conn.execute("""
+          CREATE TRIGGER injected_detector_crash BEFORE UPDATE ON detector_checkpoints
+          FOR EACH ROW EXECUTE FUNCTION fail_detector_checkpoint_once()
+        """)
+    config = DetectorConfig("d8-crash", derivation, batch_size=10)
+    with pytest.raises(psycopg.errors.RaiseException, match="injected detector crash"):
+        consume_batch(url, config)
+    with connect(url, autocommit=True) as conn:
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM detector_inputs i JOIN detector_scopes s ON s.id=i.scope_id "
+                "WHERE s.scope_key='d8-crash' AND s.derivation_id=%s",
+                (derivation,),
+            ).fetchone()[0]
+            == 0
+        )
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM detector_input_quotes q JOIN detector_scopes s ON s.id=q.scope_id "
+                "WHERE s.scope_key='d8-crash' AND s.derivation_id=%s",
+                (derivation,),
+            ).fetchone()[0]
+            == 0
+        )
+        conn.execute("DROP TRIGGER injected_detector_crash ON detector_checkpoints")
+        conn.execute("DROP FUNCTION fail_detector_checkpoint_once()")
+    result = consume_batch(url, config)
+    assert result["claimed"] == 4
+    with connect(url, autocommit=True) as conn:
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM detector_inputs WHERE scope_id=%s", (result["scope_id"],)
+            ).fetchone()[0]
+            == 4
+        )
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM detector_input_quotes WHERE scope_id=%s",
+                (result["scope_id"],),
+            ).fetchone()[0]
+            == 14
+        )
+        assert (
+            conn.execute(
+                "SELECT last_seq FROM detector_checkpoints WHERE scope_id=%s", (result["scope_id"],)
+            ).fetchone()[0]
+            == 4
+        )
+
+
+@pytest.mark.parametrize("threshold_ref", ["", "   ", "threshold-valid"])
+@pytest.mark.requires_services
+def test_threshold_ref_is_nonblank_with_positive_control(database_at, threshold_ref):
+    url = database_at("head")
+    derivation, snapshots = _backlog_history(url)
+    with connect(url, autocommit=True) as conn:
+        event, outcome = conn.execute(
+            "SELECT event_id,canonical_outcome_id FROM market_snapshots ms "
+            "JOIN outcome_quotes oq ON oq.market_snapshot_id=ms.id "
+            "WHERE ms.id=%s AND oq.provider_outcome_key='H'",
+            (snapshots[0],),
+        ).fetchone()
+        scope = conn.execute(
+            "INSERT INTO detector_scopes(scope_key,derivation_id,run_id,created_at) "
+            "VALUES('threshold-check',%s,NULL,now()) RETURNING id",
+            (derivation,),
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO detector_checkpoints(scope_id,last_seq,epoch,updated_at) VALUES(%s,0,0,now())",
+            (scope,),
+        )
+        conn.execute(
+            "INSERT INTO detector_inputs(scope_id,seq,market_snapshot_id,derivation_id,decision,claimed_at) "
+            "VALUES(%s,1,%s,%s,'qualifying',now())",
+            (scope, snapshots[0], derivation),
+        )
+        sql = (
+            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,"
+            "threshold_ref,screening_label,detected_at,is_live) "
+            "VALUES(%s,1,%s,%s,.1,'test',%s,'experimental',now(),true)"
+        )
+        if threshold_ref.strip():
+            conn.execute(sql, (scope, event, outcome, threshold_ref))
+        else:
+            with pytest.raises(psycopg.errors.CheckViolation) as error:
+                conn.execute(sql, (scope, event, outcome, threshold_ref))
+            assert error.value.diag.constraint_name == "discrepancies_threshold_ref_nonblank"
 
 
 @pytest.mark.path("47", "rejection")

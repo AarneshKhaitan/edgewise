@@ -629,7 +629,7 @@ components:
         divergence: { type: number, description: Absolute probability-point difference }
         observed_at: { type: string, format: date-time }
         screening_label: { type: string, enum: [experimental] }
-        threshold_ref: { type: string, minLength: 1 }
+        threshold_ref: { type: string, minLength: 1, pattern: '\S' }
         explanation_state: { $ref: "#/components/schemas/ExplanationState" }
     DiscrepancyPage:
       type: object
@@ -690,7 +690,7 @@ components:
         divergence: { type: number }
         observed_at: { type: string, format: date-time }
         screening_label: { type: string, enum: [experimental] }
-        threshold_ref: { type: string, minLength: 1 }
+        threshold_ref: { type: string, minLength: 1, pattern: '\S' }
         explanation_state: { $ref: "#/components/schemas/ExplanationState" }
         attribution: { type: "null", description: Wave 2 does not request or produce explanations }
     VenueHealth:
