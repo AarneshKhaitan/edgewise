@@ -66,11 +66,43 @@ def upgrade() -> None:
           ADD CONSTRAINT uq_poll_responses_id_venue UNIQUE (id, venue_id)
         """
     )
+    op.execute(
+        """
+        CREATE VIEW venue_capture_counts AS
+        SELECT s.id AS session_id, s.state, v.id AS venue_id, v.provider_id,
+          capture.attempts, capture.results, capture.responses, capture.failed_results,
+          CASE WHEN s.state = 'sealed' THEN capture.no_result_at_seal END AS no_result_at_seal,
+          capture.failed_results +
+            CASE WHEN s.state = 'sealed' THEN capture.no_result_at_seal ELSE 0 END AS failures,
+          (capture.failed_results +
+            CASE WHEN s.state = 'sealed' THEN capture.no_result_at_seal ELSE 0 END)::numeric
+            / NULLIF(capture.attempts, 0) AS attempt_failure_rate,
+          (capture.last_requested_at - capture.first_requested_at)
+            / NULLIF((capture.attempts - 1)::double precision, 0) AS mean_attempt_interval
+        FROM collection_sessions s
+        CROSS JOIN venues v
+        CROSS JOIN LATERAL (
+          SELECT count(DISTINCT a.id) AS attempts,
+            count(DISTINCT r.attempt_id) AS results,
+            count(DISTINCT p.id) AS responses,
+            count(DISTINCT r.attempt_id) FILTER (WHERE NOT r.is_ok) AS failed_results,
+            count(DISTINCT a.id) FILTER (WHERE r.attempt_id IS NULL) AS no_result_at_seal,
+            min(a.requested_at) AS first_requested_at,
+            max(a.requested_at) AS last_requested_at
+          FROM poll_attempts a
+          LEFT JOIN poll_attempt_results r ON r.attempt_id = a.id
+          LEFT JOIN poll_responses p ON p.attempt_id = a.id
+          WHERE a.session_id = s.id AND a.venue_id = v.id
+        ) capture
+        """
+    )
 
     # Configuration is read-only to the app. No provider or venue is seeded until B1/B13
     # approval evidence exists; synthetic test rows are created only in disposable test DBs.
     op.execute(f"REVOKE ALL ON venues FROM {ROLE}")
     op.execute(f"GRANT SELECT ON venues TO {ROLE}")
+    op.execute(f"REVOKE ALL ON venue_capture_counts FROM {ROLE}")
+    op.execute(f"GRANT SELECT ON venue_capture_counts TO {ROLE}")
     op.execute(f"GRANT USAGE, SELECT ON SEQUENCE venues_id_seq TO {ROLE}")
 
 
@@ -85,6 +117,8 @@ def downgrade() -> None:
         END $$
         """
     )
+    op.execute(f"REVOKE ALL ON venue_capture_counts FROM {ROLE}")
+    op.execute("DROP VIEW venue_capture_counts")
     op.execute(f"REVOKE ALL ON SEQUENCE venues_id_seq FROM {ROLE}")
     op.execute(f"REVOKE ALL ON venues FROM {ROLE}")
     op.execute("ALTER TABLE poll_responses DROP CONSTRAINT uq_poll_responses_id_venue")

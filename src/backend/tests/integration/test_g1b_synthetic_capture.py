@@ -132,22 +132,7 @@ def test_g1b_synthetic_capture_does_not_reopen_a_sealed_session(database_at, tmp
 
     with connect(url, autocommit=True) as conn:
         session_id = rows.new_session(conn, "planned")
-        provider_id = conn.execute(
-            "INSERT INTO providers (slug, display_name, domain) VALUES (%s, %s, %s) RETURNING id",
-            ("unrelated-provider", "Unrelated", "unrelated.invalid"),
-        ).fetchone()[0]
-        venue_id = conn.execute(
-            "INSERT INTO venues (provider_id, slug, display_name, failure_domain, b1_reference, created_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-            (
-                provider_id,
-                "unrelated-venue",
-                "Unrelated",
-                "synthetic",
-                "synthetic-test-only",
-                RECEIVED_AT,
-            ),
-        ).fetchone()[0]
+        provider_id, venue_id = _provider_and_venue(conn, adapter)
         capture_fixture_session(
             conn,
             store,
@@ -185,7 +170,22 @@ def test_fixture_capture_rejects_a_provider_mismatch_without_starting_the_sessio
 
     with connect(url, autocommit=True) as conn:
         session_id = rows.new_session(conn, "planned")
-        provider_id, venue_id = _provider_and_venue(conn, adapter)
+        provider_id = conn.execute(
+            "INSERT INTO providers (slug, display_name, domain) VALUES (%s, %s, %s) RETURNING id",
+            ("unrelated-provider", "Unrelated", "unrelated.invalid"),
+        ).fetchone()[0]
+        venue_id = conn.execute(
+            "INSERT INTO venues (provider_id, slug, display_name, failure_domain, b1_reference, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (
+                provider_id,
+                "unrelated-venue",
+                "Unrelated",
+                "synthetic",
+                "synthetic-test-only",
+                RECEIVED_AT,
+            ),
+        ).fetchone()[0]
         with pytest.raises(ValueError, match="does not match"):
             capture_fixture_session(
                 conn,

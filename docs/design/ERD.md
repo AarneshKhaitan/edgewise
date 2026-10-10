@@ -45,6 +45,7 @@ erDiagram
         bigint provider_id FK
         timestamptz requested_at
         bytea request_digest
+        bigint venue_id FK,UK
     }
     poll_responses {
         bigint id PK,UK
@@ -55,6 +56,7 @@ erDiagram
         bytea body_sha256
         text payload_ref
         text content_encoding
+        bigint venue_id FK,UK
     }
     providers {
         bigint id PK
@@ -63,11 +65,24 @@ erDiagram
         text domain
         timestamptz created_at
     }
+    venues {
+        bigint id PK,UK
+        bigint provider_id FK,UK
+        text slug UK
+        text display_name
+        text failure_domain
+        text b1_reference
+        timestamptz created_at
+    }
     poll_attempts ||--o{ poll_attempt_results : "attempt_id"
     poll_attempts ||--o{ poll_attempt_results : "attempt_id, session_id"
     collection_sessions ||--o{ poll_attempts : "session_id"
     providers ||--o{ poll_attempts : "provider_id"
+    venues ||--o{ poll_attempts : "venue_id"
+    venues ||--o{ poll_attempts : "venue_id, provider_id"
     poll_attempt_results ||--o{ poll_responses : "attempt_id, session_id, is_ok"
+    poll_attempts ||--o{ poll_responses : "attempt_id, venue_id"
+    providers ||--o{ venues : "provider_id"
 ```
 
-Views (read models, not tables): `session_capture_counts`
+Views (read models, not tables): `session_capture_counts`, `venue_capture_counts`

@@ -1,0 +1,18 @@
+{
+  "live_enabled": false,
+  "gate_references": {},
+  "venues": [
+    {
+      "provider_slug": "synthetic-alpha",
+      "venue_slug": "alpha-main",
+      "cadence_seconds": 11,
+      "max_attempts_per_session": 4
+    },
+    {
+      "provider_slug": "synthetic-beta",
+      "venue_slug": "beta-main",
+      "cadence_seconds": 23,
+      "max_attempts_per_session": 3
+    }
+  ]
+}

@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 import psycopg
 
-from app.ingest.capture import digest_request, record_response
+from app.ingest.capture import create_attempt, digest_request, record_response
 from app.ingest.payload_store import PayloadStore
 from app.ingest.protocol import (
     Adapter,
@@ -88,12 +88,15 @@ def capture_fixture_session(
                 headers=request.headers,
                 params=request.params,
             )
-            attempt_id = conn.execute(
-                "INSERT INTO poll_attempts "
-                "(session_id, provider_id, venue_id, requested_at, request_digest) "
-                "VALUES (%s, %s, %s, %s, %s) RETURNING id",
-                (session_id, provider_id, venue_id, requested_at, request_digest),
-            ).fetchone()[0]
+            attempt_id = create_attempt(
+                conn,
+                session_id=session_id,
+                provider_id=provider_id,
+                venue_id=venue_id,
+                requested_at=requested_at,
+                request_digest=request_digest,
+                max_attempts_per_session=len(plan),
+            )
 
             completed_at = datetime.now(UTC)
             if 200 <= response.status < 300:

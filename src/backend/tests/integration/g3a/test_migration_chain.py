@@ -74,4 +74,4 @@ def test_schema_at_0005_is_the_0004_schema_plus_grants_only(database_at):
     at_5 = _objects(database_at("0005_privilege_separation"))
     assert at_4[:4] == at_5[:4], "0005 changes privileges, not objects"
     assert at_4[4] == 0 < at_5[4]
-    assert at_5[0] == {"alembic_version", *APP_TABLES}
+    assert at_5[0] == {"alembic_version", *(APP_TABLES - {"venues"})}
