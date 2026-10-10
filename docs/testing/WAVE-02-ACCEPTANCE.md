@@ -326,7 +326,7 @@ CREATE TABLE session_derivations (
   mode               text   NOT NULL CHECK (mode IN ('live','batch')),
   mapping_version    int    NOT NULL,
   transform_version  int    NOT NULL,
-  identity_version   int    NOT NULL,
+  identity_version   int    NOT NULL DEFAULT 2 CHECK (identity_version = 2),
   state              text   NOT NULL CHECK (state IN ('building','complete','abandoned')),
   started_at         timestamptz NOT NULL,
   settled_at         timestamptz,
@@ -592,14 +592,22 @@ CREATE TABLE venue_observations (
   volume                 numeric(24,6),
   depth                  numeric(24,6),
   quote_digest           bytea  NOT NULL CHECK (octet_length(quote_digest) = 32),
-  identity_version       int    NOT NULL CHECK (identity_version = 2),
+  identity_version       int    NOT NULL DEFAULT 2 CHECK (identity_version = 2),
   observation_identity   bytea  NOT NULL CHECK (octet_length(observation_identity) = 32),
   first_seen_response_id bigint NOT NULL REFERENCES poll_responses(id) ON DELETE RESTRICT,
   first_seen_at          timestamptz NOT NULL,
   UNIQUE (identity_version, observation_identity),
   UNIQUE (id, venue_id, provider_market_key, canonical_outcome_id),
   CHECK (decimal_odds IS NULL OR decimal_odds > 1),
-  CHECK (decimal_odds IS NOT NULL OR bid IS NOT NULL OR ask IS NOT NULL OR last IS NOT NULL),
+  CHECK (coalesce(
+    (price_format = 'decimal' AND (decimal_odds > 1 OR bid > 1 OR ask > 1 OR last > 1)) OR
+    (price_format = 'probability' AND
+      ((bid > 0 AND bid < 1) OR (ask > 0 AND ask < 1) OR (last > 0 AND last < 1))) OR
+    (price_format = 'american' AND
+      ((abs(bid) >= 100 AND bid = trunc(bid)) OR
+       (abs(ask) >= 100 AND ask = trunc(ask)) OR
+       (abs(last) >= 100 AND last = trunc(last))))
+  , false)),
   CHECK (bid IS NULL OR ask IS NULL OR bid <= ask)
 );
 
@@ -1204,6 +1212,7 @@ free for the derived layer, as Build Plan §10 anticipated.
 | `47` | advance a `detector_checkpoint` created concurrently by two workers, or claim a snapshot twice across them | LOCK | **yes** |
 | `48` | INSERT a `venue_observation` with no usable price component | CONSTRAINT | no |
 | `49` | INSERT a Wave 2 `venue_observation` with `identity_version <> 2` | CONSTRAINT | no |
+| `50` | INSERT into `response_markets` after market accounting has begun | TRIGGER | no |
 
 Path `28` is VAL-04's enforcement point:
 

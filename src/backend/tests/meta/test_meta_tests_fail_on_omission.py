@@ -43,6 +43,15 @@ TABLES = {
     "canonical_outcomes",
     "provider_markets",
     "venue_outcome_map",
+    "session_derivations",
+    "response_derivations",
+    "response_markets",
+    "market_derivations",
+    "market_snapshots",
+    "venue_observations",
+    "outcome_quotes",
+    "derived_quotes",
+    "quote_confirmations",
     "alembic_version",
 }
 

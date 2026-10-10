@@ -41,6 +41,15 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "canonical_outcomes": frozenset({"SELECT"}),
     "provider_markets": frozenset({"SELECT"}),
     "venue_outcome_map": frozenset({"SELECT"}),
+    "session_derivations": frozenset({"SELECT"}),
+    "response_derivations": frozenset({"SELECT"}),
+    "response_markets": frozenset({"SELECT"}),
+    "market_derivations": frozenset({"SELECT"}),
+    "market_snapshots": frozenset({"SELECT"}),
+    "venue_observations": frozenset({"SELECT"}),
+    "outcome_quotes": frozenset({"SELECT"}),
+    "derived_quotes": frozenset({"SELECT"}),
+    "quote_confirmations": frozenset({"SELECT"}),
 }
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 
@@ -167,6 +176,107 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         ),
         "DELETE": (Guard(Mechanism.TRIGGER, "append-only", ("12",)),),
     },
+    "session_derivations": {
+        "INSERT": (
+            Guard(Mechanism.TRIGGER, "starts building and matches the session operating mode"),
+        ),
+        "UPDATE": (
+            Guard(
+                Mechanism.TRIGGER,
+                "completion predicate, legal terminal transitions, immutable provenance",
+                ("23", "24"),
+            ),
+        ),
+        "DELETE": (Guard(Mechanism.TRIGGER, "derivation records are retained"),),
+    },
+    "response_derivations": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "derivation must be building"),
+            Guard(Mechanism.CONSTRAINT, "response and derivation share a session"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "derived accounting is immutable", ("19",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "derived accounting is immutable", ("19",)),),
+    },
+    "response_markets": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "enumeration requires a building derivation"),
+            Guard(Mechanism.CONSTRAINT, "parent response is derived and venue agrees"),
+        ),
+        "UPDATE": (
+            Guard(Mechanism.TRIGGER, "parser-versioned enumeration is append-only", ("45",)),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "parser-versioned enumeration is append-only", ("45",)),
+        ),
+    },
+    "market_derivations": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "accounting requires a building derivation"),
+            Guard(
+                Mechanism.CONSTRAINT,
+                "enumeration, response and provider-market provenance",
+                ("37", "38", "44"),
+            ),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "market accounting is immutable", ("19",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "market accounting is immutable", ("19",)),),
+    },
+    "market_snapshots": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "snapshot requires a building derivation", ("17",)),
+            Guard(
+                Mechanism.CONSTRAINT,
+                "response, market, venue, mapping and session provenance",
+                ("32", "33", "40"),
+            ),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "market snapshots are immutable", ("19",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "market snapshots are immutable", ("19",)),),
+    },
+    "venue_observations": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "identity is globally unique and digest/value constraints apply",
+                ("27",),
+            ),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "stable venue observations are immutable", ("19",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "stable venue observations are immutable", ("19",)),),
+    },
+    "outcome_quotes": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "membership requires a building derivation", ("18",)),
+            Guard(
+                Mechanism.CONSTRAINT,
+                "snapshot, observation and approved mapping agree",
+                ("32", "35", "46"),
+            ),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "outcome memberships are immutable", ("19",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "outcome memberships are immutable", ("19",)),),
+    },
+    "derived_quotes": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "derived quote requires a building derivation", ("18",)),
+            Guard(Mechanism.CONSTRAINT, "quote requires its outcome membership", ("26",)),
+            Guard(Mechanism.TRIGGER, "complete outcome set required", ("28",)),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "derived quotes are immutable", ("19",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "derived quotes are immutable", ("19",)),),
+    },
+    "quote_confirmations": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "confirmation requires a building derivation", ("16",)),
+            Guard(
+                Mechanism.CONSTRAINT,
+                "snapshot, outcome and originating response agree",
+                ("32", "42"),
+            ),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "quote confirmations are immutable", ("19",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "quote confirmations are immutable", ("19",)),),
+    },
 }
 
 # Relations that are deliberately outside the guard registry, each with the reason.
@@ -187,7 +297,7 @@ class PathSpec:
 
     @property
     def needs_race_test(self) -> bool:
-        return Mechanism.LOCK in self.mechanisms
+        return Mechanism.LOCK in self.mechanisms or self.id == "23"
 
 
 PATHS: dict[str, PathSpec] = {
@@ -230,6 +340,62 @@ PATHS: dict[str, PathSpec] = {
             "31",
             "INSERT/UPDATE/DELETE canonical and mapping rows as the application role",
             (Mechanism.PRIVILEGE,),
+        ),
+        PathSpec(
+            "16", "INSERT quote_confirmations outside a building derivation", (Mechanism.LOCK,)
+        ),
+        PathSpec("17", "INSERT market_snapshots outside a building derivation", (Mechanism.LOCK,)),
+        PathSpec(
+            "18",
+            "INSERT outcome_quotes or derived_quotes outside a building derivation",
+            (Mechanism.LOCK,),
+        ),
+        PathSpec("19", "UPDATE/DELETE any derived artefact", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "23",
+            "complete only when all five response and market clauses hold",
+            (Mechanism.TRIGGER,),
+        ),
+        PathSpec("24", "UPDATE/DELETE terminal derivation", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "25", "mix mapping versions in a provider outcome mapping", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec(
+            "26", "INSERT a derived quote without an outcome membership", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("27", "duplicate stable venue-observation identity", (Mechanism.CONSTRAINT,)),
+        PathSpec("28", "de-vig an incomplete outcome set", (Mechanism.TRIGGER,)),
+        PathSpec("32", "cross-session derived provenance", (Mechanism.CONSTRAINT,)),
+        PathSpec("33", "snapshot under excluded market accounting", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "35",
+            "membership venue/market/outcome differs from its observation",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("37", "market and response venue differ", (Mechanism.CONSTRAINT,)),
+        PathSpec("38", "market accounting under excluded response", (Mechanism.CONSTRAINT,)),
+        PathSpec("39", "mapping outcome belongs to another event", (Mechanism.CONSTRAINT,)),
+        PathSpec("40", "snapshot venue differs from response venue", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "42", "confirmation response differs from snapshot response", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("44", "account a market absent from parser enumeration", (Mechanism.CONSTRAINT,)),
+        PathSpec("45", "UPDATE/DELETE parser market enumeration", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "46",
+            "membership outcome differs from approved provider-outcome map",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("48", "venue observation has no price component", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "49",
+            "Wave 2 venue observation uses identity version other than 2",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "50",
+            "extend parser enumeration after market accounting starts",
+            (Mechanism.TRIGGER,),
         ),
     )
 }

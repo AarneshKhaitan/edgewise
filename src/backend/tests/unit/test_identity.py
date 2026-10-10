@@ -59,13 +59,24 @@ def test_identity_v2_golden_vectors(vector):
         quote_hash=quote_hash,
     )
     assert preimage.decode("utf-8") == vector["preimage"]
-    identity = observation_identity_v2(
-        venue_id=vector["venue_id"],
-        provider_market_key=vector["provider_market_key"],
-        canonical_outcome_id=vector["canonical_outcome_id"],
-        provider_ts=vector["provider_ts"],
-        **vector["quote_fields"],
-    )
+    if vector.get("assignable", True):
+        identity = observation_identity_v2(
+            venue_id=vector["venue_id"],
+            provider_market_key=vector["provider_market_key"],
+            canonical_outcome_id=vector["canonical_outcome_id"],
+            provider_ts=vector["provider_ts"],
+            **vector["quote_fields"],
+        )
+    else:
+        with pytest.raises(ValueError, match="no usable price"):
+            observation_identity_v2(
+                venue_id=vector["venue_id"],
+                provider_market_key=vector["provider_market_key"],
+                canonical_outcome_id=vector["canonical_outcome_id"],
+                provider_ts=vector["provider_ts"],
+                **vector["quote_fields"],
+            )
+        identity = hashlib.sha256(preimage).digest()
     assert identity.hex() == vector["identity_sha256"]
 
 
@@ -79,6 +90,26 @@ def test_identity_v2_refuses_observation_without_price_components():
             price_format="decimal",
             volume="100",
             depth="10",
+        )
+
+
+@pytest.mark.parametrize(
+    ("price_format", "fields"),
+    [
+        ("decimal", {"last": "0.62"}),
+        ("probability", {"decimal_odds": "0.62"}),
+        ("american", {"last": "-110.5"}),
+    ],
+)
+def test_identity_v2_refuses_price_components_unusable_for_declared_format(price_format, fields):
+    with pytest.raises(ValueError, match="no usable price"):
+        observation_identity_v2(
+            venue_id=9,
+            provider_market_key="match-winner",
+            canonical_outcome_id=81,
+            provider_ts=None,
+            price_format=price_format,
+            **fields,
         )
 
 

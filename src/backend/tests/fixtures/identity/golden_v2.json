@@ -34,6 +34,7 @@
   },
   {
     "name": "decimal_odds 0.62 differs from last 0.62",
+    "assignable": false,
     "venue_id": 9,
     "provider_market_key": "match-winner",
     "canonical_outcome_id": 81,
@@ -45,6 +46,7 @@
   },
   {
     "name": "last 0.62 is a distinct field",
+    "assignable": false,
     "venue_id": 9,
     "provider_market_key": "match-winner",
     "canonical_outcome_id": 81,
