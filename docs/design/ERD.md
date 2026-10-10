@@ -160,6 +160,10 @@ erDiagram
         integer http_status
         text error_class
         boolean is_ok UK "generated"
+        jsonb response_headers
+        bytea response_sha256
+        text response_payload_ref
+        text response_content_encoding
     }
     poll_attempts {
         bigint id PK,UK

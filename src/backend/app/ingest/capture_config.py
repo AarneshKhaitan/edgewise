@@ -26,6 +26,9 @@ class VenueSchedule:
     cadence_seconds: int
     retry_backoff_seconds: int
     credential_env: str | None = None
+    sport: str | None = None
+    competition: str | None = None
+    event_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -95,6 +98,9 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         cadence = item.get("cadence_seconds")
         retry_backoff = item.get("retry_backoff_seconds", 0)
         credential_env = item.get("credential_env")
+        sport = item.get("sport")
+        competition = item.get("competition")
+        event_id = item.get("event_id")
         if isinstance(cadence, bool) or not isinstance(cadence, int) or cadence <= 0:
             raise CaptureConfigError(f"venues[{index}].cadence_seconds must be a positive integer")
         if (
@@ -117,7 +123,31 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
             raise CaptureConfigError(
                 f"venues[{index}].retry_backoff_seconds must be positive for live capture"
             )
-        schedules.append(VenueSchedule(provider, venue, cadence, retry_backoff, credential_env))
+        for key, value in (("sport", sport), ("competition", competition), ("event_id", event_id)):
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise CaptureConfigError(f"venues[{index}].{key} must be a non-empty string")
+        if (
+            live_enabled
+            and provider == "the-odds-api"
+            and credential_env != "EDGEWISE_ODDS_API_KEY"
+        ):
+            raise CaptureConfigError("The Odds API requires credential_env=EDGEWISE_ODDS_API_KEY")
+        if live_enabled and provider in {"polymarket", "kalshi"} and credential_env is not None:
+            raise CaptureConfigError("public read-only providers must not configure credentials")
+        if live_enabled and provider == "the-odds-api" and not sport:
+            raise CaptureConfigError("The Odds API live scope requires an explicit sport")
+        schedules.append(
+            VenueSchedule(
+                provider,
+                venue,
+                cadence,
+                retry_backoff,
+                credential_env,
+                sport,
+                competition,
+                event_id,
+            )
+        )
 
     gates = raw.get("gate_references", [])
     required_gates = {"G1", "B1", "B11", "B13"}

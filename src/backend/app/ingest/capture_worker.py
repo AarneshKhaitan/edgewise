@@ -16,6 +16,7 @@ from email.utils import parsedate_to_datetime
 from typing import Protocol
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from app.ingest.capture import (
     AttemptCeilingExceeded,
@@ -65,29 +66,35 @@ def _outcome(response: RawResponse) -> tuple[str, str | None]:
     raise ValueError(f"unsupported HTTP status {response.status}")
 
 
-def _retry_delay(response: RawResponse | None, minimum_seconds: int, current: datetime) -> float:
-    """Honor Retry-After when present and never retry faster than the B13-configured floor."""
+def _retry_delay(
+    response: RawResponse | None,
+    minimum_seconds: int,
+    current: datetime,
+    retry_number: int = 0,
+) -> float:
+    """Honor Retry-After and bounded exponential backoff from the B13-configured floor."""
+    configured = min(60.0, float(minimum_seconds) * (2 ** min(retry_number, 6)))
     if response is None:
-        return float(minimum_seconds)
+        return configured
     retry_after = next(
         (value for key, value in response.headers.items() if key.lower() == "retry-after"),
         None,
     )
     if retry_after is None:
-        return float(minimum_seconds)
+        return configured
     try:
         provider_delay = float(retry_after)
     except ValueError:
         try:
             retry_at = parsedate_to_datetime(retry_after)
         except (TypeError, ValueError, OverflowError):
-            return float(minimum_seconds)
+            return configured
         if retry_at.tzinfo is None:
             retry_at = retry_at.replace(tzinfo=UTC)
         provider_delay = max(0.0, (retry_at - current).total_seconds())
     if not math.isfinite(provider_delay) or provider_delay < 0:
-        return float(minimum_seconds)
-    return max(float(minimum_seconds), provider_delay)
+        return configured
+    return max(configured, min(60.0, provider_delay))
 
 
 def _write_result(
@@ -99,13 +106,34 @@ def _write_result(
     completed_at: datetime,
     status: int | None,
     error_class: str | None,
+    store: PayloadStore,
+    response_headers: Mapping[str, str] | None = None,
+    response_payload: tuple[bytes, str | None] | None = None,
 ) -> None:
+    stored = None
+    if response_payload is not None:
+        # The write-once blob precedes the append-only result row, including for HTTP errors.
+        payload = response_payload[0]
+        blob = store.put(payload)
+        stored = (blob.digest, blob.ref, response_payload[1])
     with conn.transaction():
         conn.execute(
             "INSERT INTO poll_attempt_results "
-            "(attempt_id, session_id, outcome, completed_at, http_status, error_class) "
-            "VALUES (%s, %s, %s, %s, %s, %s)",
-            (attempt_id, session_id, outcome, completed_at, status, error_class),
+            "(attempt_id, session_id, outcome, completed_at, http_status, error_class, "
+            "response_headers, response_sha256, response_payload_ref, response_content_encoding) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                attempt_id,
+                session_id,
+                outcome,
+                completed_at,
+                status,
+                error_class,
+                Jsonb(dict(response_headers or {})),
+                stored[0] if stored else None,
+                stored[1] if stored else None,
+                stored[2] if stored else None,
+            ),
         )
 
 
@@ -120,6 +148,7 @@ def run_scheduled_session(
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     sleep: Callable[[float], None] = time.sleep,
     environ: Mapping[str, str] | None = None,
+    stop_requested: Callable[[], bool] = lambda: False,
 ) -> None:
     """Poll independently scheduled venues until planned end, then drain and seal.
 
@@ -153,8 +182,10 @@ def run_scheduled_session(
         if planned_end <= now():
             raise ValueError("scheduled capture window has already ended")
 
-    while now() < planned_start:
+    while now() < planned_start and not stop_requested():
         sleep(min((planned_start - now()).total_seconds(), 1.0))
+    if stop_requested():
+        return
     with conn.transaction():
         conn.execute(
             "UPDATE collection_sessions SET state = 'active', opened_at = %s WHERE id = %s",
@@ -163,7 +194,7 @@ def run_scheduled_session(
 
     try:
         last_attempt: dict[str, datetime] = {}
-        while now() < planned_end:
+        while now() < planned_end and not stop_requested():
             current = now()
             due = config.due(current, last_attempt)
             for schedule in due:
@@ -193,7 +224,7 @@ def run_scheduled_session(
                         },
                     )
                     for retry_number in range(config.max_retries_per_request + 1):
-                        if now() >= planned_end:
+                        if now() >= planned_end or stop_requested():
                             break
                         try:
                             attempt_id = create_attempt(
@@ -235,6 +266,11 @@ def run_scheduled_session(
                             completed_at=now(),
                             status=status,
                             error_class=error_class,
+                            store=store,
+                            response_headers=response.headers if response is not None else None,
+                            response_payload=(response.body, response.content_encoding)
+                            if response is not None
+                            else None,
                         )
                         if outcome == "ok" and response is not None:
                             with conn.transaction():
@@ -255,11 +291,13 @@ def run_scheduled_session(
                             max_retries=config.max_retries_per_request,
                         ):
                             break
-                        delay = _retry_delay(response, schedule.retry_backoff_seconds, now())
+                        delay = _retry_delay(
+                            response, schedule.retry_backoff_seconds, now(), retry_number
+                        )
                         if now() + timedelta(seconds=delay) >= planned_end:
                             break
                         sleep(delay)
-                    if now() >= planned_end:
+                    if now() >= planned_end or stop_requested():
                         break
                 last_attempt[schedule.venue_slug] = current
 

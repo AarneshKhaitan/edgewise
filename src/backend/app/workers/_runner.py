@@ -58,6 +58,18 @@ async def _run(component: str) -> int:
             ),
         )
         log.info("worker.detector_batch_complete", **result)
+    elif component == "ingest" and mode == "live":
+        if settings.environment != "development":
+            raise RuntimeError("live raw capture is restricted to development")
+        from app.ingest.live_runtime import run_live_session
+
+        await asyncio.to_thread(
+            run_live_session,
+            settings,
+            config_path=os.environ.get("FEED_CONFIG_PATH"),
+            stop_requested=lambda: shutdown.requested,
+        )
+        log.info("worker.live_capture_session_finished")
     elif mode != "disabled":
         raise RuntimeError(f"unsupported {component} worker mode {mode!r}; live mode is not wired")
     else:
