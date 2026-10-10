@@ -1,0 +1,126 @@
+from datetime import UTC, datetime
+import json
+
+import httpx
+import pytest
+
+from app.ingest.http_transport import AsyncHttpTransport
+from app.ingest.protocol import AdapterContext, AdapterError, RawResponse
+from app.ingest.providers import KalshiAdapter, OddsApiAdapter, PolymarketAdapter
+
+
+def raw(body: bytes, *, status: int = 200, headers: dict[str, str] | None = None) -> RawResponse:
+    return RawResponse(status, datetime.now(UTC), "https://safe.example/path", headers or {}, body)
+
+
+def test_polymarket_public_discovery_and_orderbook_parsing():
+    adapter = PolymarketAdapter()
+    request = adapter.request_plan(AdapterContext("soccer", ""))[0]
+    assert request.url == "https://gamma-api.polymarket.com/markets"
+    assert "apiKey" not in request.params
+    body = b'[{"id":"m1","conditionId":"c1","eventId":"e1","question":"Winner?","outcomes":"[\\"A\\",\\"B\\"]","clobTokenIds":"[\\"t1\\",\\"t2\\"]","outcomePrices":"[\\"0.4\\",\\"0.6\\"]"}]'
+    parsed = adapter.parse_response(request, raw(body))
+    assert parsed[0].provider_event_key == "e1"
+    assert [item.price for item in parsed[0].outcomes] == ["0.4", "0.6"]
+    book_request = adapter.request_plan(AdapterContext("", "", event_id="token/1"))[0]
+    assert book_request.url.endswith("/book")
+    assert book_request.params["token_id"] == "token%2F1"
+
+
+def test_kalshi_public_market_and_orderbook_parsing():
+    adapter = KalshiAdapter()
+    request = adapter.request_plan(AdapterContext("", "SERIES"))[0]
+    assert "series_ticker" in request.params
+    parsed = adapter.parse_response(
+        request,
+        raw(
+            b'{"markets":[{"ticker":"M1","event_ticker":"E1","title":"Winner","yes_bid_dollars":"0.42","yes_ask_dollars":"0.48"}]}'
+        ),
+    )
+    assert parsed[0].provider_event_key == "E1"
+    book = adapter.request_plan(AdapterContext("", "", event_id="M1"))[0]
+    parsed_book = adapter.parse_response(
+        book, raw(b'{"orderbook":{"yes":[[42,10]],"no":[[51,4]]}}')
+    )
+    assert [o.provider_outcome_key for o in parsed_book[0].outcomes] == ["yes", "no"]
+
+
+def test_odds_adapter_uses_one_region_and_h2h_and_parses_provider_timestamp():
+    adapter = OddsApiAdapter(sport="soccer_epl")
+    request = adapter.request_plan(AdapterContext("", ""))[0]
+    assert request.params == {"regions": "us", "markets": "h2h", "oddsFormat": "decimal"}
+    assert "apiKey" not in request.url + str(request.params)
+    body = json.dumps(
+        [
+            {
+                "id": "event1",
+                "commence_time": "2026-10-11T10:00:00Z",
+                "bookmakers": [
+                    {
+                        "key": "book1",
+                        "markets": [
+                            {
+                                "key": "h2h",
+                                "outcomes": [
+                                    {"name": "Home", "price": 1.8},
+                                    {"name": "Away", "price": 2.1},
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        ]
+    ).encode()
+    parsed = adapter.parse_response(request, raw(body))
+    assert parsed[0].provider_event_key == "event1"
+    assert parsed[0].provider_ts == datetime(2026, 10, 11, 10, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    "adapter,request_spec,body",
+    [
+        (PolymarketAdapter(), PolymarketAdapter().request_plan(AdapterContext("", ""))[0], b"{}"),
+        (KalshiAdapter(), KalshiAdapter().request_plan(AdapterContext("", ""))[0], b"{}"),
+        (
+            OddsApiAdapter(sport="soccer_epl"),
+            OddsApiAdapter(sport="soccer_epl").request_plan(AdapterContext("", ""))[0],
+            b"{}",
+        ),
+    ],
+)
+def test_malformed_provider_shapes_are_refused(adapter, request_spec, body):
+    with pytest.raises(AdapterError):
+        adapter.parse_response(request_spec, raw(body))
+
+
+@pytest.mark.asyncio
+async def test_transport_redacts_key_from_response_url_and_preserves_quota_headers():
+    async def sender(method, url, **kwargs):
+        assert kwargs["headers"]["Accept-Encoding"] == "identity"
+        assert kwargs["params"]["apiKey"] == "secret-test-value"
+        return httpx.Response(
+            200,
+            request=httpx.Request(method, url, params=kwargs["params"]),
+            content=b"[]",
+            headers={"x-requests-used": "1", "x-requests-last": "1"},
+        )
+
+    request = OddsApiAdapter(sport="soccer_epl").request_plan(AdapterContext("", ""))[0]
+    result = await AsyncHttpTransport(sender).send(request, odds_api_key="secret-test-value")
+    assert "secret-test-value" not in result.response.response_url
+    assert result.response.headers["x-requests-used"] == "1"
+    assert result.response.body == b"[]"
+
+
+@pytest.mark.asyncio
+async def test_transport_does_not_leak_timeout_exception_text():
+    async def sender(*args, **kwargs):
+        raise httpx.ReadTimeout("apiKey=do-not-leak")
+
+    request = PolymarketAdapter().request_plan(AdapterContext("", ""))[0]
+    from app.ingest.protocol import TransportError
+
+    with pytest.raises(TransportError) as exc:
+        await AsyncHttpTransport(sender).send(request)
+    assert "do-not-leak" not in str(exc.value)
