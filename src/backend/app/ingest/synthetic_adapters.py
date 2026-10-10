@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import ClassVar
 
@@ -77,6 +78,7 @@ class _SyntheticAdapter:
                         provider_market_key=str(market["key"]),
                         name=str(market["name"]),
                         outcomes=outcomes,
+                        provider_ts=self._timestamp(market.get("provider_ts")),
                     )
                 )
             return tuple(parsed)
@@ -92,6 +94,20 @@ class _SyntheticAdapter:
         if not decimal.is_finite() or decimal <= 1:
             raise FixtureAdapterError("decimal odds must be finite and greater than 1")
         return format(decimal.normalize(), "f")
+
+    @staticmethod
+    def _timestamp(value: object) -> datetime | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise FixtureAdapterError("provider timestamp must be an RFC 3339 string")
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise FixtureAdapterError("invalid provider timestamp") from exc
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise FixtureAdapterError("provider timestamp must include a timezone")
+        return parsed
 
     def _bulk_request(self, event: str) -> RequestSpec:
         raise NotImplementedError

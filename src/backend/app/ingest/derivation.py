@@ -173,7 +173,7 @@ def derive_enumerated_market(
             "(derivation_id, session_id, poll_response_id, provider_market_id, venue_id, provider_market_key, "
             "event_id, mapping_version, transform_version, is_derived, received_ts, provider_ts, ordering_basis, "
             "outcome_set_state, exclusion_reason) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, true, %s, NULL, 'received_ts', 'complete', NULL) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, true, %s, %s, %s, 'complete', NULL) "
             "RETURNING id",
             (
                 derivation_id,
@@ -186,6 +186,8 @@ def derive_enumerated_market(
                 mapping_version,
                 transform_version,
                 received_at,
+                market.provider_ts,
+                "provider_ts" if market.provider_ts is not None else "received_ts",
             ),
         ).fetchone()[0]
         market_outcomes = {item.provider_outcome_key: item for item in market.outcomes}
@@ -196,7 +198,7 @@ def derive_enumerated_market(
                 venue_id=venue_id,
                 provider_market_key=market.provider_market_key,
                 canonical_outcome_id=outcome.canonical_outcome_id,
-                provider_ts=None,
+                provider_ts=market.provider_ts,
                 price_format="decimal",
                 decimal_odds=outcome.decimal_odds,
             )
@@ -211,13 +213,14 @@ def derive_enumerated_market(
                 "INSERT INTO venue_observations "
                 "(venue_id, provider_market_key, canonical_outcome_id, provider_outcome_key, provider_ts, price_format, "
                 "decimal_odds, quote_digest, identity_version, observation_identity, first_seen_response_id, first_seen_at) "
-                "VALUES (%s, %s, %s, %s, NULL, 'decimal', %s, %s, 2, %s, %s, %s) "
+                "VALUES (%s, %s, %s, %s, %s, 'decimal', %s, %s, 2, %s, %s, %s) "
                 "ON CONFLICT (identity_version, observation_identity) DO NOTHING RETURNING id",
                 (
                     venue_id,
                     market.provider_market_key,
                     outcome.canonical_outcome_id,
                     parsed.provider_outcome_key,
+                    market.provider_ts,
                     outcome.decimal_odds,
                     digest,
                     identity,

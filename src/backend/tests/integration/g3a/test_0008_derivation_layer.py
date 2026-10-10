@@ -806,6 +806,7 @@ def test_mapped_market_derivation_persists_stable_observations_and_de_vig(databa
             ParsedOutcome("home", "Home", "1.72"),
             ParsedOutcome("away", "Away", "2.30"),
         ),
+        datetime(2026, 10, 10, 8, tzinfo=UTC),
     )
     with connect(url, autocommit=True) as conn:
         sid, response_id, venue_id = _captured(conn, body=b"retained synthetic fixture bytes")
@@ -860,7 +861,7 @@ def test_mapped_market_derivation_persists_stable_observations_and_de_vig(databa
             "SELECT id FROM market_snapshots WHERE derivation_id = %s", (did,)
         ).fetchone()[0]
         rows_written = conn.execute(
-            "SELECT co.slug, dq.implied_probability, vo.identity_version "
+            "SELECT co.slug, dq.implied_probability, vo.identity_version, vo.provider_ts "
             "FROM derived_quotes dq JOIN outcome_quotes oq USING (market_snapshot_id, canonical_outcome_id) "
             "JOIN canonical_outcomes co ON co.id = oq.canonical_outcome_id "
             "JOIN venue_observations vo ON vo.id = oq.venue_observation_id "
@@ -868,9 +869,13 @@ def test_mapped_market_derivation_persists_stable_observations_and_de_vig(databa
             (snapshot_id,),
         ).fetchall()
         assert rows_written == [
-            ("away", Decimal("0.427860696517"), 2),
-            ("home", Decimal("0.572139303483"), 2),
+            ("away", Decimal("0.427860696517"), 2, parsed_market.provider_ts),
+            ("home", Decimal("0.572139303483"), 2, parsed_market.provider_ts),
         ]
+        assert conn.execute(
+            "SELECT provider_ts, ordering_basis FROM market_snapshots WHERE id = %s",
+            (snapshot_id,),
+        ).fetchone() == (parsed_market.provider_ts, "provider_ts")
         assert conn.execute(
             "SELECT count(*) FROM quote_confirmations WHERE market_snapshot_id = %s", (snapshot_id,)
         ).fetchone()[0] == 2

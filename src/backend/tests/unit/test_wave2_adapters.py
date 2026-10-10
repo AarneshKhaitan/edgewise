@@ -130,6 +130,26 @@ def test_repeatable_derivation_parser_records_empty_and_malformed_responses(adap
     )
 
 
+def test_provider_market_timestamp_is_timezone_checked_and_preserved():
+    adapter = SyntheticAlphaAdapter()
+    request = next(
+        item
+        for item in adapter.request_plan(AdapterContext("football", "cup"))
+        if item.kind == "bulk_quotes"
+    )
+    body = (
+        b'{"event_key":"e","markets":[{"key":"winner","name":"Winner",'
+        b'"provider_ts":"2026-10-10T10:00:00+02:00","outcomes":'
+        b'[{"key":"home","name":"Home","price":"1.72"}]}]}'
+    )
+    parsed = adapter.parse_response(request, _response(request, body))
+    assert parsed[0].provider_ts == datetime.fromisoformat("2026-10-10T10:00:00+02:00")
+
+    malformed = body.replace(b"+02:00", b"")
+    with pytest.raises(FixtureAdapterError, match="timezone"):
+        adapter.parse_response(request, _response(request, malformed))
+
+
 def test_parser_rejects_non_decimal_or_invalid_odds(adapter):
     bulk = next(
         item

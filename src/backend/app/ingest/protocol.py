@@ -68,6 +68,7 @@ class ParsedMarket:
     provider_market_key: str
     name: str
     outcomes: tuple[ParsedOutcome, ...]
+    provider_ts: datetime | None = None
 
 
 class Adapter(Protocol):
