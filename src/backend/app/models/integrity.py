@@ -50,6 +50,11 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "outcome_quotes": frozenset({"SELECT"}),
     "derived_quotes": frozenset({"SELECT"}),
     "quote_confirmations": frozenset({"SELECT"}),
+    "detector_scopes": frozenset({"SELECT"}),
+    "detector_inputs": frozenset({"SELECT"}),
+    "detector_checkpoints": frozenset({"SELECT"}),
+    "discrepancies": frozenset({"SELECT"}),
+    "discrepancy_quotes": frozenset({"SELECT"}),
 }
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 
@@ -277,6 +282,53 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         "UPDATE": (Guard(Mechanism.TRIGGER, "quote confirmations are immutable", ("19",)),),
         "DELETE": (Guard(Mechanism.TRIGGER, "quote confirmations are immutable", ("19",)),),
     },
+    "detector_scopes": {
+        "INSERT": (Guard(Mechanism.CONSTRAINT, "partial live/replay unique indexes", ("47",)),),
+        "UPDATE": (
+            Guard(Mechanism.TRIGGER, "scope identity is immutable", ("36",)),
+            Guard(Mechanism.PRIVILEGE, "worker-only writes"),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "scope identity is immutable", ("36",)),
+            Guard(Mechanism.PRIVILEGE, "worker-only writes"),
+        ),
+    },
+    "detector_inputs": {
+        "INSERT": (
+            Guard(Mechanism.TRIGGER, "dense next-sequence claim", ("29",)),
+            Guard(Mechanism.CONSTRAINT, "snapshot claim and derivation provenance", ("30", "34")),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "input claims are immutable"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "input claims are immutable"),),
+    },
+    "detector_checkpoints": {
+        "INSERT": (Guard(Mechanism.CONSTRAINT, "one checkpoint per scope", ("47",)),),
+        "UPDATE": (
+            Guard(Mechanism.TRIGGER, "dense checkpoint advance follows an input claim", ("29",)),
+            Guard(Mechanism.PRIVILEGE, "worker-only writes"),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "checkpoint cannot be deleted"),
+            Guard(Mechanism.PRIVILEGE, "worker-only writes"),
+        ),
+    },
+    "discrepancies": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "recorded input and scope mode required", ("41", "43")),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "discrepancy evidence is immutable"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "discrepancy evidence is immutable"),),
+    },
+    "discrepancy_quotes": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "compared quote provenance",
+            ),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "quote evidence is immutable"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "quote evidence is immutable"),),
+    },
 }
 
 # Relations that are deliberately outside the guard registry, each with the reason.
@@ -297,7 +349,7 @@ class PathSpec:
 
     @property
     def needs_race_test(self) -> bool:
-        return Mechanism.LOCK in self.mechanisms or self.id == "23"
+        return Mechanism.LOCK in self.mechanisms or self.id in {"23", "47"}
 
 
 PATHS: dict[str, PathSpec] = {
@@ -396,6 +448,21 @@ PATHS: dict[str, PathSpec] = {
             "50",
             "extend parser enumeration after market accounting starts",
             (Mechanism.TRIGGER,),
+        ),
+        PathSpec("29", "dense checkpoint and input sequence advance", (Mechanism.TRIGGER,)),
+        PathSpec("30", "claim each snapshot exactly once in a scope", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "34",
+            "detector input snapshot belongs to a different derivation",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("36", "repoint an immutable detector scope", (Mechanism.TRIGGER,)),
+        PathSpec("41", "discrepancy at an unrecorded detector sequence", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "43", "discrepancy live/replay label differs from its scope", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec(
+            "47", "create-then-lock first worker race, live and replay", (Mechanism.CONSTRAINT,)
         ),
     )
 }
