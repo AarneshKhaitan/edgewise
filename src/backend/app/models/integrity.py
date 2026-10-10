@@ -37,6 +37,10 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "poll_responses": frozenset({"SELECT", "INSERT"}),
     "providers": frozenset({"SELECT"}),  # configuration, not application data
     "venues": frozenset({"SELECT"}),  # B1-controlled configuration, not application data
+    "events": frozenset({"SELECT"}),  # canonical entities are controlled mapping data
+    "canonical_outcomes": frozenset({"SELECT"}),
+    "provider_markets": frozenset({"SELECT"}),
+    "venue_outcome_map": frozenset({"SELECT"}),
 }
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 
@@ -105,6 +109,26 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
             Guard(Mechanism.CONSTRAINT, "ON DELETE RESTRICT from poll_attempts"),
             Guard(Mechanism.PRIVILEGE, "venue configuration is not deleted by the app", ("22d",)),
         ),
+    },
+    "events": {
+        "INSERT": (Guard(Mechanism.PRIVILEGE, "controlled canonical data", ("31",)),),
+        "UPDATE": (Guard(Mechanism.PRIVILEGE, "controlled canonical data", ("31",)),),
+        "DELETE": (Guard(Mechanism.PRIVILEGE, "controlled canonical data", ("31",)),),
+    },
+    "canonical_outcomes": {
+        "INSERT": (Guard(Mechanism.PRIVILEGE, "controlled canonical data", ("31",)),),
+        "UPDATE": (Guard(Mechanism.PRIVILEGE, "controlled canonical data", ("31",)),),
+        "DELETE": (Guard(Mechanism.PRIVILEGE, "controlled canonical data", ("31",)),),
+    },
+    "provider_markets": {
+        "INSERT": (Guard(Mechanism.PRIVILEGE, "G2-controlled mapping artefact", ("31",)),),
+        "UPDATE": (Guard(Mechanism.PRIVILEGE, "G2-controlled mapping artefact", ("31",)),),
+        "DELETE": (Guard(Mechanism.PRIVILEGE, "G2-controlled mapping artefact", ("31",)),),
+    },
+    "venue_outcome_map": {
+        "INSERT": (Guard(Mechanism.PRIVILEGE, "G2-controlled mapping artefact", ("31",)),),
+        "UPDATE": (Guard(Mechanism.PRIVILEGE, "G2-controlled mapping artefact", ("31",)),),
+        "DELETE": (Guard(Mechanism.PRIVILEGE, "G2-controlled mapping artefact", ("31",)),),
     },
     "poll_attempts": {
         "INSERT": (
@@ -201,6 +225,11 @@ PATHS: dict[str, PathSpec] = {
         ),
         PathSpec(
             "22d", "INSERT/UPDATE/DELETE venues as the application role", (Mechanism.PRIVILEGE,)
+        ),
+        PathSpec(
+            "31",
+            "INSERT/UPDATE/DELETE canonical and mapping rows as the application role",
+            (Mechanism.PRIVILEGE,),
         ),
     )
 }

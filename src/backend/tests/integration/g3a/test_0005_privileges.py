@@ -31,7 +31,18 @@ pytestmark = [
 REV = "0005_privilege_separation"
 INSUFFICIENT = psycopg.errors.InsufficientPrivilege
 # This module exercises revision 0005 specifically; venue access is added by 0006.
-TABLES = sorted(table for table in APP_PRIVILEGES if table != "venues")
+TABLES = sorted(
+    table
+    for table in APP_PRIVILEGES
+    if table
+    in {
+        "collection_sessions",
+        "poll_attempts",
+        "poll_attempt_results",
+        "poll_responses",
+        "providers",
+    }
+)
 REVISION_PRIVILEGES = {table: APP_PRIVILEGES[table] for table in TABLES}
 
 

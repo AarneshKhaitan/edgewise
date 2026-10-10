@@ -14,6 +14,7 @@ CHAIN = [
     "0004_integrity_guards",
     "0005_privilege_separation",
     "0006_venues_and_seed",
+    "0007_mapping_layer",
 ]
 APP_TABLES = {
     "collection_sessions",
@@ -22,6 +23,10 @@ APP_TABLES = {
     "poll_attempt_results",
     "poll_responses",
     "venues",
+    "events",
+    "canonical_outcomes",
+    "provider_markets",
+    "venue_outcome_map",
 }
 
 
@@ -74,4 +79,10 @@ def test_schema_at_0005_is_the_0004_schema_plus_grants_only(database_at):
     at_5 = _objects(database_at("0005_privilege_separation"))
     assert at_4[:4] == at_5[:4], "0005 changes privileges, not objects"
     assert at_4[4] == 0 < at_5[4]
-    assert at_5[0] == {"alembic_version", *(APP_TABLES - {"venues"})}
+    assert at_5[0] == {
+        "alembic_version",
+        *(
+            APP_TABLES
+            - {"venues", "events", "canonical_outcomes", "provider_markets", "venue_outcome_map"}
+        ),
+    }
