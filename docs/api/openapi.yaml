@@ -1,0 +1,285 @@
+openapi: 3.1.0
+info:
+  title: EDGEWISE API contract
+  version: 0.1.0
+  description: |
+    Contract document, not an implementation. Versioned and change-controlled from the
+    moment it lands: a change is a merge request with a reason, not an edit.
+    Phase 1 implements only /health and /ready; every other path is contract-only and
+    Phase 1 serves no discrepancy data. The remaining surface (backtests, analytics, exports,
+    config, prefs, datasets, sessions) is specified in Phase 2 (Build Plan section 16).
+    Every /api route is behind authentication (Phase 10); /health and /ready are not.
+servers:
+  - url: http://localhost:8000
+tags:
+  - name: ops
+  - name: discrepancies
+  - name: feeds
+paths:
+  /health:
+    get:
+      tags: [ops]
+      operationId: getHealth
+      summary: Liveness. Touches no dependency.
+      responses:
+        "200":
+          description: Process is up
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /ready:
+    get:
+      tags: [ops]
+      operationId: getReady
+      summary: Readiness with per-dependency state (required vs optional)
+      description: |
+        200 for ok and degraded; 503 only when a required dependency is down or timed out.
+        The body never contains a host, port, connection string or error text.
+      responses:
+        "200":
+          description: ok, or degraded (an optional dependency is down)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ready" }
+        "503":
+          description: unavailable (a required dependency is down)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Ready" }
+  /api/discrepancies:
+    get:
+      tags: [discrepancies]
+      operationId: listDiscrepancies
+      summary: Live discrepancy feed (UC1)
+      parameters:
+        - { name: event, in: query, schema: { type: string } }
+        - { name: market, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: A page of live discrepancies; an empty feed is a valid, expected state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscrepancyPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/discrepancies/{id}:
+    get:
+      tags: [discrepancies]
+      operationId: getDiscrepancy
+      summary: Discrepancy report (UC2)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Report. Attribution is present only for a done job with a supported classification
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscrepancyDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/feeds/health:
+    get:
+      tags: [feeds]
+      operationId: getFeedsHealth
+      summary: Per-venue feed health (UC10)
+      responses:
+        "200":
+          description: Per-venue state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedsHealth" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+components:
+  responses:
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status, service, version, environment, git_sha]
+      properties:
+        status: { type: string, const: ok }
+        service: { type: string }
+        version: { type: string }
+        environment: { type: string }
+        git_sha: { type: string }
+    DependencyState:
+      type: object
+      additionalProperties: false
+      required: [class, state]
+      properties:
+        class: { type: string, enum: [required, optional] }
+        state: { type: string, enum: [up, down, timeout] }
+    Ready:
+      type: object
+      additionalProperties: false
+      required: [status, dependencies, checked_at]
+      properties:
+        status: { type: string, enum: [ok, degraded, unavailable] }
+        dependencies:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/DependencyState" }
+        checked_at: { type: string, format: date-time }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, request_id]
+          properties:
+            code: { type: string, enum: [unauthorized, forbidden, not_found, validation_failed, internal] }
+            message: { type: string }
+            request_id: { type: string }
+    VenuePrice:
+      type: object
+      additionalProperties: false
+      required: [venue, price, observed_at, freshness_seconds]
+      properties:
+        venue: { type: string }
+        price: { type: number, minimum: 0, maximum: 1, description: Implied probability after de-vig }
+        observed_at: { type: string, format: date-time }
+        freshness_seconds: { type: integer, minimum: 0 }
+    ExplanationJobState:
+      type: string
+      enum: [queued, running, done, failed, deferred]
+      description: |
+        Lifecycle. queued and running are in flight; deferred is the budget guard firing and is
+        not unresolved; failed is operational. Render all of them immediately.
+    Classification:
+      type: [string, "null"]
+      enum: [supported, unresolved, null]
+      description: Result. Non-null only when the job state is done.
+    DiscrepancySummary:
+      type: object
+      additionalProperties: false
+      required: [id, event, outcome, venues, divergence, observed_at, explanation_state, classification]
+      properties:
+        id: { type: string }
+        event: { type: string }
+        outcome: { type: string }
+        venues:
+          type: array
+          minItems: 2
+          items: { $ref: "#/components/schemas/VenuePrice" }
+        divergence: { type: number, description: Absolute probability-point difference }
+        observed_at: { type: string, format: date-time }
+        explanation_state: { $ref: "#/components/schemas/ExplanationJobState" }
+        classification: { $ref: "#/components/schemas/Classification" }
+    DiscrepancyPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/DiscrepancySummary" }
+        next_cursor: { type: [string, "null"] }
+    EvidenceItem:
+      type: object
+      additionalProperties: false
+      required: [id, summary, source_url, published_at, first_observed_at]
+      properties:
+        id: { type: integer }
+        summary: { type: string }
+        source_url: { type: string, format: uri }
+        published_at: { type: string, format: date-time }
+        first_observed_at: { type: string, format: date-time }
+    Candidate:
+      type: object
+      additionalProperties: false
+      required: [category, selected, rationale]
+      properties:
+        category: { type: string }
+        selected: { type: boolean }
+        rationale: { type: string }
+    Attribution:
+      type: object
+      additionalProperties: false
+      required: [category, confidence, candidates, rationale, limitations, evidence]
+      properties:
+        category: { type: string }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        candidates:
+          type: array
+          items: { $ref: "#/components/schemas/Candidate" }
+        rationale: { type: string }
+        limitations: { type: string }
+        evidence:
+          type: array
+          items: { $ref: "#/components/schemas/EvidenceItem" }
+    DiscrepancyDetail:
+      type: object
+      additionalProperties: false
+      required: [id, event, outcome, venues, divergence, observed_at, explanation_state, classification, attribution]
+      properties:
+        id: { type: string }
+        event: { type: string }
+        outcome: { type: string }
+        venues:
+          type: array
+          minItems: 2
+          items: { $ref: "#/components/schemas/VenuePrice" }
+        divergence: { type: number }
+        observed_at: { type: string, format: date-time }
+        explanation_state: { $ref: "#/components/schemas/ExplanationJobState" }
+        classification: { $ref: "#/components/schemas/Classification" }
+        attribution:
+          oneOf:
+            - { $ref: "#/components/schemas/Attribution" }
+            - { type: "null" }
+    VenueHealth:
+      type: object
+      additionalProperties: false
+      required: [venue, state, last_success_at, rejection_rate, recent_events]
+      properties:
+        venue: { type: string }
+        state: { type: string, enum: [up, degraded, down, unknown] }
+        last_success_at: { type: [string, "null"], format: date-time }
+        rejection_rate: { type: [number, "null"], minimum: 0, maximum: 1 }
+        recent_events:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, event]
+            properties:
+              at: { type: string, format: date-time }
+              event: { type: string }
+    FeedsHealth:
+      type: object
+      additionalProperties: false
+      required: [venues]
+      properties:
+        venues:
+          type: array
+          items: { $ref: "#/components/schemas/VenueHealth" }
+# Which fixture validates against which schema, and which required UI state each covers.
+# scripts/check_contract.py fails if a file is missing or invalid, or a required state is uncovered.
+x-fixtures:
+  - { file: health.ok.json, schema: Health, states: [] }
+  - { file: ready.ok.json, schema: Ready, states: [] }
+  - { file: ready.degraded.json, schema: Ready, states: [] }
+  - { file: ready.unavailable.json, schema: Ready, states: [] }
+  - { file: discrepancies.empty.json, schema: DiscrepancyPage, states: [empty] }
+  - { file: discrepancies.page.json, schema: DiscrepancyPage, states: [in_flight, deferred, failed, unresolved] }
+  - { file: discrepancy.supported.json, schema: DiscrepancyDetail, states: [] }
+  - { file: discrepancy.unresolved.json, schema: DiscrepancyDetail, states: [unresolved] }
+  - { file: discrepancy.in_flight.json, schema: DiscrepancyDetail, states: [in_flight] }
+  - { file: discrepancy.deferred.json, schema: DiscrepancyDetail, states: [deferred] }
+  - { file: discrepancy.failed.json, schema: DiscrepancyDetail, states: [failed] }
+  - { file: feeds.health.json, schema: FeedsHealth, states: [venue_unavailable] }
+  - { file: error.unauthorized.json, schema: Error, states: [authorization_failure] }
+x-required-states: [empty, in_flight, deferred, failed, unresolved, venue_unavailable, authorization_failure]

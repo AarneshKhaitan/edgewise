@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# Interim local gate. NOT a CI pipeline: it proves this machine passed, not that a clean
+# checkout does. Attach its output to the merge request, labelled as a local run.
+#
+# Usage: scripts/check [--changed] [--with-services] [--with-linux-shutdown]
+#   --changed              run only the blocks this branch touches. The pre-push path:
+#                          seconds on a docs or backend-only push, where running
+#                          everything was minutes.
+#   --with-services        start Postgres/Redis via Compose
+#   --with-linux-shutdown  run the SIGTERM shutdown test in a Linux container (check 6)
+#
+# Full merge-request evidence is --with-services --with-linux-shutdown with no --changed.
+# Only that invocation may be described as all checks having run; anything else prints
+# what it skipped and says so.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT="$PWD"
+BACKEND="$ROOT/src/backend"
+fail() { echo "CHECK FAILED: $*" >&2; exit 1; }
+
+# What was deliberately not run, so the closing line cannot overstate the result.
+SKIPPED_FILE="$(mktemp)"
+trap 'rm -f "$SKIPPED_FILE"' EXIT
+skipped() { echo "  - $1" >> "$SKIPPED_FILE"; }
+
+has_flag() { for a in "$@"; do [ "$a" = "$FLAG" ] && return 0; done; return 1; }
+flag() { FLAG="$1"; shift; has_flag "$@"; }
+
+# --changed narrows the expensive blocks to what this branch touches. touches() returns
+# true for everything when no scope was computed, so a block added without thinking
+# about scope errs toward running rather than toward being silently skipped.
+SCOPE=""
+if flag --changed "$@"; then
+  BASE="$(git merge-base HEAD origin/main 2>/dev/null || git rev-parse HEAD~1 2>/dev/null || true)"
+  if [ -n "$BASE" ]; then
+    SCOPE="$( { git diff --name-only "$BASE"...HEAD
+                git diff --name-only
+                git diff --name-only --cached; } | sort -u )"
+    echo "== scope: $(echo "$SCOPE" | grep -c .) changed path(s) since ${BASE:0:8}"
+  fi
+fi
+touches() { [ -z "$SCOPE" ] || echo "$SCOPE" | grep -qE "$1"; }
+
+echo "== host: $(hostname) | $(uname -s) | $(date -u +%Y-%m-%dT%H:%M:%SZ) | git $(git rev-parse --short HEAD)"
+
+# 1. No provider/paid credential in this shell (SEC-07; defence in depth with the meta test).
+if env | grep -Ei '^(ANTHROPIC|OPENAI|EDGEWISE_(LLM|EMAIL))[A-Z_]*(KEY|TOKEN|SECRET)=.+' >/dev/null; then
+  fail "a provider credential is set in this shell"
+fi
+
+if [ -d "$BACKEND/app" ] && ! touches '^src/backend/|^scripts/|^\.python-version'; then
+  skipped "backend lint and tests: nothing changed under src/backend (--changed)"
+elif [ -d "$BACKEND/app" ]; then
+  PYVER="$(cat .python-version)"
+  PY=python
+  echo "== python: $($PY -V) (pinned $PYVER)"
+  [ "$($PY -V 2>&1)" = "Python $PYVER" ] || fail "python is not the pinned $PYVER (see .python-version)"
+
+  # 2. Install from the committed lock only; fails on a hash mismatch or missing pin.
+  $PY -m pip install --quiet uv
+  [ -d "$BACKEND/.venv" ] || $PY -m uv venv "$BACKEND/.venv"
+  VPY="$BACKEND/.venv/bin/python"; [ -x "$VPY" ] || VPY="$BACKEND/.venv/Scripts/python.exe"
+  $PY -m uv pip install --quiet --python "$VPY" --require-hashes --no-deps -r "$BACKEND/requirements.lock"
+  $PY -m uv pip check --python "$VPY"
+
+  cd "$BACKEND"
+  # 3. Lint
+  "$VPY" -m ruff check .
+  "$VPY" -m ruff format --check .
+
+  # 4. Optional services
+  if flag --with-services "$@"; then
+    : "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
+    (cd "$ROOT" && docker compose up -d --wait)
+    export EDGEWISE_DATABASE_URL="postgresql://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5432/postgres"
+    export EDGEWISE_REDIS_URL="redis://127.0.0.1:6379/0"
+    # Compose healthchecks run INSIDE the container, so `up --wait` reports healthy even when
+    # the host cannot reach the published port -- a container left over from a port conflict
+    # runs fine and publishes nothing. Without this, the suite spends minutes timing out and
+    # then fails somewhere misleading. Assert host reachability here, where the cause is obvious.
+    for hostport in 127.0.0.1:5432 127.0.0.1:6379; do
+      "$VPY" - "$hostport" <<'PROBE' || fail "service not reachable from the host at $hostport (is a stale container publishing no ports? try: docker compose down)"
+import socket, sys
+host, port = sys.argv[1].split(":")
+with socket.create_connection((host, int(port)), timeout=3):
+    pass
+PROBE
+    done
+  fi
+  if [ -z "${EDGEWISE_DATABASE_URL:-}" ]; then
+    skipped "service-backed tests (checks 3, 3c, 4, 5, 5b): re-run with --with-services"
+    echo "!! requires_services tests will be SKIPPED (no services)"
+  fi
+
+  # 5. Tests + generated traceability matrix (QP M11)
+  "$VPY" -m pytest -ra
+  echo "== traceability matrix"; cat build/traceability.md
+  cd "$ROOT"
+fi
+
+# 6. Contract (MR-C). Only the spec and its fixtures affect the result.
+if [ -f docs/api/openapi.yaml ] && ! touches '^docs/api/|^scripts/check_contract'; then
+  skipped "contract validation: nothing changed under docs/api (--changed)"
+elif [ -f docs/api/openapi.yaml ]; then
+  VPY="$BACKEND/.venv/bin/python"; [ -x "$VPY" ] || VPY="$BACKEND/.venv/Scripts/python.exe"
+  "$VPY" scripts/check_contract.py
+fi
+
+# 7. Frontend (MR5). Measured on this machine: npm ci 105 s, vitest 59 s, build 25 s.
+#    npm ci wiped and reinstalled node_modules on every run, which was the single largest
+#    cost in the gate and pure waste whenever the lock had not moved. It now runs only when
+#    package-lock.json differs from whatever was last installed.
+if [ -f src/frontend/package.json ] && ! touches '^src/frontend/|^docs/api/fixtures/'; then
+  skipped "frontend tests and build: nothing changed under src/frontend or docs/api/fixtures (--changed)"
+elif [ -f src/frontend/package.json ]; then
+  (
+    cd src/frontend
+    STAMP="node_modules/.edgewise-lock-stamp"
+    WANT="$(git hash-object package-lock.json)"
+    if [ ! -d node_modules ] || [ "$(cat "$STAMP" 2>/dev/null)" != "$WANT" ]; then
+      npm ci --no-audit --no-fund
+      echo "$WANT" > "$STAMP"
+    else
+      echo "== node_modules matches package-lock.json; skipping npm ci"
+    fi
+    # --script-shell: npm's default cmd.exe shell cannot find node from Git Bash on Windows.
+    npm --script-shell="$(command -v bash)" test
+    npm --script-shell="$(command -v bash)" run build
+  )
+fi
+
+# 8. Linux SIGTERM shutdown (check 6). The worker test selects CTRL_BREAK_EVENT on Windows
+#    and SIGTERM elsewhere; only the Linux branch is the production path under Compose, so
+#    it cannot be evidenced from a Windows host alone. Opt-in: needs Docker and the image.
+if flag --with-linux-shutdown "$@"; then
+  echo "== linux SIGTERM shutdown in python:3.11-slim"
+  # MSYS_NO_PATHCONV: Git Bash rewrites the container path /w into W:/ otherwise.
+  # --pull=never: pull the image first (docker pull python:3.11-slim); Docker Desktop's
+  #   credential helper is not on PATH under Git Bash, so a pull from here fails.
+  MSYS_NO_PATHCONV=1 docker run --rm --pull=never     -e PYTHONDONTWRITEBYTECODE=1 -e EDGEWISE_ENVIRONMENT=development     -v "$ROOT/src/backend:/w" -w /w python:3.11-slim bash -euc '
+      pip install --quiet uv
+      uv pip install --system --quiet --require-hashes --no-deps -r requirements.lock
+      python -m pytest tests/integration/test_workers_shutdown.py -ra
+    ' || fail "linux SIGTERM shutdown"
+else
+  skipped "Linux SIGTERM shutdown (check 6 is partial): re-run with --with-linux-shutdown"
+  echo "!! linux SIGTERM shutdown NOT verified"
+fi
+
+if [ -s "$SKIPPED_FILE" ]; then
+  echo
+  echo "== scripts/check: PASSED WITH CHECKS NOT RUN (local run, not a pipeline)"
+  cat "$SKIPPED_FILE"
+  echo "   This output does NOT evidence a phase exit gate. For that, attach:"
+  echo "     scripts/check --with-services --with-linux-shutdown"
+  exit 0
+fi
+echo "== scripts/check: ALL CHECKS RAN AND PASSED (local run, not a pipeline)"

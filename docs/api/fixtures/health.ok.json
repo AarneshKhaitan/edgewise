@@ -1,0 +1,7 @@
+{
+  "status": "ok",
+  "service": "edgewise-api",
+  "version": "0.1.0",
+  "environment": "development",
+  "git_sha": "unknown"
+}

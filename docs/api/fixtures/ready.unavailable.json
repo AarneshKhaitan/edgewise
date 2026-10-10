@@ -1,0 +1,14 @@
+{
+  "status": "unavailable",
+  "dependencies": {
+    "postgres": {
+      "class": "required",
+      "state": "timeout"
+    },
+    "redis": {
+      "class": "optional",
+      "state": "up"
+    }
+  },
+  "checked_at": "2026-10-08T14:21:09.250000Z"
+}
