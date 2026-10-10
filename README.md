@@ -155,7 +155,18 @@ the API at all, from any browser. Proxying removes the failure rather than docum
 Set `EDGEWISE_CORS_ORIGINS` only for a **split-origin deployment**, where the dashboard is served
 from somewhere other than the API. `VITE_API_URL` overrides the client's base for that case.
 
-The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`. Dispatch, explain, and notify remain idle. Ingest and detect default to disabled/idle; in development they also support a one-shot synthetic fixture path (`EDGEWISE_INGEST_MODE=synthetic` with a retained-response plan, then `EDGEWISE_DETECT_MODE=synthetic` with the derivation id emitted by ingest). This path makes no network calls and writes only synthetic payloads. Live-provider polling is not wired or enabled; G1/B1/B11/B13 and local credentials remain prerequisites.
+The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`. Dispatch, explain, and notify remain idle. Ingest and detect default to disabled/idle; in development they also support a one-shot synthetic fixture path (`EDGEWISE_INGEST_MODE=synthetic` with a retained-response plan, then `EDGEWISE_DETECT_MODE=synthetic` with the derivation id emitted by ingest). This path makes no network calls and writes only synthetic payloads.
+
+Live raw capture is an explicit development-only mode (`EDGEWISE_INGEST_MODE=live`) for one existing configured session. It requires `EDGEWISE_DATABASE_URL`, `EDGEWISE_BLOB_URI`, `EDGEWISE_FEED_CONFIG_PATH`, an explicit `live_enabled: true` feed file with session ID, nonblank G1/B1/B11/B13 references, positive per-provider cadence/backoff, and a session attempt ceiling. The configured session must already be `planned`; the worker never creates/restarts sessions. Provider loops run independently, retry within the configured cap, retain safe response metadata and exact HTTP bodies in the local content-addressed store, then drain and seal. Live raw capture does not derive or detect; those remain disabled pending G2/B2 policy and mapping approval. A reference string in local config is not itself gate approval.
+
+For local setup, copy `src/backend/.env.example` to the ignored `src/backend/.env`, provide local database/blob settings, and set The Odds API key only as `EDGEWISE_ODDS_API_KEY`. Do not put a key on a command line or in feed configuration. The manual G1 measurement is isolated from workers and requires both explicit switches and a ceiling no greater than six:
+
+```powershell
+cd src/backend
+.venv\Scripts\python.exe -m app.workers.ingest --g1-probe --execute --max-attempts 5 --sport soccer_epl --report ../../docs/testing/g1-probe-report.json
+```
+
+That command makes at most five GET requests: Polymarket discovery plus one public book, Kalshi discovery plus one public book, and one Odds API request for one sport, one `us` region and `h2h`. It writes a redacted metadata report only (no response body or key-bearing URL). `--g1-probe` without `--execute` refuses without contacting a provider. The report shows candidate strings, not comparable mappings or gate approval. Tests, CI, imports, API startup, health checks and ordinary worker startup do not invoke it.
 
 The API is **fail-closed**: every `/api/*` route answers `501 not_implemented` until an authentication verifier is configured (Clerk, Phase 10). To work against the fixture-backed routes locally, set `EDGEWISE_AUTH_MODE=disabled` in your `.env`; startup refuses it unless `EDGEWISE_ENVIRONMENT=development`. `EDGEWISE_DEV_IDENTITY` (`analyst`, `privileged` or `pending`) chooses who the development session is, so the frontend can be exercised in each state.
 

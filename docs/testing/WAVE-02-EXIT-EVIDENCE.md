@@ -68,10 +68,12 @@ remain `foundation` evidence, not a claim that acceptance gates are satisfied.
 
 - G1, G1b-real, G2, B1, B11, B13, and B15 review/approval remain pending. B15 is a local contract
   proposal and cannot be treated as baselined before MR review/approval.
-- The Odds API credential disclosed in chat was not stored, logged, copied into the repository, or
-  used. No live-provider request was made. Real polling remains disabled until provider terms/scope,
-  quota/cadence, session operations, and the bounded G1 measurement procedure are approved and
-  configured. A credential by itself is not those approvals.
+- No credential disclosed in chat was used or persisted. A later explicit G1 probe invocation read
+  the local setting only through `EDGEWISE_ODDS_API_KEY`; it did not emit or report the value. The
+  bounded five-attempt ceiling consumed three requests, all of which failed before an HTTP response;
+  therefore there are no measured response fields, quota headers, Odds credits, overlap or settlement
+  facts. See `g1-probe-report.json`. This does not pass G1 or approve B1/B11/B13. Real session capture
+  remains gated on actual provider terms/scope and approved session/cadence values.
 - The absolute-probability-range detector statistic is explicitly provisional under pending B7 and
   differs from Build Plan §13's clipped log-odds direction. No statistic or threshold approval is
   claimed.
