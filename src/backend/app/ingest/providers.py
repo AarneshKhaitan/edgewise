@@ -35,7 +35,7 @@ def _timestamp(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        result = datetime.fromisoformat(value)
     except ValueError:
         return None
     return result.replace(tzinfo=UTC) if result.tzinfo is None else result.astimezone(UTC)

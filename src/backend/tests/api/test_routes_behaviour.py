@@ -247,6 +247,11 @@ def test_required_with_no_verifier_answers_501_never_200(url):
 def test_the_default_configuration_is_the_closed_one(monkeypatch):
     for var in ("EDGEWISE_AUTH_MODE", "EDGEWISE_ENVIRONMENT", "EDGEWISE_DEV_IDENTITY"):
         monkeypatch.delenv(var, raising=False)
+    # This assertion is about model defaults, not a developer's ignored local .env.
+    import app.api.app as api_module
+    from app.core.config import Settings
+
+    monkeypatch.setattr(api_module, "load_settings", lambda: Settings(_env_file=None))
     from fastapi.testclient import TestClient
 
     client = TestClient(create_app(probes=[]))
