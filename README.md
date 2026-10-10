@@ -15,6 +15,13 @@ EDGEWISE ingests live odds/prices from multiple public markets, detects statisti
 | Bernard Iskandar | Front-end Developer |
 | Kelvin Lek Teng Chee | Release Engineer / Manager |
 
+## Where to start
+
+- **Running it** — *Getting started*, below.
+- **Changing it** — [`docs/design/DEVELOPING.md`](docs/design/DEVELOPING.md): how the code is laid out, where a change goes, how to add an endpoint, a migration, a worker, a test or a dependency, and the conventions that will otherwise bite you.
+- **Submitting it** — [`CONTRIBUTING.md`](CONTRIBUTING.md): the branch, commit, review and approval cycle, which is graded.
+- **Why it is built this way** — [`docs/design/EDGEWISE_Build_Plan.md`](docs/design/EDGEWISE_Build_Plan.md), and [`docs/quality/DECISIONS.md`](docs/quality/DECISIONS.md) for approved decisions.
+
 ## Repository structure
 
 ```
@@ -54,3 +61,80 @@ Documents are named `EDGEWISE_<Document>_v<version>.<ext>`, for example `EDGEWIS
 - Build and environment output: `.venv/`, `node_modules/`, `dist/` and `__pycache__/`.
 
 Stage specific paths with `git add <path>`; do not use `git add -A` or `git add .`.
+
+## Local checks (interim, not CI)
+
+The project has no registered CI runner yet, so the gate is a committed script whose output is attached to every merge request. Run it from the repository root in Git Bash (Windows) or any POSIX shell:
+
+```
+scripts/bootstrap          # once per clone (installs no push hook)
+scripts/check --changed    # fast path, while working
+scripts/check              # every block that needs no Docker
+scripts/check --with-services --with-linux-shutdown   # full merge-request evidence
+```
+
+**Two levels, because the full gate is minutes and most pushes do not need it.**
+
+`--changed` runs only the blocks the branch touches, and the frontend reinstalls
+dependencies only when `package-lock.json` has moved. On this machine `npm ci` was
+105 s of the gate and pure waste when the lock had not changed; a docs-only push now
+runs in seconds. Use it while working.
+
+**Nothing runs the checks automatically.** There is no CI runner, and no push hook:
+running the gate on every push cost more time than it was worth. So the checks are run
+**deliberately**, and the control that remains is the merge request — a reviewer should
+refuse one that does not carry the full evidence. If you want the hook for your own
+clone, `scripts/bootstrap --with-hook` installs it; it is local configuration and
+affects nobody else.
+
+The full invocation is what a merge request needs, and only it may be described as all
+checks having run. Any other invocation prints **PASSED WITH CHECKS NOT RUN** and lists
+what it skipped. Run the full one before requesting review, and after any backend or
+Compose change.
+
+`--with-linux-shutdown` needs the image pulled first (`docker pull python:3.11-slim`): Docker Desktop's credential helper is not on PATH under Git Bash, so the script uses `--pull=never`.
+
+`scripts/check` installs only from `src/backend/requirements.lock` (it fails on a hash mismatch), asserts that no provider credential is set in your shell, and writes the generated requirements traceability matrix to `src/backend/build/traceability.md`. **Nothing runs it on push.** A pre-push hook is optional and installed only through `scripts/bootstrap --with-hook`, which configures `core.hooksPath` for your clone alone; plain `scripts/bootstrap` leaves it off and clears one an earlier run installed.
+
+A local run proves that *your machine* passed. It is not a pipeline and must not be described as one. When a runner exists, CI will invoke the same script.
+
+The Python toolchain is pinned in `.python-version`; `scripts/check` stops if your `python` differs.
+
+## Getting started
+
+Requires Python 3.11.0 (see `.python-version`), Docker with Compose, Git Bash on Windows (or any POSIX shell) and Node 22 for the frontend. GNU `make` is optional; every step below is an explicit command.
+
+```
+# 1. One-time setup (installs no push hook; run the checks deliberately)
+scripts/bootstrap
+
+# 2. Configure: copy the template and fill in the two service URLs and a Postgres password
+cp src/backend/.env.example src/backend/.env
+#    POSTGRES_PASSWORD=<any local password>
+#    EDGEWISE_DATABASE_URL=postgresql://postgres:<that password>@127.0.0.1:5432/postgres
+#    EDGEWISE_REDIS_URL=redis://127.0.0.1:6379/0
+#    Use 127.0.0.1, not localhost: on Windows localhost tries IPv6 first and stalls.
+
+# 3. Start Postgres 16 and Redis 7 (POSTGRES_PASSWORD must be in your shell or a root .env)
+export POSTGRES_PASSWORD=<that password>
+docker compose up -d --wait
+
+# 4. Create the virtual environment from the committed lock
+python -m pip install uv
+cd src/backend
+python -m uv venv .venv
+python -m uv pip install --python .venv/bin/python --require-hashes -r requirements.lock   # Windows: .venv/Scripts/python.exe
+
+# 5. Migrate (the baseline creates no application table) and run the API
+python -m alembic upgrade head
+python -m app.workers.api          # http://127.0.0.1:8000/health and /ready
+
+# 6. Run every check, with the services, from the repository root
+cd ../.. && scripts/check --with-services
+```
+
+The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`; in Phase 1 they log `worker.start`, idle, and exit 0 on SIGTERM (Linux) or Ctrl+C / `CTRL_BREAK_EVENT` (Windows).
+
+`/ready` reports Postgres as required and Redis as optional: with Redis stopped it answers `degraded` (200); with Postgres stopped it answers `unavailable` (503). `/health` never touches a dependency.
+
+Only `.env.example` is committed, and it lists **every** variable the project will require, grouped by the phase that first reads it — unread keys are ignored, so the file is a map rather than a minimum. The model and email credentials are named but **must stay empty** until D5 settles the provider-side spend cap; a test asserts the committed template carries no credential value.

@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edgewise-backend"
+version = "0.1.0"
+description = "Research-only cross-market discrepancy detection and evaluation backend"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi==0.141.1", "uvicorn[standard]==0.53.0", "sqlalchemy==2.0.54",
+  "psycopg[binary]==3.3.5", "pydantic-settings==2.15.0",
+  "alembic==1.20.0", "redis==8.1.0"
+]
+
+[project.optional-dependencies]
+# Grouped by the phase that first reads each package, so the manifest still records
+# what belongs where. The lock is compiled with --all-extras, so every group installs
+# and `scripts/check` runs against the whole set.
+dev = ["pytest==9.1.1", "pytest-asyncio==1.4.0", "ruff==0.16.10", "httpx==0.28.1",
+  "openapi-spec-validator==0.9.0", "jsonschema==4.26.0",
+  "respx==0.23.1", "time-machine==3.5.1"]
+# Phase 9 — explanation (UC7). No call site yet; see DECISIONS.md D5 for the spend caps
+# that must exist before the first paid request.
+explain = ["anthropic==1.12.1", "langgraph==1.2.14"]
+# Phase 11 — evaluation replay. Optional acceleration behind parity tests: vectorising
+# the statistic does not reproduce stateful episodes (Build Plan §13).
+evaluate = ["polars==2.0.0"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+markers = [
+  "requires_services: needs Postgres or Redis",
+  "req(*ids, level): requirement ids a test evidences, and whether it covers them\n    or only builds their foundation. level is mandatory (traceability matrix, QP M11)",
+]
+
+[tool.ruff]
+line-length = 100
+# Explicit, not inferred: this is what rejects 3.12-only syntax (PEP 695 generics,
+# itertools.batched) written on a machine that happens to have 3.12 installed.
+target-version = "py311"

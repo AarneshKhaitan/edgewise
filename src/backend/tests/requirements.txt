@@ -1,0 +1,14 @@
+# Requirements Phase 1 commits to evidence, with the level it commits to.
+#
+#   foundation  tests exercise what the requirement will later be measured on;
+#               the requirement is NOT satisfied by this phase
+#   covered     tests establish the requirement itself
+#
+# The traceability run fails when a listed requirement has no collected test, or
+# when its tests do not claim the level declared here. Phase 1 is foundation
+# throughout: it implements no use case (phase plan, section 1).
+OPS-01 foundation
+SEC-07 foundation
+DATA-01 foundation
+PERF-08 foundation
+MON-01 foundation

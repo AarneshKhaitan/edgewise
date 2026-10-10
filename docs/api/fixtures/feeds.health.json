@@ -1,0 +1,35 @@
+{
+  "venues": [
+    {
+      "venue": "venue-a",
+      "state": "up",
+      "last_success_at": "2026-10-08T14:20:58.000000Z",
+      "rejection_rate": 0.01,
+      "recent_events": [
+        {
+          "at": "2026-10-08T14:00:00.000000Z",
+          "event": "recovered"
+        }
+      ]
+    },
+    {
+      "venue": "venue-b",
+      "state": "down",
+      "last_success_at": "2026-10-08T13:41:12.000000Z",
+      "rejection_rate": 0.4,
+      "recent_events": [
+        {
+          "at": "2026-10-08T13:42:00.000000Z",
+          "event": "connection lost"
+        }
+      ]
+    },
+    {
+      "venue": "venue-c",
+      "state": "unknown",
+      "last_success_at": null,
+      "rejection_rate": null,
+      "recent_events": []
+    }
+  ]
+}

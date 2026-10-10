@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# One-time setup per clone.
+#
+# This does NOT install a pre-push hook. Running the gate on every push cost too much
+# time to be worth it, so the checks are run deliberately instead:
+#
+#   scripts/check --changed                                 while working
+#   scripts/check --with-services --with-linux-shutdown     before requesting review
+#
+# The merge-request evidence is the gate, and a reviewer should refuse a merge request
+# that does not carry it. See CONTRIBUTING.md.
+#
+# If you personally want the hook anyway, `scripts/bootstrap --with-hook` installs it
+# for your clone only; core.hooksPath is local configuration and is not shared.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+chmod +x scripts/check scripts/bootstrap scripts/hooks/pre-push 2>/dev/null || true
+
+for arg in "$@"; do
+  if [ "$arg" = "--with-hook" ]; then
+    git config core.hooksPath scripts/hooks
+    echo "pre-push hook installed for this clone (core.hooksPath=scripts/hooks)"
+    echo "remove it with: git config --unset core.hooksPath"
+    exit 0
+  fi
+done
+
+# Clear a hook left by an earlier bootstrap, so the default is the same for everyone.
+if [ "$(git config --local --get core.hooksPath || true)" = "scripts/hooks" ]; then
+  git config --local --unset core.hooksPath
+  echo "removed the pre-push hook left by an earlier bootstrap"
+fi
+
+echo "setup complete. No push hook is installed: run scripts/check deliberately."
+echo "  scripts/check --changed                              while working"
+echo "  scripts/check --with-services --with-linux-shutdown  before requesting review"

@@ -1,0 +1,130 @@
+# EDGEWISE decision log
+
+Controlled decisions and their evidence. The submitted **UCM v1.8**, **SRS v1.8**, **Quality Plan v0.10** and the baselined **Build Plan** (`docs/design/EDGEWISE_Build_Plan.md`) govern implementation; a proposed change is not approved until it is recorded here and baselined.
+
+Phase plans are working documents and are not committed, so decisions taken while planning a phase are recorded here instead. Each entry states what was decided, why, what it affects, and who still has to sign it off.
+
+---
+
+**B3 is approved** as of 9 October 2026, covering B3.1 to B3.3 below.
+
+## B3 — Infrastructure
+
+### B3.1 Python 3.11, pinned to 3.11.0
+
+**Decided.** `requires-python = ">=3.11"`, `.python-version` = `3.11.0`.
+
+**Why.** 3.11 is what is installed on the lead developer's machine, and nothing in the stack needs 3.12: FastAPI, SQLAlchemy 2.0, psycopg 3, pydantic-settings, Alembic and redis-py all support 3.11, as do the libraries later phases add (Anthropic SDK, LangGraph, Polars).
+
+**What it costs, and the mitigation.** 3.12 adds syntax that would pass on a teammate's machine and fail on the pinned toolchain — PEP 695 generics (`def f[T]()`), `itertools.batched`, `typing.override`. Since other team members may have 3.12 or later installed, this is a live risk rather than a theoretical one, so **`[tool.ruff] target-version = "py311"` is set explicitly** rather than inferred, and lint rejects that syntax before it reaches anyone else. `scripts/check` additionally refuses to run on an interpreter other than the pinned version.
+
+**Approved** 9 October 2026. `3.11.0` is the original October 2022 release; later 3.11.x patches carry security fixes, so moving the pin forward is recommended when convenient and does not change this decision.
+
+### B3.2 Plain PostgreSQL, not TimescaleDB
+
+**Decided.** PostgreSQL 16 with no Timescale extension.
+
+**Why.** **DATA-01 names TimescaleDB** — *"PostgreSQL with TimescaleDB extension where used shall be EDGEWISE's authoritative persistent system of record"* — and *"where used"* makes plain PostgreSQL compliant. Build Plan §05 declines it because both Timescale and native partitioning force the partition key into every unique constraint, which breaks the single-column observation identity in §09.
+
+Recorded rather than left implicit, because the baseline names a technology the implementation does not use.
+
+### B3.3 No CI runner; an interim local gate instead
+
+**Decided.** The project has no registered GitLab runner. Rather than block, `scripts/check` is the gate; `.gitlab-ci.yml` waits for a runner.
+
+**Amended 9 October 2026: no push hook.** The hook was installed by `scripts/bootstrap` and ran the fast level on every push. Measured, that cost more time than it returned — `npm ci` alone was 105 s before it was stamped, and a branch touching backend and frontend ran for minutes — so the team runs the checks deliberately and `scripts/bootstrap` installs nothing. It remains available per-clone via `--with-hook`.
+
+**What this costs, stated rather than glossed.** With no runner and no hook, **nothing executes the checks automatically**. The three meta-tests exist precisely to fail when someone adds an unguarded relation or an unchecked state, and they can only do that when something runs them. The remaining control is the **merge request**: a reviewer refuses one whose evidence is absent, stale against the final commit, or a partial run presented as a full one. That is a human gate where a machine gate was intended, and it is recorded here so the weakening is visible rather than discovered later. It is also a second reason a runner is worth thirty minutes.
+
+**Why, and what it is not.** Deployment automation was never in scope. What the project needs is the integrity suite running without someone remembering to run it — the meta-tests exist to fail when a relation is added unguarded, and a test nobody runs cannot do that.
+
+**Consequence accepted.** A local run proves the author's machine passed, **not that a clean checkout does**: an uncommitted file or a stale virtualenv can hide a broken branch. `AGENTS.md` step 5 is amended to accept attached `scripts/check` output, labelled as a local run on a named machine and **never described as a pipeline**. Registering a project runner with the `docker` executor remains worth doing; it also needs to pull public images over the internal network.
+
+**Open.** Carried in Kelvin's Lab 3 Risk Management Plan and the Lab 4 Configuration Management Plan.
+
+---
+
+## B14 — Dependency and configuration scope
+
+**Approved** 9 October 2026. Propagated into Build Plan §05 and §06 and recorded in the §25 change register, because an approved change belongs in the baselined document and not only here.
+
+**Decided.** Three things, which together replace the phase-by-phase approach D-01 and D-02 set out:
+
+1. **Every dependency is installed and locked up front**, declared in phase-grouped extras — `explain` (anthropic, langgraph), `evaluate` (polars), and respx and time-machine under `dev`. The lock compiles with `--all-extras`, so the whole set installs and the gate runs against it: **83 packages, 59 s cold**, cached thereafter.
+2. **`.env.example` lists every variable the project will require**, grouped by the phase that first reads it. See D-02.
+3. **happy-dom replaces jsdom** as the test environment. See the toolchain notes.
+
+**Why.** A new teammate installs once rather than fighting dependencies at each phase boundary, which matters more than usual with no CI and six machines. The signal the earlier rule protected — *which phase does this belong to* — is preserved by the extras grouping rather than by withholding the install, so the manifest still records it.
+
+**What it costs.** An installed package no longer implies the code uses it, so `pyproject.toml` is the record of intent and the import graph is the record of use. The two can now disagree, and reviewers should read the group a dependency sits in rather than its mere presence.
+
+## Dependency and configuration scope
+
+### D-01 `PyJWT` removed; `httpx` is a dev dependency — *partly superseded by B14*
+
+**Decided.** The manifest inherited from `origin/backend` is **filtered**, not adopted. `PyJWT[crypto]` is removed; `httpx` moves to the dev extra.
+
+**Why.** Authentication is a later phase and nothing in the bootstrap verifies a token, so `PyJWT` was present only because a stale branch carried it. Nothing makes an outbound call yet either, so `httpx` is there for Starlette's test client alone; it returns to runtime with the first provider adapter.
+
+**Superseded in part by B14.** The wider rule this rested on — add a dependency only in the phase that uses it — no longer holds: every dependency is now installed and locked up front, so a new teammate installs once. What survives is the *record*: `[project.optional-dependencies]` groups them by phase (`explain`, `evaluate`, `dev`), so the manifest still says what belongs where even though everything installs. `PyJWT` stays out until Phase 10 writes the verification it is for.
+
+### D-02 `.env.example` lists every variable; credentials are named but empty
+
+**Decided.** `AUTH_MODE`, `CLERK_*`, `PRIVILEGED_USER_IDS`, `DEMO_FEEDS`, `FEED_CONFIG_PATH`, `POLL_SECONDS`, `LLM_*` and `EMAIL_*` are removed from the template, each returning with the phase that reads it. The eventual surface stays documented in Build Plan §06.
+
+**Superseded 9 October 2026.** The template previously carried only the keys Phase 1 reads. That made the rest look forgotten rather than scheduled, and it policed the wrong thing: **a named empty slot is documentation, whereas a committed value is the incident.** The earlier reasoning also treated the template as a control it cannot be — whether someone obtains and pastes a key is governed by D5 and by whether a capped account exists, not by which lines a committed example file contains.
+
+**Decided.** `.env.example` lists **every** variable the project will require, grouped by the phase that first reads it, with `Settings` configured `extra="ignore"` so unread keys are harmless. The two credentials are **named but empty**, each with the warning beside it: leave blank until D5's provider-side cap exists.
+
+**And the guard is stronger for it.** `test_env_example_credentials_are_named_but_empty` asserts no credential-like key in the template carries a value — which covers the whole file rather than only the keys that happened to be listed, and catches the case that actually matters.
+
+### D-03 Traceability records a level, not just a link
+
+**Decided.** `@pytest.mark.req` requires `level="foundation"` or `level="covered"`, `tests/requirements.txt` declares the level each requirement is held to, and the generated matrix fails when a declared level is not evidenced.
+
+**Why.** The bootstrap phase implements no use case; it builds foundations. A matrix that simply linked `PERF-08` ("session validation overhead per page load") to a timing-decorator test reported a requirement as satisfied when nothing validates a session. **QP M11 exists to make the matrix trustworthy**, so the distinction is enforced mechanically rather than explained in a comment. Every current entry is `foundation`.
+
+---
+
+## D5 — Paid resources: account, caps and keys
+
+**Open. Required before G5a, which is the first thing in this project that spends money.** Owners: Kelvin and Aditi.
+
+**Yes, an Anthropic API key is needed** — by **Phase 9** (UC7, the explanation pipeline), first used at **G5a**, the configuration spike. Nothing before that can consume one: there is no `anthropic` dependency, no prompt and no call site, so a key issued today would sit unused on six machines with no cap behind it. That is the whole of D-02.
+
+What has to exist before the first paid call, in this order:
+
+1. **An account that owns the spend**, and a decision on whose it is — a team account, or one member's with reimbursement. This is lead time, not code, and it is the item most likely to be left until the week it blocks something.
+2. **A hard limit set at the provider**, in a workspace scoped to EDGEWISE. The budget is **$75 total: $60 model, $15 embeddings** (project proposal). A provider-side cap is the control that still holds when **our own guard is the thing that is broken** — a retry loop or a mis-sized `max_tokens` cannot exceed it.
+3. **`EDGEWISE_BUDGET_CENTS_TOTAL`**, server-enforced, as the second layer. It stops the run cleanly and records `resource_deferred` rather than failing mid-case, which is an operational outcome and **never** `unresolved` (Build Plan §14). Defence in depth, not the primary control.
+4. **A key scoped to that workspace**, delivered into `.env` locally and into deployment configuration for anything deployed. Never into the repository, a log line or an exported artifact (SEC-07). Then `EDGEWISE_LLM_API_KEY` is added to `.env.example` in the same merge request as the `Settings` field and the budget guard.
+
+**Cost estimate to size the cap against** (Build Plan §14): roughly **$0.027–0.042 per attribution call**, about **$0.035–0.060 per committed explanation** including retries, failures and escalation, and **$8–17 for the semester** at ~200 episodes × ~1.2 revisions. Comfortably inside the $60 line — which is the reason to cap it rather than to trust the estimate.
+
+D5 also covers the **email provider** (domain, quota and whether it supports idempotency — unresolved, and until it is tested this plan does not claim duplicate-free handoff) and **hosting and storage** before any deployment.
+
+**CI never holds a paid credential**, whatever D5 settles. `scripts/check` asserts none is set in the shell and the suite blocks non-loopback connections; the control that matters is that no credential exists where tests run.
+
+## Governance: phase plans are not committed
+
+**Decided.** `docs/design/phases/` is gitignored. Phase plans are working documents; they are drafted, reviewed in conversation, and superseded.
+
+**The obligation that creates.** A plan that is not in the repository cannot be reviewed through the graded merge-request process, so nothing binding may live only there. Everything that governs implementation is tracked:
+
+| Binding content | Tracked in |
+| --- | --- |
+| Decisions, their reasoning and what they supersede | this file |
+| Scope, exclusions, exit criteria and their evidence | `docs/testing/PHASE-0N-ACCEPTANCE.md` |
+| Architecture and the design being implemented | `docs/design/EDGEWISE_Build_Plan.md` |
+| Approved changes to the baseline | Build Plan §25 change register |
+| How to work in the repository | `CONTRIBUTING.md`, `docs/design/DEVELOPING.md` |
+
+**The reviewer's alternative was to commit the plans**, which is also coherent and arguably simpler. It was not chosen: the plans carry conversational revision history and superseded reasoning that would need curating before each merge request, and the acceptance record is what a reviewer actually needs. The cost is this table — if a binding rule ever exists only in an untracked plan, the policy has been broken rather than merely bent.
+
+## Toolchain notes
+
+**`happy-dom` replaces `jsdom` as the test environment.** jsdom 30.1.2 wanted Node `^22.22.2` against a development Node of 22.14.0 (`EBADENGINE`), so it was first pinned back to 29.1.1. That removed the warning but not the real problem: **jsdom took 30–90 seconds to initialise on a Windows dev machine, straddling vitest's 60-second worker timeout**, so the suite failed intermittently with *"Timeout waiting for worker to respond"* — reproducibly, and not as a flake worth re-rolling. happy-dom 20.14.5 accepts Node `>=20`, runs the same two tests in 16–30 s, and is ample for a component render. One fewer dependency with an awkward engine range.
+
+**Compose password defaults.** `POSTGRES_PASSWORD` uses `${POSTGRES_PASSWORD:-edgewise_local_dev}` rather than the `:?` form, which aborted `docker compose down` as well as `up`. The container binds to loopback and `.env` supplies a real value where one is wanted.
+
+**Windows: use `127.0.0.1`, not `localhost`.** `localhost` resolves to IPv6 first and stalls before falling back. The README says so.
