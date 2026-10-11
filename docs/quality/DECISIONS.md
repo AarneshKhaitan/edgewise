@@ -345,9 +345,9 @@ D5 also covers the **email provider** (domain, quota and whether it supports ide
 ## V-1 — Third venue (Wave 3 §5)
 
 **Recorded 12 Oct 2026, Aarnesh. Status: outcome B PROPOSED; not approved until the change request
-is reviewed.** Outcome A is not available: no third independent comparable venue has been evidenced,
-and the bounded third-venue spike was not performed in this working window because provider network
-access was unavailable from the development machine (no provider request was made). Outcome B is
+is reviewed.** Outcome A is not available on evidence: the bounded third-venue spike (3 public GETs,
+no credentials) found PredictIt refusing access (HTTP 403) and Manifold's October market play-money,
+matching only the "No change" bracket exactly, with inconsistent resolution wording. Outcome B is
 raised as [`CR-WAVE3-SCAL-01-PERF-02.md`](CR-WAVE3-SCAL-01-PERF-02.md): two independent venues,
 SCAL-01/PERF-02 stay `foundation`, resilience criterion R-1b applies (R-1a does not), and the V-2 lint
 refuses any three-venue claim. A two-venue demo without this record would be outcome B by silence;
