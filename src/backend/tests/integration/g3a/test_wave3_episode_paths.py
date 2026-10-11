@@ -690,3 +690,48 @@ def test_no_discrepancy_without_its_threshold_is_refused(world):
             threshold_ref="t",
             comparison_rows=_rows(event, {outcomes["home"]: (".5", ".5")}),
         )
+
+
+# --- Idempotent finalization (follow-up) --------------------------------------------------------------------
+
+
+def test_finalizing_twice_is_safe_and_changes_nothing(database_at):
+    url = database_at("head")
+    quotes = [(0, Decimal(".70"), None, _at(0)), (1, Decimal(".50"), None, _at(1))]
+    derivation, snapshots = _backlog_history(url, quotes)
+    result = consume_batch(url, DetectorConfig("twice", derivation, batch_size=10))
+    scope = result["scope_id"]
+
+    def snapshot_of_state():
+        with connect(url, autocommit=True) as conn:
+            return (
+                conn.execute(
+                    "SELECT id, state, closed_at, closed_seq, close_reason, consecutive_below "
+                    "FROM episodes WHERE scope_id=%s ORDER BY id",
+                    (scope,),
+                ).fetchall(),
+                conn.execute(
+                    "SELECT scope_id, finalized_at, last_seq_at_finalize, episodes_closed "
+                    "FROM detector_scope_finalizations WHERE scope_id=%s",
+                    (scope,),
+                ).fetchall(),
+                conn.execute(
+                    "SELECT count(*), max(episode_id) FROM discrepancies WHERE scope_id=%s",
+                    (scope,),
+                ).fetchone(),
+            )
+
+    with connect(url) as conn, conn.transaction():
+        first = finalize_scope(conn, scope_id=scope, stamp=_at(10))
+    after_first = snapshot_of_state()
+    with connect(url) as conn, conn.transaction():
+        second = finalize_scope(conn, scope_id=scope, stamp=_at(20))  # no exception
+    assert first == second == 1
+    assert snapshot_of_state() == after_first  # one row, episodes and provenance unchanged
+    episodes, finalizations, discrepancies = after_first
+    assert len(finalizations) == 1 and finalizations[0][1] == _at(10)
+    assert [e[1:5] for e in episodes] == [("closed", episodes[0][2], 2, "scope_finalized")]
+    assert discrepancies[0] == 1 and discrepancies[1] == episodes[0][0]
+    # Still no detector input after finalization.
+    with connect(url, autocommit=True) as conn, pytest.raises(CLOSED, match="is finalized"):
+        _input(conn, scope, 3, snapshots[0], derivation)
