@@ -10,26 +10,31 @@ requires. **Wave 3 is therefore not complete under §15**; what remains is liste
 | MR | Branch | Commits |
 | --- | --- | --- |
 | MR-A | `feat/wave3-episodes-and-contract` | `e09a2c0` record + requirement IDs · `a4d8200` E-1/E-7 written first (strict xfail) · `0add9af` episodes, finalization, backfill, advisory lock, driver registry · `47d56ce` B18 contract + B17 deferral |
-| MR-B | `feat/wave3-feed-health` | `492411f` schema + H-1/H-1b/H-2 written first (strict xfail) · `460eca5` evaluator, reader, health view, fault injection |
+| MR-B | `feat/wave3-feed-health` | `492411f` schema + H-1/H-1b/H-2 written first (strict xfail) · `460eca5` evaluator, reader, health view, fault injection · `18dc0f6` load-independent fault injection |
 | MR-C | `feat/wave3-coverage-and-venue-decision` | `93daffd` coverage diagnosis, V-1 outcome B (proposed), V-2 lint, R-3 · `e2bb43c` bounded third-venue spike and its evidence |
-| MR-D | `chore/wave3-demo-exit` | `b8c45b6`/`878a62c` local merges · `929cb91` chain 0016 after 0015 + registry repair the first merge dropped · `4ac05a2` episode feed · `2edd376` same-origin health page/API status · `dbc9a34` B7 record + record check + real-session check · `dfce584` demo script · `72f0730` exit evidence · `220220b` local merge of the spike · `e62de57` live-session scope finalization + Wave 3 report · this commit |
+| MR-D | `chore/wave3-demo-exit` | `b8c45b6`/`878a62c` local merges · `929cb91` chain 0016 after 0015 + registry repair the first merge dropped · `4ac05a2` episode feed · `2edd376` same-origin health page/API status · `dbc9a34` B7 record + record check + real-session check · `dfce584` demo script · `72f0730` exit evidence · `220220b` local merge of the spike · `e62de57` live-session scope finalization + Wave 3 report · `015f139` live evidence · `b3f82dc` local merge of the R-1b fix · this commit |
 
-## G-1 — full local gate at `dfce584`
+## G-1 — final full local gate at `b3f82dc`
 
 `POSTGRES_PASSWORD=… bash scripts/check --with-services --with-linux-shutdown` →
 **`== scripts/check: ALL CHECKS RAN AND PASSED (local run, not a pipeline)`**, exit 0. Raw output:
-`C:\Users\HP\Desktop\sc3040\wave3-full-check-20261012T024946.log` (outside the repository).
+`C:\Users\HP\Desktop\sc3040\wave3-full-check-20261012T040021.log` (outside the repository).
 
 | Check | Result |
 | --- | --- |
-| Ruff lint / format | passed / 179 files formatted |
-| Backend, PostgreSQL 16 + Redis 7 | **1035 passed, 0 skipped** in 799 s |
-| Traceability matrix | **full** (no PARTIAL); 25 requirements, every one 0 skipped / 0 failed, incl. DET-02 (47), BR-05 (49), PROC-03 (47) — all `foundation` |
-| Contract | ok: 22 operations, 18 paths, 40 fixtures, **34 states** (episode_open/closed added), 12 metadata carriers, 10 error codes |
+| Ruff lint / format | passed / 181 files formatted |
+| Backend, PostgreSQL 16 + Redis 7 | **1040 passed, 0 skipped** in 682 s |
+| Traceability matrix | **full** (no PARTIAL); 25 requirements, every one 0 skipped / 0 failed, incl. DET-02, BR-05, PROC-03 — all `foundation` |
+| Contract | ok: 22 operations, 18 paths, 40 fixtures, **34 states**, 12 metadata carriers, 10 error codes |
 | Frontend | 54 passed (9 files); `tsc --noEmit` and production build passed |
 | Linux SIGTERM shutdown | 5 passed |
 
-Not a CI pipeline. Run on a branch that still contains local merge commits.
+History: the gate at `dfce584` passed (1035 tests). The gate at `015f139` **failed one test**, R-1b:
+under heavy load a moved Polymarket quote landed inside the alignment window of Kalshi's last real
+quote — a genuine two-venue comparison the test had assumed away. Fixed in the test (`18dc0f6`:
+Polymarket moves only after Kalshi has been silent longer than the window; post-drop decisions are
+selected by receipt offset), stable 5/5, then this gate passed. Not a CI pipeline; the branch still
+contains local verification merges.
 
 ## Real-history evidence (no provider calls)
 
