@@ -18,7 +18,9 @@ export interface Ready {
   checked_at: string;
 }
 
-const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://127.0.0.1:8000";
+// Same-origin by default, exactly like api/client.ts: an absolute default bypassed the dev proxy,
+// so the browser made a cross-origin request that CORS blocked and the panel read as a fault.
+const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
 export async function fetchHealth(): Promise<Health> {
   const r = await fetch(`${base}/health`);

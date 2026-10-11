@@ -15,7 +15,8 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<FeedView />} />
           <Route path="d/:id" element={<ReportView />} />
-          <Route path="health" element={<FeedHealthView />} />
+          {/* Not /health: that is the API liveness route, proxied in development (Wave 3 demo). */}
+          <Route path="feed-health" element={<FeedHealthView />} />
           <Route path="sessions" element={<SessionsView />} />
           <Route path="sessions/:id" element={<SessionView />} />
           <Route path="*" element={<Navigate to="/" replace />} />
