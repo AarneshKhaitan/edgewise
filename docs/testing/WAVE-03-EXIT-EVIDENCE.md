@@ -1,0 +1,87 @@
+# Wave 3 exit evidence — local verification (12 Oct 2026)
+
+Against `WAVE-03-ACCEPTANCE.md` revision 2.2. **Local only**: nothing pushed, no MR opened, nothing
+merged to `main`. The gate below ran on the locally integrated branch `chore/wave3-demo-exit`, which
+contains MR-A, MR-B and MR-C via two **local verification merges** — not the reviewed merges §15
+requires. **Wave 3 is therefore not complete under §15**; what remains is listed at the end.
+
+## Branches
+
+| MR | Branch | Commits |
+| --- | --- | --- |
+| MR-A | `feat/wave3-episodes-and-contract` | `e09a2c0` record + requirement IDs · `a4d8200` E-1/E-7 written first (strict xfail) · `0add9af` episodes, finalization, backfill, advisory lock, driver registry · `47d56ce` B18 contract + B17 deferral |
+| MR-B | `feat/wave3-feed-health` | `492411f` schema + H-1/H-1b/H-2 written first (strict xfail) · `460eca5` evaluator, reader, health view, fault injection |
+| MR-C | `feat/wave3-coverage-and-venue-decision` | `93daffd` coverage diagnosis, V-1 outcome B (proposed), V-2 lint, R-3 |
+| MR-D | `chore/wave3-demo-exit` | `b8c45b6`/`878a62c` local merges · `929cb91` chain 0016 after 0015 + registry repair the first merge dropped · `4ac05a2` episode feed · `2edd376` same-origin health page/API status · `dbc9a34` B7 record + record check + real-session check · `dfce584` demo script · this commit |
+
+## G-1 — full local gate at `dfce584`
+
+`POSTGRES_PASSWORD=… bash scripts/check --with-services --with-linux-shutdown` →
+**`== scripts/check: ALL CHECKS RAN AND PASSED (local run, not a pipeline)`**, exit 0. Raw output:
+`C:\Users\HP\Desktop\sc3040\wave3-full-check-20261012T024946.log` (outside the repository).
+
+| Check | Result |
+| --- | --- |
+| Ruff lint / format | passed / 179 files formatted |
+| Backend, PostgreSQL 16 + Redis 7 | **1035 passed, 0 skipped** in 799 s |
+| Traceability matrix | **full** (no PARTIAL); 25 requirements, every one 0 skipped / 0 failed, incl. DET-02 (47), BR-05 (49), PROC-03 (47) — all `foundation` |
+| Contract | ok: 22 operations, 18 paths, 40 fixtures, **34 states** (episode_open/closed added), 12 metadata carriers, 10 error codes |
+| Frontend | 54 passed (9 files); `tsc --noEmit` and production build passed |
+| Linux SIGTERM shutdown | 5 passed |
+
+Not a CI pipeline. Run on a branch that still contains local merge commits.
+
+## Real-history evidence (no provider calls)
+
+[`wave3-real-session-check-20261012.json`](wave3-real-session-check-20261012.json): a copy of the
+sealed Wave 2 database (original left at 0014) migrated to 0016. Backfill P1–P4 passed; both existing
+scopes finalized (last seq 48, 0 episodes — there were 0 discrepancies). A **new replay scope** over
+the same stored derivation reproduced the live scope's 48 decisions **in identical order** (E-7 on
+real data). Health: both venues `up` mid-session and at its end, `unknown`/`session_drained` after
+seal; Kalshi's end-of-session window: 27 markets parsed, 9 rejected, rate 0.33333 (the cut-25
+exclusions). Coverage numbers: `WAVE-03-COVERAGE-DIAGNOSIS.md`.
+
+## Criteria
+
+| Criteria | Status | Evidence |
+| --- | --- | --- |
+| E-1 … E-16 | **pass** | `test_wave3_episodes.py`, `test_wave3_episode_paths.py`, `test_wave3_backfill.py`, meta-tests; E-1/E-7 committed before integration |
+| Paths 51–55, 61, 62, 64–67, 70, 73 | **pass** (rejection + acceptance pairs naming the constraint; races for 52, 64, 73) | same; B-1/meta-test 3 green |
+| B17-1 | **pass** — recorded as deferred; exactly one revision per episode | `DECISIONS.md` B17 |
+| B18-1 | **pass locally** — one MR, all six artefacts; **approval pending** | `47d56ce`; `test_contract_b18.py` |
+| H-1 … H-14, H-1b | **pass**; H-1/H-1b/H-2 committed before the evaluator | `test_wave3_feed_health*.py` |
+| Paths 56–60, 63, 68, 69, 71, 72 | **pass** (63 race) | same |
+| R-1a | **not applicable** (outcome A not reached) | V-1 |
+| R-1b, R-2 | **pass** — live-loop fault injection: Kalshi `down`, 0 discrepancies, `insufficient_coverage` with the policy reason; visible through the API and dashboard | `test_r1b_…`, frontend test |
+| R-3 | **pass** — isolation for both approved venues | `test_r3_…` |
+| C-1, C-2 | **pass** — four numbers recorded, sweep reported, constants pinned unchanged | coverage report + tests |
+| V-1 | **recorded as outcome B, PROPOSED** — not approved; third-venue spike **not performed** (no provider network in this window; 0 provider calls) | `CR-WAVE3-SCAL-01-PERF-02.md`, `DECISIONS.md` |
+| V-2 | **pass** — lint refuses three-venue claims | `test_v2_…` |
+| B7-1 | **record exists with all five items — as a proposal**, not approved | `DECISIONS.md` B7 |
+| B7-2 | **pass** — statistic SHA-256 pinned; `experimental` on every surface | `test_wave3_record_and_b7.py` |
+| S-1 … S-4, S-7 | **pass** — tracked script with expected screens, budgets (18 min), drivers, fallbacks, labelled replay fallback, two-venue narrative | `WAVE-03-DEMO-SCRIPT.md` |
+| **S-5, S-6** | **OUTSTANDING** — no dry run on another machine; none after the last code change | demo script dry-run table |
+| G-1 | **pass on the local integration**; must be re-run on the reviewed merge commit of MR-D | above |
+| Exit item 10 | **pass** — every §10 criterion id in exactly one §14 row, mechanically | `test_every_section_10_criterion_appears_in_exactly_one_mr_row` |
+
+## Deviations recorded
+
+- `fhs_rate_matches_counts` is written division-safe (`CASE WHEN markets_parsed = 0 THEN true …`):
+  the verbatim §4.6a CHECK raised `DivisionByZero` for "zero parsed with a non-null rate", i.e. refused
+  for the wrong reason. Meaning unchanged; the refusal now comes from the named unavailability rule.
+- The evaluator treats an evaluation older than the projection's `evaluated_at` as a no-op (health
+  history never runs backwards); tested.
+- R-1b uses a compressed synthetic health policy (1 s / 2 s) so a drop is observable in seconds; the
+  real 70/140 s boundaries are pinned by H-1b.
+- Two demo-breaking defects found by an author-machine browser check were fixed (`2edd376`): the API
+  status call was cross-origin, and the feed-health page shared the proxied `/health` path.
+
+## What remains before Wave 3 can be called complete (§15)
+
+1. Peer review and Kelvin's approval of MR-A, MR-B, MR-C, then MR-D; real merges in the order in
+   `tasks/MR-TRACKER.md` (MR-B rebased onto MR-A so 0016 revises 0015).
+2. Approval of **B18**, the **V-1 outcome B change request**, the **B7** proposal, and the health
+   policy's provisional rejection window (Quality Plan, MON-01).
+3. **S-5/S-6**: a dry run from a clean clone on a machine that is not the author's, after the last code
+   change, recorded with date, machine and outcome.
+4. G-1 re-run on the MR-D merge commit.
