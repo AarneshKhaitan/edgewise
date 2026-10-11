@@ -258,6 +258,9 @@ def _replay(conn) -> list[int]:
                     {"ep": episode, "d": did},
                 )
             elif decision == "no_discrepancy":
+                # Per outcome, as online: only outcomes with two or more distinct venues in the
+                # recorded comparison set advance. Under a no_discrepancy decision every such
+                # outcome was below threshold, so the stored evidence suffices.
                 conn.execute(
                     sa.text(
                         "UPDATE episodes SET consecutive_below = consecutive_below + 1, "
@@ -266,7 +269,11 @@ def _replay(conn) -> list[int]:
                         "closed_seq = CASE WHEN consecutive_below + 1 >= :n THEN :q END, "
                         "close_reason = CASE WHEN consecutive_below + 1 >= :n "
                         "  THEN 'below_threshold_three_cycles' END "
-                        "WHERE scope_id = :s AND event_id = :e AND state = 'open'"
+                        "WHERE scope_id = :s AND event_id = :e AND state = 'open' "
+                        "AND canonical_outcome_id IN (SELECT iq.canonical_outcome_id "
+                        "  FROM detector_input_quotes iq WHERE iq.scope_id = :s AND iq.seq = :q "
+                        "  GROUP BY iq.canonical_outcome_id "
+                        "  HAVING count(DISTINCT iq.venue_id) >= 2)"
                     ),
                     {
                         "n": CLOSE_AFTER,
