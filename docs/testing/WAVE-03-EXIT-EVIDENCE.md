@@ -56,7 +56,7 @@ exclusions). Coverage numbers: `WAVE-03-COVERAGE-DIAGNOSIS.md`.
 | R-3 | **pass** — isolation for both approved venues | `test_r3_…` |
 | C-1, C-2 | **pass** — four numbers recorded, sweep reported, constants pinned unchanged | coverage report + tests |
 | V-1 | **recorded as outcome B, PROPOSED** — not approved; third-venue spike **not performed** (no provider network in this window; 0 provider calls) | `CR-WAVE3-SCAL-01-PERF-02.md`, `DECISIONS.md` |
-| V-2 | **pass** — lint refuses three-venue claims | `test_v2_…` |
+| V-2 | **pass** — lint refuses any claim beyond the two approved venues | `test_v2_…` |
 | B7-1 | **record exists with all five items — as a proposal**, not approved | `DECISIONS.md` B7 |
 | B7-2 | **pass** — statistic SHA-256 pinned; `experimental` on every surface | `test_wave3_record_and_b7.py` |
 | S-1 … S-4, S-7 | **pass** — tracked script with expected screens, budgets (18 min), drivers, fallbacks, labelled replay fallback, two-venue narrative | `WAVE-03-DEMO-SCRIPT.md` |

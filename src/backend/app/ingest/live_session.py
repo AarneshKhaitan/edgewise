@@ -22,6 +22,7 @@ from typing import Any
 import psycopg
 
 from app.core.config import Settings, load_settings
+from app.detector.episodes import finalize_scope
 from app.detector.worker import DetectorConfig, consume_batch
 from app.health.evaluator import DEFAULT_POLICY as DEFAULT_HEALTH_POLICY
 from app.ingest.capture import digest_request
@@ -307,6 +308,65 @@ def summarise(
     return report
 
 
+def wave3_summary(database_url: str, *, scope_id: int) -> dict[str, Any]:
+    """Episodes, finalization and persisted feed health for the session (Wave 3)."""
+    with psycopg.connect(database_url) as conn:
+        episodes = [
+            {
+                "event": event,
+                "outcome": outcome,
+                "state": state,
+                "opened_seq": opened,
+                "closed_seq": closed,
+                "close_reason": reason,
+                "revisions": revisions,
+                "discrepancies": discrepancies,
+            }
+            for event, outcome, state, opened, closed, reason, revisions, discrepancies in conn.execute(
+                "SELECT e2.slug, co.slug, e.state, e.opened_seq, e.closed_seq, e.close_reason, "
+                "(SELECT count(*) FROM episode_revisions r WHERE r.episode_id=e.id), "
+                "(SELECT count(*) FROM discrepancies d WHERE d.episode_id=e.id) "
+                "FROM episodes e JOIN events e2 ON e2.id=e.event_id "
+                "JOIN canonical_outcomes co ON co.id=e.canonical_outcome_id "
+                "WHERE e.scope_id=%s ORDER BY e.opened_seq",
+                (scope_id,),
+            ).fetchall()
+        ]
+        finalization = conn.execute(
+            "SELECT last_seq_at_finalize, episodes_closed FROM detector_scope_finalizations "
+            "WHERE scope_id=%s",
+            (scope_id,),
+        ).fetchone()
+        health = {
+            slug: {
+                "state": state,
+                "rejection_rate": None if rate is None else str(rate),
+                "markets_parsed_in_window": parsed,
+                "policy_ref": ref,
+                "events": [
+                    f"{old or 'none'} -> {new} ({reason})"
+                    for old, new, reason in conn.execute(
+                        "SELECT from_state, to_state, reason FROM feed_health_events "
+                        "WHERE venue_id=%s ORDER BY id",
+                        (venue_id,),
+                    ).fetchall()
+                ],
+            }
+            for venue_id, slug, state, rate, parsed, ref in conn.execute(
+                "SELECT v.id, v.slug, s.state, s.rejection_rate, s.markets_parsed_in_window, "
+                "s.policy_ref FROM venues v LEFT JOIN feed_health_state s ON s.venue_id=v.id "
+                "ORDER BY v.slug"
+            ).fetchall()
+        }
+    return {
+        "episodes": episodes,
+        "finalization": None
+        if finalization is None
+        else {"last_seq": finalization[0], "episodes_closed": finalization[1]},
+        "feed_health": health,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="One bounded Wave 2 real FOMC session")
     parser.add_argument("--wave2-live-session", action="store_true")
@@ -347,6 +407,10 @@ def main(argv: list[str] | None = None) -> int:
         mapping_version=mapping.mapping_version,
     )
     detected = run_detector(settings.database_url, detector_config(policy, derivation_id))
+    with psycopg.connect(settings.database_url) as conn, conn.transaction():
+        # Wave 3 §3.6: the drained scope is finalized, closing residual episodes as
+        # scope_finalized (processing ended), never as a resolution.
+        finalize_scope(conn, scope_id=detected["scope_id"], stamp=datetime.now(UTC))
     report = {
         "report_type": "Wave 2 bounded real session (development)",
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -366,6 +430,7 @@ def main(argv: list[str] | None = None) -> int:
             scope_id=detected["scope_id"],
             policy=policy,
         ),
+        "wave3": wave3_summary(settings.database_url, scope_id=detected["scope_id"]),
         "notes": [
             "Raw provider bodies are retained only in the local content-addressed store, not in Git.",
             "Detector output is an experimental screening flag; no statistical validation is claimed.",
