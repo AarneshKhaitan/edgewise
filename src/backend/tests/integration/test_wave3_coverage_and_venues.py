@@ -209,3 +209,27 @@ def test_r3_one_approved_venue_failing_does_not_block_the_other(database_at, tmp
     assert attempts > 0 and responses == 0 and failures == attempts
     attempts, responses, failures = counts[survivor]
     assert attempts > 0 and responses == attempts and failures == 0
+
+
+@pytest.mark.requires_services
+@pytest.mark.req("DET-02", "PROC-03", level="foundation")
+def test_the_live_session_path_finalizes_its_scope_and_reports_wave3_state(database_at, tmp_path):
+    from app.detector.episodes import finalize_scope
+    from app.ingest.live_session import wave3_summary
+
+    url = database_at("head")
+    _, _, scope_id = _sealed_synthetic_session(url, tmp_path)
+    with connect(url) as conn, conn.transaction():
+        finalize_scope(conn, scope_id=scope_id, stamp=datetime.now(UTC))
+    summary = wave3_summary(url, scope_id=scope_id)
+    # SYNTHETIC divergence on the hold bracket opened an episode; finalization closes it as
+    # processing-ended, never as a resolution.
+    hold = [e for e in summary["episodes"] if e["event"] == "fomc-2026-10-hold"]
+    assert hold and all(e["state"] == "closed" for e in summary["episodes"])
+    assert {e["close_reason"] for e in summary["episodes"]} <= {
+        "scope_finalized",
+        "below_threshold_three_cycles",
+    }
+    assert all(e["revisions"] == 1 for e in summary["episodes"])
+    assert summary["finalization"]["episodes_closed"] >= 1
+    assert set(summary["feed_health"]) == {"kalshi", "polymarket"}
