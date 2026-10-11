@@ -17,9 +17,19 @@ venues (Polymarket, Kalshi), approved under B1/B13 for the FOMC rate-decision sc
    independent comparable venue with permitted academic access, event overlap with the FOMC scope,
    manually shown settlement equivalence, a distinct failure domain, an adapter, mapping version 2
    and a demonstrated three-venue session. None of that exists.
-2. **The third-venue spike was not performed in this working window.** Provider network access was
-   not available from the development machine while MR-C was prepared; no provider request was made,
-   and nothing is claimed about any candidate's overlap, terms, quotas or settlement rules.
+2. **The bounded third-venue spike found no valid third venue** (12 Oct 2026, personal network, 3
+   public GETs of a 4-request ceiling, 0 credentials, honest user agent;
+   [`wave3-third-venue-spike-20261011T192407Z.json`](../testing/wave3-third-venue-spike-20261011T192407Z.json),
+   [`wave3-third-venue-manifold-detail-20261011T192448Z.json`](../testing/wave3-third-venue-manifold-detail-20261011T192448Z.json)):
+   - **PredictIt** (real money): its public market-data endpoint answered **HTTP 403** to an honestly
+     identified academic client, and its terms page is also refused to automated fetch. Access was
+     not worked around; PredictIt cannot be a venue from here.
+   - **Manifold** lists the meeting ("Fed decision in October?"), but it is **play money (`MANA`)**,
+     only **one** of its three answers ("No change") matches an approved exact bracket — the others
+     are "25 bps or more" ranges, the class B1 rejected as ambiguous — and its resolution wording is
+     internally inconsistent (it cites the "March" statement and a "September2026" meeting for an
+     October market). It fails comparability and settlement equivalence as recorded.
+   - No candidate supports mapping version 2 or a three-venue session.
 3. **The Wave 2 candidate is not comparable.** The Odds API is a sportsbook aggregator; it lists no
    FOMC rate-decision markets, so it cannot be a third venue for this scope (G1 evidence pack).
 
