@@ -177,7 +177,8 @@ class ScopeNotDrained(RuntimeError):
 
 def finalize_scope(conn: psycopg.Connection, *, scope_id: int, stamp: datetime) -> int:
     """Close a fully processed scope's open episodes as ``scope_finalized`` (§3.6), in the
-    caller's transaction. Returns the number of episodes closed."""
+    caller's transaction. Returns the number of episodes the finalization closed; calling it
+    again on a finalized scope returns that recorded number without changing anything."""
     take_detector_lock(conn)
     checkpoint = conn.execute(
         "SELECT c.last_seq, s.derivation_id FROM detector_checkpoints c "
@@ -187,6 +188,14 @@ def finalize_scope(conn: psycopg.Connection, *, scope_id: int, stamp: datetime) 
     if checkpoint is None:
         raise LookupError(f"detector scope {scope_id} has no checkpoint")
     last_seq, derivation_id = checkpoint
+    # Idempotent: under the same lock, a scope already finalized returns its recorded result and
+    # changes nothing (no second row, no episode touched, inputs stay refused by path 64).
+    existing = conn.execute(
+        "SELECT episodes_closed FROM detector_scope_finalizations WHERE scope_id = %s",
+        (scope_id,),
+    ).fetchone()
+    if existing is not None:
+        return existing[0]
     unprocessed = conn.execute(
         "SELECT count(*) FROM market_snapshots ms WHERE ms.derivation_id=%s "
         "AND NOT EXISTS (SELECT 1 FROM detector_inputs di WHERE di.scope_id=%s "
