@@ -26,7 +26,7 @@ def _data(url):
 @pytest.mark.req("DET-05", level="foundation")
 def test_live_detector_mode_refuses_batch_derivation_before_creating_scope(database_at):
     url = database_at("head")
-    derivation, _ = _data(url)
+    derivation = _data(url)[3]
 
     with pytest.raises(ValueError, match="configured derivation mode"):
         consume_batch(
@@ -50,7 +50,7 @@ def test_live_detector_mode_refuses_batch_derivation_before_creating_scope(datab
 
 def test_detector_config_refuses_blank_provisional_threshold_reference(database_at):
     url = database_at("head")
-    derivation, _ = _data(url)
+    derivation = _data(url)[3]
     with pytest.raises(ValueError, match="threshold_ref"):
         consume_batch(url, DetectorConfig("blank-ref", derivation, threshold_ref=" "))
 

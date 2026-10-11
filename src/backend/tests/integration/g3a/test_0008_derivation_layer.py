@@ -265,7 +265,7 @@ def test_multi_event_odds_response_enumerates_and_derives_without_key_collision(
     response = RawResponse(200, datetime.now(UTC), "https://safe.invalid", {}, body)
 
     with connect(url, autocommit=True) as conn:
-        sid, response_id, venue_id = _captured(conn, seal=False, body=body)
+        sid, response_id, venue_id = _captured(conn, body=body)
         did = _derivation(conn, sid, mode="batch")
         parsed = parse_retained_response(adapter, request, response)
         assert parsed.status == "derived"

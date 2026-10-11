@@ -185,6 +185,14 @@ def test_one_venue_timeout_does_not_block_another_venue(database_at, tmp_path):
             (adapters[0].venue_slug, 4, 0, 4),
             (adapters[1].venue_slug, 4, 4, 0),
         ]
+        assert (
+            conn.execute(
+                "SELECT count(DISTINCT v.failure_domain) FROM venue_capture_counts c "
+                "JOIN venues v ON v.id = c.venue_id WHERE c.session_id = %s",
+                (session_id,),
+            ).fetchone()[0]
+            == 2
+        )
 
 
 def test_scheduled_session_seals_complete_when_planned_window_ends_normally(database_at, tmp_path):
@@ -276,14 +284,6 @@ def test_concurrent_worker_interrupt_seals_incomplete(database_at, tmp_path):
         assert conn.execute(
             "SELECT state, drain_outcome FROM collection_sessions WHERE id=%s", (session_id,)
         ).fetchone() == ("sealed", "incomplete")
-        assert (
-            conn.execute(
-                "SELECT count(DISTINCT v.failure_domain) FROM venue_capture_counts c "
-                "JOIN venues v ON v.id = c.venue_id WHERE c.session_id = %s",
-                (session_id,),
-            ).fetchone()[0]
-            == 2
-        )
 
 
 def test_rate_limit_retry_is_a_new_attempt_and_remains_within_session_budget(database_at, tmp_path):

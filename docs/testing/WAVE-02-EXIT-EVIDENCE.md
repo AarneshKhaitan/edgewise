@@ -144,3 +144,27 @@ service-backed prerequisite did not pass. The separately retained
 smoke result with three `connect_failure` outcomes and zero HTTP responses; it establishes no provider
 format, quota, overlap, settlement equivalence, policy value or approval. G1, B1, B11, B13, B2/G2 and
 Wave 2 completion remain unclaimed.
+
+## Readiness follow-up — 2026-10-11, successful local gate and bounded probe
+
+The Vite config import now includes its `.ts` extension, with `allowImportingTsExtensions` enabled
+for the no-emit frontend typecheck. The complete local command
+`bash scripts/check --with-services --with-linux-shutdown` passed: 837 backend tests, 45 frontend
+tests, frontend production build, contract and traceability checks, and five Linux SIGTERM shutdown
+tests; no service tests were skipped. Exact output is preserved outside the repository at
+`C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T172234.log` (exit code 0). The earlier
+failed full run is preserved separately at `C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T171053.log`.
+
+The key-free connectivity comparison returned HTTP 200 via `curl.exe` and both httpx
+`trust_env=true` and `trust_env=false` for Polymarket, Kalshi, and the neutral control. The
+`Test-NetConnection` subprocess timed out for those hosts, so that individual TCP diagnostic is
+inconclusive. Its redacted report is
+[`connectivity-diagnostic-20261011T093340Z.json`](connectivity-diagnostic-20261011T093340Z.json).
+
+After public HTTP connectivity succeeded, one explicit G1 probe ran with a 3-attempt ceiling. All
+three requests returned HTTP 200; The Odds API reported `x-requests-last=1`,
+`x-requests-used=1`, and `x-requests-remaining=499` (one credit consumed). The report observed
+zero candidate participant-name overlaps; one sample does not establish settlement equivalence,
+inter-update cadence, a two-venue mapping, or policy values. The redacted report is
+[`g1-probe-report-20261011T093506Z.json`](g1-probe-report-20261011T093506Z.json). G1/G2, B1/B2/B11/B13
+and Wave 2 completion remain unapproved and unclaimed.

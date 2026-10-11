@@ -1,0 +1,140 @@
+[
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "gamma-api.polymarket.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:33:41.582Z",
+    "tls_verification": "enabled",
+    "tool": "curl.exe",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [
+      "TimeoutExpired"
+    ],
+    "host": "gamma-api.polymarket.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T09:33:42.080Z",
+    "tls_verification": "enabled",
+    "tool": "Test-NetConnection",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "external-api.kalshi.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:33:51.169Z",
+    "tls_verification": "enabled",
+    "tool": "curl.exe",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [
+      "TimeoutExpired"
+    ],
+    "host": "external-api.kalshi.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T09:33:52.794Z",
+    "tls_verification": "enabled",
+    "tool": "Test-NetConnection",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "www.example.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:34:01.890Z",
+    "tls_verification": "enabled",
+    "tool": "curl.exe",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [
+      "TimeoutExpired"
+    ],
+    "host": "www.example.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T09:34:03.131Z",
+    "tls_verification": "enabled",
+    "tool": "Test-NetConnection",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "gamma-api.polymarket.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:34:12.212Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_true",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "gamma-api.polymarket.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:34:12.928Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_false",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "external-api.kalshi.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:34:13.550Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_true",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "external-api.kalshi.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:34:14.413Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_false",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "www.example.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:34:15.650Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_true",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "www.example.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T09:34:15.799Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_false",
+    "winerror": null
+  }
+]

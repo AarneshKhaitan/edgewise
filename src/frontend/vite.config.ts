@@ -2,7 +2,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { PROXIED } from "./src/api/proxied";
+import { PROXIED } from "./src/api/proxied.ts";
 
 export default defineConfig({
   plugins: [react()],

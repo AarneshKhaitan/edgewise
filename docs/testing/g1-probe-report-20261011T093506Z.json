@@ -1,0 +1,317 @@
+{
+  "candidate_overlap": {
+    "interpretation": "Candidate strings only; settlement equivalence and mapping require human review.",
+    "participant_names": []
+  },
+  "exclusions": [
+    "No raw response body is copied into the report.",
+    "No event is mapped or asserted comparable by this probe."
+  ],
+  "generated_at": "2026-10-11T09:35:10.715Z",
+  "odds_api_credits_used": 1,
+  "report_type": "G1 bounded provider measurement",
+  "requests": [
+    {
+      "access_mode": "public unauthenticated GET",
+      "data_shape": {
+        "first_item_keys": [
+          "acceptingOrders",
+          "acceptingOrdersTimestamp",
+          "active",
+          "approved",
+          "archived",
+          "automaticallyActive",
+          "bestAsk",
+          "bestBid",
+          "clearBookOnStart",
+          "clobRewards",
+          "clobTokenIds",
+          "closed",
+          "comboStatus",
+          "competitive",
+          "conditionId",
+          "createdAt",
+          "customLiveness",
+          "cyom",
+          "deploying",
+          "deployingTimestamp",
+          "description",
+          "enableOrderBook",
+          "endDate",
+          "endDateIso",
+          "events",
+          "featured",
+          "feeSchedule",
+          "feeType",
+          "feesEnabled",
+          "funded",
+          "groupItemThreshold",
+          "groupItemTitle",
+          "hasReviewedDates",
+          "holdingRewardsEnabled",
+          "icon",
+          "id",
+          "image",
+          "lastTradePrice",
+          "liquidity",
+          "liquidityClob",
+          "liquidityNum",
+          "makerBaseFee",
+          "manualActivation",
+          "marketMakerAddress",
+          "negRisk",
+          "negRiskOther",
+          "negRiskRequestID",
+          "new",
+          "oneMonthPriceChange",
+          "oneWeekPriceChange",
+          "oneYearPriceChange",
+          "orderMinSize",
+          "orderPriceMinTickSize",
+          "outcomePrices",
+          "outcomes",
+          "pendingDeployment",
+          "positionIds",
+          "question",
+          "questionID",
+          "ready",
+          "resolutionSource",
+          "resolvedBy",
+          "restricted",
+          "rewardsMaxSpread",
+          "rewardsMinSize",
+          "rfqEnabled",
+          "slug",
+          "spread",
+          "startDate",
+          "startDateIso",
+          "submitted_by",
+          "takerBaseFee",
+          "umaBond",
+          "umaResolutionStatuses",
+          "umaReward",
+          "updatedAt",
+          "version",
+          "volume",
+          "volume1mo",
+          "volume1moClob",
+          "volume1wk",
+          "volume1wkClob",
+          "volume1yr",
+          "volume1yrClob",
+          "volume24hr",
+          "volume24hrClob",
+          "volumeClob",
+          "volumeNum"
+        ],
+        "items": 5,
+        "root_type": "array"
+      },
+      "endpoint": "https://gamma-api.polymarket.com/markets",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 294,
+      "observed": {
+        "event_identifiers": [],
+        "market_identifiers": [
+          "0xa467b14d51f01b957109d9cbb1d6c124fab2a089d52ed8f471d23c2812e743b7",
+          "0x0f49db97f71c68b1e42a6d16e3de93d85dbf7d4148e3f018eb79e88554be9f75",
+          "0xe6bcc2f1dd025ce5e1833190f7c60a71171c94f805df55b9ab0ded695ec93565",
+          "0x4c325469d9b516ef4e6b8f73a81a12607dec075e3c2fd454f91765aaeafc4760",
+          "0xd65891729ce093cc12236856837eba1a0872fc7998fd4294c21346f7db68079c"
+        ],
+        "outcome_names": [
+          "Yes",
+          "No"
+        ],
+        "settlement_wording": [
+          "This market will resolve to \"Yes\" if China's General Secretary of the Communist Party, Xi Jinping, is removed from power for any length of time between July 3, 2025, and December 31, 2026, 11:59 PM ET. Otherwise, this market will resolve to \"No\".\n\nCCP General Secretary Xi Jinping will be considered removed from power if he announces his resignation from his role as General Secretary, or is otherwise dismissed, detained, disqualified, or otherwise loses his position or is prevented from fulfilling his duties as General Secretary within this market's timeframe.\n\nThe primary resolution source for this market will be a consensus of credible reporting."
+        ],
+        "source_timestamps": [
+          "2026-10-11T09:30:00.219051Z",
+          "2027-01-01"
+        ]
+      },
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "parsed_market_count": 5,
+      "provider": "polymarket",
+      "request_parameters": {
+        "closed": "false",
+        "limit": "5"
+      },
+      "requested_at": "2026-10-11T09:35:08.721Z",
+      "response_at": "2026-10-11T09:35:09.016Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "data_shape": {
+        "keys": [
+          "cursor",
+          "markets"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 1078,
+      "observed": {
+        "event_identifiers": [
+          "KXMVECROSSCATEGORY-S2026BE508BB114C",
+          "KXMVECROSSCATEGORY-S20263E2302428FB",
+          "KXMVECROSSCATEGORY-S2026A85E056892C",
+          "KXMVECROSSCATEGORY-S202639EB3E993C4",
+          "KXMVECROSSCATEGORY-S2026CFBE07C0A9B"
+        ],
+        "market_identifiers": [
+          "KXMVECROSSCATEGORY-S2026BE508BB114C-D37C7969CCA",
+          "KXMVECROSSCATEGORY-S20263E2302428FB-B123BEF7125",
+          "KXMVECROSSCATEGORY-S2026A85E056892C-F933DDD899D",
+          "KXMVECROSSCATEGORY-S202639EB3E993C4-2C30ACB3F35",
+          "KXMVECROSSCATEGORY-S2026CFBE07C0A9B-963C9812DD5"
+        ],
+        "settlement_wording": [
+          "Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners.",
+          "yes Joe Burrow: 200+,yes Deshaun Watson: 175+,yes Geno Smith: 175+,yes Kirk Cousins: 200+,yes Tyler Shough: 150+,yes Trevor Lawrence: 200+,yes Mike Gesicki: 25+,yes Denzel Boston: 50+,yes Garrett Wilson: 50+,yes Brock Bowers: 50+,yes Chris Olave: 50+,yes Juwan Johnson: 25+,yes Parker Washington: 40+,yes Chase Brown: 50+,yes Bhayshul Tuten: 50+"
+        ],
+        "source_timestamps": [
+          "2026-10-11T09:35:09.320539Z",
+          "2026-10-13T17:00:00Z",
+          "2026-10-13T17:00:00Z"
+        ]
+      },
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "parsed_market_count": 5,
+      "provider": "kalshi",
+      "request_parameters": {
+        "limit": "5",
+        "status": "open"
+      },
+      "requested_at": "2026-10-11T09:35:09.018Z",
+      "response_at": "2026-10-11T09:35:10.097Z",
+      "status": 200
+    },
+    {
+      "access_mode": "read-only API key via local environment",
+      "data_shape": {
+        "first_item_keys": [
+          "away_team",
+          "bookmakers",
+          "commence_time",
+          "home_team",
+          "id",
+          "sport_key",
+          "sport_title"
+        ],
+        "items": 24,
+        "root_type": "array"
+      },
+      "endpoint": "https://api.the-odds-api.com/v4/sports/soccer_epl/odds",
+      "error_category": null,
+      "headers": {
+        "x-requests-last": "1",
+        "x-requests-remaining": "499",
+        "x-requests-used": "1"
+      },
+      "latency_ms": 612,
+      "observed": {
+        "bookmaker_keys": [
+          "betmgm",
+          "betonlineag",
+          "betrivers",
+          "betus",
+          "bovada",
+          "draftkings",
+          "fanduel",
+          "lowvig",
+          "mybookieag"
+        ],
+        "event_identifiers": [
+          "86effab5c6e7bfd58c8e88b1fb7c6ba9",
+          "0bdae4d304810578e47386606bff7106",
+          "6dbab232dd8d2aed0cb1d6f7978fb7b1",
+          "acd5bd945dd953ad1e300df5bfe696f9",
+          "764e6513cb3f348881503df70ccb90e0",
+          "8f1945e7272bc7e89016439f5ab321c7",
+          "7895f97f2f9577f3b13287a3d086859d",
+          "bf2142d1ca76ba2fc9e61afce80f86c0",
+          "d1bbbdcd3d430e70091b518369b559cf",
+          "dfd5d6648be46426e418801584d46a68"
+        ],
+        "outcome_names": [
+          "Arsenal",
+          "Aston Villa",
+          "Bournemouth",
+          "Brentford",
+          "Brighton and Hove Albion",
+          "Chelsea",
+          "Coventry City",
+          "Crystal Palace",
+          "Draw",
+          "Everton",
+          "Fulham",
+          "Hull City",
+          "Ipswich Town",
+          "Leeds United",
+          "Liverpool",
+          "Manchester City",
+          "Manchester United",
+          "Newcastle United",
+          "Nottingham Forest",
+          "Sunderland",
+          "Tottenham Hotspur"
+        ],
+        "scheduled_event_times": [
+          "2026-10-11T13:00:00Z",
+          "2026-10-11T15:30:00Z",
+          "2026-10-12T19:00:00Z",
+          "2026-10-17T11:30:00Z",
+          "2026-10-17T14:00:00Z",
+          "2026-10-17T16:30:00Z",
+          "2026-10-18T13:00:00Z",
+          "2026-10-18T15:30:00Z",
+          "2026-10-19T19:00:00Z",
+          "2026-10-23T19:00:00Z",
+          "2026-10-24T11:30:00Z",
+          "2026-10-24T14:00:00Z",
+          "2026-10-24T16:30:00Z",
+          "2026-10-25T14:00:00Z",
+          "2026-10-25T16:30:00Z"
+        ],
+        "settlement_wording": "Not provided by the current-odds response; requires independent settlement review.",
+        "source_timestamps": [
+          "2026-10-11T09:33:54Z",
+          "2026-10-11T09:34:09Z",
+          "2026-10-11T09:34:10Z",
+          "2026-10-11T09:34:30Z",
+          "2026-10-11T09:34:40Z",
+          "2026-10-11T09:34:56Z"
+        ]
+      },
+      "official_source": "https://the-odds-api.com/liveapi/guides/v4/",
+      "outcome": "http_ok",
+      "parsed_market_count": 126,
+      "provider": "the-odds-api",
+      "request_parameters": {
+        "market": "h2h",
+        "odds_format": "decimal",
+        "region": "us",
+        "sport": "soccer_epl"
+      },
+      "requested_at": "2026-10-11T09:35:10.099Z",
+      "response_at": "2026-10-11T09:35:10.711Z",
+      "status": 200
+    }
+  ],
+  "scope": {
+    "attempts_consumed": 3,
+    "market": "h2h",
+    "max_attempts": 3,
+    "region": "us",
+    "sport": "soccer_epl"
+  },
+  "status": "measurement_only; gates not approved"
+}
