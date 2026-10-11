@@ -177,6 +177,15 @@ cd src/backend
 
 With a ceiling of three, the command makes at most three GET requests: Polymarket public discovery, Kalshi public discovery, and one Odds API current-odds request for one sport, one `us` region and `h2h`. A larger ceiling may add public book reads. It writes a redacted metadata report only (no response body or key-bearing URL). Safe transport categories distinguish DNS/TLS/proxy/connect/read-timeout failures, HTTP status classes including 429, and malformed responses. `--g1-probe` without `--execute` refuses without contacting a provider. The report shows candidate strings, not comparable mappings or gate approval. Tests, CI, imports, API startup, health checks and ordinary worker startup do not invoke it.
 
+For a separate targeted Polymarket/Kalshi candidate discovery after public connectivity is confirmed, use a fresh report path and a small candidate count. It makes at most two discovery reads plus one order-book read per selected candidate on each venue; it does not call The Odds API. The earlier one-request Odds API observation remains a separate candidate only and does not establish settlement comparability:
+
+```powershell
+cd src/backend
+.venv\Scripts\python.exe -m app.workers.ingest --g1-discovery --execute --max-attempts 6 --candidates 2 --report ../../docs/testing/g1-candidate-overlap-20261011T120000Z.json
+```
+
+The report contains allow-listed identifiers and metadata, sampled book availability, and exact-title or lexical-overlap suggestions for human review. It never creates a mapping. A single discovery run does not establish update cadence or policy timing values.
+
 The API is **fail-closed**: every `/api/*` route answers `501 not_implemented` until an authentication verifier is configured (Clerk, Phase 10). To work against the fixture-backed routes locally, set `EDGEWISE_AUTH_MODE=disabled` in your `.env`; startup refuses it unless `EDGEWISE_ENVIRONMENT=development`. `EDGEWISE_DEV_IDENTITY` (`analyst`, `privileged` or `pending`) chooses who the development session is, so the frontend can be exercised in each state.
 
 `/ready` reports Postgres as required and Redis as optional: with Redis stopped it answers `degraded` (200); with Postgres stopped it answers `unavailable` (503). `/health` never touches a dependency.
