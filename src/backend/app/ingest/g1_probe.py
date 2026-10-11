@@ -266,9 +266,9 @@ def _parse_json_array(value: Any) -> Any:
     return parsed if isinstance(parsed, list) else []
 
 
-def _text(*values: Any) -> list[str]:
+def _text(*values: Any, limit: int = 1200) -> list[str]:
     return [
-        str(value).strip()[:1200] for value in values if isinstance(value, str) and value.strip()
+        str(value).strip()[:limit] for value in values if isinstance(value, str) and value.strip()
     ]
 
 

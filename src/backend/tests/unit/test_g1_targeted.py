@@ -231,3 +231,12 @@ def test_targeted_cli_requires_execute_and_preserves_prior_report(tmp_path):
     with pytest.raises(SystemExit, match="already exists"):
         main([*base, str(prior), "--execute"])
     assert prior.read_text(encoding="utf-8") == "prior"
+
+
+def test_settlement_wording_is_not_cut_at_the_shared_discovery_cap():
+    from app.ingest.g1_targeted import _polymarket_market
+
+    clause = "If no statement is released by the end date, this market resolves to No change."
+    long_rules = "x" * 1500 + clause
+    market = _polymarket_market({"conditionId": "0x1", "description": long_rules})
+    assert market["settlement_wording"] == [long_rules]

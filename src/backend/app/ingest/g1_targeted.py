@@ -43,6 +43,8 @@ TARGETED_HARD_CEILING = 12
 TARGETED_MAX_BOOKS_PER_VENUE = 5
 _KALSHI_EVENT = re.compile(r"[A-Z0-9][A-Z0-9-]{2,63}")
 _POLYMARKET_EVENT = re.compile(r"[0-9]{1,12}")
+# Settlement review needs complete rules text; the shared discovery cap cut clauses mid-sentence.
+SETTLEMENT_TEXT_LIMIT = 8000
 # Kalshi multivariate (combo/parlay) products; never comparable to a single-leg market.
 _KALSHI_MULTIVARIATE_PREFIX = "KXMVE"
 
@@ -57,6 +59,10 @@ class Bracket:
 
     def as_dict(self) -> dict[str, Any]:
         return {"direction": self.direction, "bps": self.bps, "bound": self.bound}
+
+
+def _settlement_text(*values: Any) -> list[str]:
+    return _text(*values, limit=SETTLEMENT_TEXT_LIMIT)
 
 
 def parse_rate_bracket(label: str) -> Bracket | None:
@@ -135,7 +141,9 @@ def _kalshi_market(row: dict[str, Any]) -> dict[str, Any]:
         "parsed_bracket": bracket.as_dict() if bracket else None,
         "outcome_labels": ["YES", "NO"],
         "status": row.get("status"),
-        "settlement_wording": _text(row.get("rules_primary"), row.get("rules_secondary")),
+        "settlement_wording": _settlement_text(
+            row.get("rules_primary"), row.get("rules_secondary")
+        ),
         "source_timestamps": {
             key: str(row[key])
             for key in ("updated_time", "open_time", "close_time", "expected_expiration_time")
@@ -171,7 +179,7 @@ def _polymarket_market(row: dict[str, Any]) -> dict[str, Any]:
         "outcome_labels": [str(item) for item in outcomes] if aligned else [],
         "outcome_token_ids": [str(item) for item in tokens] if aligned else [],
         "status": {"active": row.get("active"), "closed": row.get("closed")},
-        "settlement_wording": _text(row.get("description"), row.get("resolutionSource")),
+        "settlement_wording": _settlement_text(row.get("description"), row.get("resolutionSource")),
         "source_timestamps": {
             key: str(row[key]) for key in ("updatedAt", "startDate", "endDate") if row.get(key)
         },
@@ -363,7 +371,7 @@ async def run_targeted_discovery(
                 "title": document.get("title"),
                 "end_date": document.get("endDate"),
                 "neg_risk": document.get("negRisk"),
-                "settlement_wording": _text(
+                "settlement_wording": _settlement_text(
                     document.get("description"), document.get("resolutionSource")
                 ),
                 "tags": sorted(
