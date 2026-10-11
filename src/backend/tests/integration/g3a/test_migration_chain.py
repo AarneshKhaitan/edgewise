@@ -20,6 +20,7 @@ CHAIN = [
     "0010_detector_state",
     "0011_wave2_integrity_followups",
     "0012_http_response_evidence",
+    "0013_empty_order_book_exclusion",
 ]
 APP_TABLES = {
     "collection_sessions",
@@ -48,6 +49,16 @@ APP_TABLES = {
     "discrepancies",
     "discrepancy_quotes",
 }
+# What `downgrade base` must leave behind: Alembic's own bookkeeping and nothing else.
+EMPTY_SCHEMA = (
+    {"alembic_version"},
+    set(),
+    0,
+    0,
+    0,
+    {("alembic_version", "version_num", "character varying")},
+    {("alembic_version", "alembic_version_pkc", "PRIMARY KEY (version_num)")},
+)
 
 
 def _objects(url):
@@ -71,7 +82,13 @@ def _objects(url):
                 "WHERE table_schema='public'"
             ).fetchall()
         )
-    return tables(url), fns, trig, views, grants, columns
+        constraints = set(
+            c.execute(
+                "SELECT conrelid::regclass::text, conname, pg_get_constraintdef(oid) "
+                "FROM pg_constraint WHERE connamespace = 'public'::regnamespace"
+            ).fetchall()
+        )
+    return tables(url), fns, trig, views, grants, columns, constraints
 
 
 def test_the_revision_chain_is_linear_and_in_the_agreed_order():
@@ -87,14 +104,7 @@ def test_full_round_trip_twice_leaves_nothing_behind(database_at):
         run_alembic(url, "upgrade", "head")
         assert APP_TABLES <= tables(url)
         run_alembic(url, "downgrade", "base")
-        assert _objects(url) == (
-            {"alembic_version"},
-            set(),
-            0,
-            0,
-            0,
-            {("alembic_version", "version_num", "character varying")},
-        )
+        assert _objects(url) == EMPTY_SCHEMA
 
 
 def test_every_step_reverses_on_its_own(database_at):
@@ -104,14 +114,7 @@ def test_every_step_reverses_on_its_own(database_at):
         before = _objects(url)
         run_alembic(url, "downgrade", "-1")
         assert _objects(url) != before, f"downgrading {revision} changed nothing"
-    assert _objects(url) == (
-        {"alembic_version"},
-        set(),
-        0,
-        0,
-        0,
-        {("alembic_version", "version_num", "character varying")},
-    )
+    assert _objects(url) == EMPTY_SCHEMA
 
 
 def test_schema_at_0005_is_the_0004_schema_plus_grants_only(database_at):

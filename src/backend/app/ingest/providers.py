@@ -12,6 +12,7 @@ from urllib.parse import quote
 from app.ingest.protocol import (
     AdapterContext,
     AdapterError,
+    EmptyOrderBook,
     ParsedMarket,
     ParsedOutcome,
     RawResponse,
@@ -127,7 +128,7 @@ class PolymarketAdapter:
             elif ask is not None:
                 price = ask
             else:
-                raise AdapterError("Polymarket order book has no usable price")
+                raise EmptyOrderBook("Polymarket order book has no levels or last trade")
             depth = sum(
                 (_decimal(level["size"], label="depth") for level in (*bids, *asks)),
                 Decimal(0),
@@ -225,9 +226,15 @@ class KalshiAdapter:
             wrapper = body.get("orderbook_fp") if isinstance(body, dict) else None
             if not isinstance(wrapper, dict):
                 raise AdapterError("Kalshi orderbook response lacks orderbook_fp")
-            yes, no = wrapper.get("yes_dollars"), wrapper.get("no_dollars")
+            # An empty side is omitted or null; any other non-list value is malformed.
+            yes, no = (
+                [] if wrapper.get(side) is None else wrapper[side]
+                for side in ("yes_dollars", "no_dollars")
+            )
             if not isinstance(yes, list) or not isinstance(no, list):
                 raise AdapterError("Kalshi orderbook_fp lacks YES/NO dollar levels")
+            if not yes and not no:
+                raise EmptyOrderBook("Kalshi order book has no resting levels")
 
             def best(levels: list[Any], label: str) -> tuple[Decimal, Decimal] | None:
                 parsed: list[tuple[Decimal, Decimal]] = []

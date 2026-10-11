@@ -31,6 +31,7 @@ from app.ingest.http_transport import AsyncHttpTransport
 from app.ingest.protocol import (
     AdapterContext,
     AdapterError,
+    EmptyOrderBook,
     RequestSpec,
     TransportError,
 )
@@ -75,7 +76,7 @@ _STOP_WORDS = frozenset(
 )
 
 
-def _status_outcome(status: int, parser_error: bool) -> tuple[str, str | None]:
+def _status_outcome(status: int, parser_error: str | None) -> tuple[str, str | None]:
     if status == 429:
         return "http_429", "http_429"
     if 400 <= status < 500:
@@ -84,6 +85,8 @@ def _status_outcome(status: int, parser_error: bool) -> tuple[str, str | None]:
         return "http_5xx", "http_5xx"
     if 300 <= status < 400:
         return "redirect_rejected", "redirect_rejected"
+    if parser_error == "empty_order_book":
+        return "empty_order_book", "empty_order_book"
     if parser_error:
         return "malformed_response", "malformed_response"
     return "http_ok", None
@@ -285,13 +288,15 @@ async def run_candidate_discovery(
 
         response = result.response
         document = _json(response.body)
-        parser_error = False
+        parser_error = None
         parsed = ()
         if 200 <= response.status < 300:
             try:
                 parsed = adapter.parse_response(request, response)
+            except EmptyOrderBook:
+                parser_error = "empty_order_book"
             except (AdapterError, ValueError):
-                parser_error = True
+                parser_error = "malformed_response"
         outcome, error_category = _status_outcome(response.status, parser_error)
         requests.append(
             {

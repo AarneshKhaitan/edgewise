@@ -15,7 +15,14 @@ from psycopg.pq import TransactionStatus
 
 from app.ingest.identity import observation_identity_v2, quote_digest_v2
 from app.ingest.normalise import TRANSFORM_VERSION, normalise_market
-from app.ingest.protocol import Adapter, AdapterError, ParsedMarket, RawResponse, RequestSpec
+from app.ingest.protocol import (
+    Adapter,
+    AdapterError,
+    EmptyOrderBook,
+    ParsedMarket,
+    RawResponse,
+    RequestSpec,
+)
 
 
 @dataclass(frozen=True)
@@ -31,6 +38,8 @@ def parse_retained_response(
     """Parse retained bytes without mutation; malformed and empty responses are accounted for."""
     try:
         markets = tuple(adapter.parse_response(request, response))
+    except EmptyOrderBook:
+        return ParsedResponse("excluded", "empty_order_book", ())
     except (AdapterError, ValueError, UnicodeError):
         return ParsedResponse("excluded", "malformed_payload", ())
     if not markets:

@@ -357,6 +357,8 @@ async def run_probe(
             outcome, error_category = "http_5xx", "http_5xx"
         elif 300 <= status < 400:
             outcome, error_category = "redirect_rejected", "redirect_rejected"
+        elif parser_error == "EmptyOrderBook":
+            outcome, error_category = "empty_order_book", "empty_order_book"
         elif parser_error:
             outcome, error_category = "malformed_response", "malformed_response"
         else:
