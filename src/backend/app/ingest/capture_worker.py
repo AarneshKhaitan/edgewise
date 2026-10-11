@@ -63,6 +63,8 @@ def _outcome(response: RawResponse) -> tuple[str, str | None]:
         return "rate_limited", "http_429"
     if 400 <= response.status <= 599:
         return "http_error", "http_5xx" if response.status >= 500 else "http_4xx"
+    if 300 <= response.status <= 399:
+        return "http_error", "http_3xx"
     raise ValueError(f"unsupported HTTP status {response.status}")
 
 
@@ -254,7 +256,15 @@ def run_scheduled_session(
                                 type(exc).__name__,
                             )
                             response = None
-                            outcome, error_class, status = "timeout", "timeout", None
+                            outcome = "timeout"
+                            error_class = (
+                                exc.category
+                                if isinstance(exc, TransportError)
+                                else "timeout"
+                                if isinstance(exc, TimeoutError)
+                                else "transport_failure"
+                            )
+                            status = None
                         else:
                             outcome, error_class = _outcome(response)
                             status = response.status

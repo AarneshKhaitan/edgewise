@@ -1,0 +1,42 @@
+{
+  "diagnostic_type": "local G1 connectivity diagnosis",
+  "generated_at": "2026-10-11T07:34:08Z",
+  "provider_probe_report": "g1-probe-report-20261011T073140Z.json",
+  "scope": "read-only network diagnostics; no additional provider HTTP requests",
+  "runtime": {
+    "httpx_version": "0.28.1",
+    "httpx_trust_env": true,
+    "tls_verification": "enabled",
+    "certifi_bundle_present": true,
+    "python_default_ca_file_present": false,
+    "python_default_ca_directory_present": false,
+    "proxy_environment_variables_set": false,
+    "winhttp_proxy": "direct access; no proxy server"
+  },
+  "hosts": [
+    {
+      "provider": "polymarket",
+      "endpoint": "https://gamma-api.polymarket.com/markets",
+      "dns": "resolved",
+      "tcp_443": "failed",
+      "http_probe": "connect_failure; no HTTP response"
+    },
+    {
+      "provider": "kalshi",
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets",
+      "dns": "resolved",
+      "tcp_443": "failed",
+      "http_probe": "connect_failure; no HTTP response"
+    },
+    {
+      "provider": "the-odds-api",
+      "endpoint": "https://api.the-odds-api.com/v4/sports/soccer_epl/odds",
+      "dns": "resolved",
+      "tcp_443": "failed",
+      "http_probe": "connect_failure; no HTTP response"
+    }
+  ],
+  "interpretation": "DNS and local TLS trust-bundle availability were confirmed. All three provider TCP/443 connectivity checks failed, and all three bounded HTTP attempts failed before a response. The evidence is consistent with an outbound network/firewall/VPN policy restriction; it does not identify which network control denied the connections.",
+  "required_local_action": "Run the bounded probe from a network that permits outbound TCP 443 to the three listed HTTPS hosts, or configure the organization's approved HTTPS proxy through standard proxy environment variables. Keep certificate verification enabled. Do not bypass the proxy or weaken TLS.",
+  "gates": "No G1 measurement or G1/B1/B11/B13/B2/G2 approval is claimed."
+}
