@@ -168,3 +168,29 @@ zero candidate participant-name overlaps; one sample does not establish settleme
 inter-update cadence, a two-venue mapping, or policy values. The redacted report is
 [`g1-probe-report-20261011T093506Z.json`](g1-probe-report-20261011T093506Z.json). G1/G2, B1/B2/B11/B13
 and Wave 2 completion remain unapproved and unclaimed.
+
+## Bounded candidate-discovery follow-up — 2026-10-11
+
+Added a manual-only `--g1-discovery` command for a capped Polymarket/Kalshi candidate list and
+separate public order-book samples. It makes no Odds API calls and never writes response bodies.
+Mocked discovery, overlap categorisation, attempt-cap and opt-in tests pass. The full local gate
+`bash scripts/check --with-services --with-linux-shutdown` then passed after these code changes:
+841 backend tests, traceability, contract validation, 45 frontend tests, production build and all
+five Linux shutdown tests; zero skips. Raw output is retained outside the repository at
+`C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T180048.log` (wrapper and Bash exit code 0).
+
+The explicitly invoked public discovery used a 12-request ceiling, with up to five candidates per
+venue. It stopped after the two discovery requests because both returned the safe transport
+category `connect_failure` before an HTTP response. The redacted report is
+[`g1-candidate-overlap-20261011T101230Z.json`](g1-candidate-overlap-20261011T101230Z.json). It
+contains zero obtained candidates; consequently exact, possible, and no-match overlap counts are
+not assessable (they are not zero-overlap findings). No order books were requested, no source
+timestamps or latency measurements were available, and the Odds API was not called. The earlier
+one-request Odds API observation cost one credit (`x-requests-last=1`); this follow-up added zero
+credits. Its earlier zero participant-name overlap is not evidence about the new candidate set.
+
+The earlier connectivity report did record HTTP 200 from both providers, so this run does not
+establish a persistent device/network outage or a platform comparability failure; it only records
+that this bounded discovery attempt could not connect. No mapping or policy values are proposed
+from this failed measurement. B1/B11/B13 and B2/G2 remain pending measured evidence and review;
+Wave 2 is not complete and cannot proceed to G2 approval from these results.
