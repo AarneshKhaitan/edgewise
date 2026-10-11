@@ -588,8 +588,14 @@ class _DroppingTransport:
     """SYNTHETIC: Kalshi answers once, then times out; Polymarket keeps answering and MOVES, so a
     discrepancy from one venue's movement alone is the tempting failure (§7 R-1b)."""
 
+    # Polymarket moves only once Kalshi has been silent for longer than the alignment window, so
+    # every moved quote is one venue alone; earlier quotes AGREE. (Under load, a moved quote landing
+    # inside the window of Kalshi's last real quote is a genuine two-venue comparison.)
+    SILENT_BEFORE_MOVING = timedelta(seconds=1.5)
+
     def __init__(self, inner):
         self.inner, self.kalshi_calls, self.poly_calls = inner, 0, 0
+        self.kalshi_last_ok = None
 
     def send(self, request):
         if "kalshi" in request.url:
@@ -597,6 +603,7 @@ class _DroppingTransport:
             if self.kalshi_calls > 3:  # three books in the first cycle, then the feed drops
                 raise TimeoutError
             response = self.inner.send(request)
+            self.kalshi_last_ok = response.received_at
             if request.url.split("/markets/")[1].startswith("KXFEDDECISION-26OCT-H0/"):
                 # Before the drop the venues AGREE on the hold bracket (Polymarket 0.83 / 0.16),
                 # so any discrepancy afterwards could only come from one venue moving alone.
@@ -619,7 +626,10 @@ class _DroppingTransport:
         self.poly_calls += 1
         response = self.inner.send(request)
         books = json.loads(response.body)
-        if self.poly_calls > 1:
+        silent = self.kalshi_calls > 3 and (
+            response.received_at - self.kalshi_last_ok > self.SILENT_BEFORE_MOVING
+        )
+        if silent:
             for book in books:  # the hold Yes book climbs far from Kalshi's last quote
                 if book["bids"][0]["price"] == "0.83":
                     book["bids"], book["asks"] = (
@@ -663,7 +673,7 @@ def test_r1b_a_dropped_feed_goes_down_without_a_false_discrepancy(database_at, t
         session_id = conn.execute(
             "INSERT INTO collection_sessions (state, planned_start, planned_end) "
             "VALUES ('planned', %s, %s) RETURNING id",
-            (now - timedelta(seconds=1), now + timedelta(seconds=4.5)),
+            (now - timedelta(seconds=1), now + timedelta(seconds=6.5)),
         ).fetchone()[0]
     policy = live_policy()
     raw = capture_config(policy, str(MAPPING), session_id, 1)
@@ -703,13 +713,18 @@ def test_r1b_a_dropped_feed_goes_down_without_a_false_discrepancy(database_at, t
     tight = replace(detector_config(policy, derivation), alignment_seconds=Decimal("0.75"))
     consume_batch(url, replace(tight, batch_size=500))
     with connect(url, autocommit=True) as conn:
-        decisions = conn.execute(
+        discrepancies = conn.execute("SELECT count(*) FROM discrepancies").fetchone()[0]
+    with connect(url, autocommit=True) as conn:
+        kalshi_last = conn.execute(
+            "SELECT max(ms.received_ts) FROM market_snapshots ms JOIN venues v ON v.id=ms.venue_id "
+            "WHERE v.slug='kalshi'"
+        ).fetchone()[0]
+        after_drop = conn.execute(
             "SELECT di.decision, di.decision_reason, v.slug FROM detector_inputs di "
             "JOIN market_snapshots ms ON ms.id=di.market_snapshot_id JOIN venues v ON v.id=ms.venue_id "
-            "ORDER BY di.seq"
+            "WHERE v.slug='polymarket' AND ms.received_ts - %s > interval '0.75 s' ORDER BY di.seq",
+            (kalshi_last,),
         ).fetchall()
-        discrepancies = conn.execute("SELECT count(*) FROM discrepancies").fetchone()[0]
-    after_drop = [d for d in decisions if d[2] == "polymarket"][3:]
     assert discrepancies == 0  # no false discrepancy from one venue's movement alone
     assert after_drop and all(d[0] == "insufficient_coverage" for d in after_drop)
     assert {d[1] for d in after_drop} == {
