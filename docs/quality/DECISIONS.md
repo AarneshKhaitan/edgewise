@@ -341,3 +341,17 @@ D5 also covers the **email provider** (domain, quota and whether it supports ide
 **Compose password defaults.** `POSTGRES_PASSWORD` uses `${POSTGRES_PASSWORD:-edgewise_local_dev}` rather than the `:?` form, which aborted `docker compose down` as well as `up`. The container binds to loopback and `.env` supplies a real value where one is wanted.
 
 **Windows: use `127.0.0.1`, not `localhost`.** `localhost` resolves to IPv6 first and stalls before falling back. The README says so.
+
+## V-1 — Third venue (Wave 3 §5)
+
+**Recorded 12 Oct 2026, Aarnesh. Status: outcome B PROPOSED; not approved until the change request
+is reviewed.** Outcome A is not available: no third independent comparable venue has been evidenced,
+and the bounded third-venue spike was not performed in this working window because provider network
+access was unavailable from the development machine (no provider request was made). Outcome B is
+raised as [`CR-WAVE3-SCAL-01-PERF-02.md`](CR-WAVE3-SCAL-01-PERF-02.md): two independent venues,
+SCAL-01/PERF-02 stay `foundation`, resilience criterion R-1b applies (R-1a does not), and the V-2 lint
+refuses any three-venue claim. A two-venue demo without this record would be outcome B by silence;
+this record is what prevents that.
+
+**Coverage diagnosis (C-1, C-2).** Recorded in `docs/testing/WAVE-03-COVERAGE-DIAGNOSIS.md`; the
+alignment sweep is reported, not adopted. Any retuning is a B2 revision.
