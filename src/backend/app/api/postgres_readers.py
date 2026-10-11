@@ -268,3 +268,65 @@ class PostgresDiscrepancyReader:
 
     async def get(self, discrepancy_id: str) -> dict[str, Any] | None:
         return await asyncio.to_thread(self._get, discrepancy_id)
+
+
+class PostgresFeedHealthReader:
+    """Persisted feed health (Wave 3 §4). Every read is a read-refresh evaluation first, so a
+    dashboard opened long after a session re-evaluates rather than showing a stale projection."""
+
+    RECENT_EVENTS = 10
+
+    def __init__(self, database_url: str, policy_path: str | None = None):
+        from app.health.evaluator import DEFAULT_POLICY, load_health_policy
+
+        self._url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+        self._policy = load_health_policy(policy_path or DEFAULT_POLICY)
+
+    def _connect(self) -> psycopg.Connection:
+        try:
+            return psycopg.connect(self._url, connect_timeout=2, autocommit=True)
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+
+    def _all(self, at: datetime) -> list[dict[str, Any]]:
+        from app.health.evaluator import evaluate_venue
+
+        venues = []
+        try:
+            with self._connect() as conn:
+                for venue_id, slug in conn.execute(
+                    "SELECT id, slug FROM venues ORDER BY slug"
+                ).fetchall():
+                    with conn.transaction():
+                        evaluate_venue(conn, venue_id, at, self._policy)  # read refresh
+                    state, last_success, rate = conn.execute(
+                        "SELECT state, last_success_at, rejection_rate FROM feed_health_state "
+                        "WHERE venue_id=%s",
+                        (venue_id,),
+                    ).fetchone()
+                    events = conn.execute(
+                        "SELECT occurred_at, from_state, to_state, reason FROM feed_health_events "
+                        "WHERE venue_id=%s ORDER BY id DESC LIMIT %s",
+                        (venue_id, self.RECENT_EVENTS),
+                    ).fetchall()
+                    venues.append(
+                        {
+                            "venue": slug,
+                            "state": state,
+                            "last_success_at": _ts(last_success),
+                            "rejection_rate": None if rate is None else float(rate),
+                            "recent_events": [
+                                {
+                                    "at": _ts(occurred),
+                                    "event": f"{old or 'none'} → {new} ({reason})",
+                                }
+                                for occurred, old, new, reason in events
+                            ],
+                        }
+                    )
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+        return venues
+
+    async def all_venues(self) -> list[dict[str, Any]]:
+        return await asyncio.to_thread(self._all, datetime.now(UTC))

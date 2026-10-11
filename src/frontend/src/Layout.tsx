@@ -5,12 +5,20 @@ import { useCurrentUser } from "./auth/AuthGate";
 // cached data are labelled on screen). Switch off with VITE_DEMO_DATA=false when real data lands.
 export const DEMO_DATA = (import.meta.env.VITE_DEMO_DATA as string | undefined) !== "false";
 
-// Feed health stays fixture-backed in Wave 2, so its route keeps the label even when the
-// Postgres-backed feed and sessions run with VITE_DEMO_DATA=false.
-const FIXTURE_ONLY_ROUTES = ["/health"];
+// Feed health is fixture-backed unless the API runs the Postgres health reader (Wave 3 §4.8);
+// while it is, its route keeps the label even when the feed and sessions are live.
+export const FEED_HEALTH_IS_FIXTURE =
+  (import.meta.env.VITE_FEED_HEALTH_SOURCE as string | undefined) !== "postgres";
+const FIXTURE_HEALTH_ROUTES = ["/health"];
 
-export function showsDemoBanner(pathname: string, demoData: boolean = DEMO_DATA): boolean {
-  return demoData || FIXTURE_ONLY_ROUTES.some((route) => pathname.startsWith(route));
+export function showsDemoBanner(
+  pathname: string,
+  demoData: boolean = DEMO_DATA,
+  healthIsFixture: boolean = FEED_HEALTH_IS_FIXTURE,
+): boolean {
+  return (
+    demoData || (healthIsFixture && FIXTURE_HEALTH_ROUTES.some((route) => pathname.startsWith(route)))
+  );
 }
 
 export function Layout() {

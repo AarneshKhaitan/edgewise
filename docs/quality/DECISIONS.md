@@ -227,6 +227,26 @@ tests.
 
 The live feed serves only `mode = live` records; the contract checker refuses a replay record in
 the feed fixture.
+## Wave 3 feed-health policy and the `rejection_rate` granularity note
+
+**Recorded 12 Oct 2026, Aarnesh (WAVE-03-ACCEPTANCE §4.6, §4.6a; criterion H-14).**
+
+**Health policy artefact.** `config/wave3/health-policy-v1.json`, identified on every event and
+projection row as `wave3-health-policy-v1@<first 12 hex of its canonical SHA-256>`. Freshness 70 s
+and deadline 140 s are carried unchanged from the B2-approved live policy. The rolling rejection
+window, 300 s, is a **provisional** value with its derivation stated in the artefact; MON-01 requires
+the Quality Plan to document and version it, so it is not approved until the Quality Plan says so.
+
+**Controlled divergence from Build Plan §10.** §10 defines the rejection rate as "quotes rejected or
+quarantined ÷ quotes parsed from accepted responses". The derived layer records exclusion per
+**market** (`market_derivations`), and a market excluded as `incomplete_outcome_set` writes no
+`outcome_quotes` at all, so a quote-level denominator is not recoverable from stored evidence.
+Wave 3 therefore computes, persists and displays a **market-level** rate: markets excluded ÷
+markets parsed from responses whose `received_at` falls in the window (never `processed_at`, which
+would put a whole batch-derived session into one window). Numerator, denominator and window are
+stored on every projection row with a CHECK tying the rate to them; zero parsed is unavailable,
+never 0%. The dashboard states the market-level meaning. Moving to a quote-level rate would need
+per-outcome enumeration in the Wave 2 layer and is a Quality Plan decision.
 
 ## Wave 2 live decisions
 

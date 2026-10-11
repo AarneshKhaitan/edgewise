@@ -23,6 +23,7 @@ import psycopg
 
 from app.core.config import Settings, load_settings
 from app.detector.worker import DetectorConfig, consume_batch
+from app.health.evaluator import DEFAULT_POLICY as DEFAULT_HEALTH_POLICY
 from app.ingest.capture import digest_request
 from app.ingest.controlled_mapping import load_controlled_mapping
 from app.ingest.derivation import (
@@ -71,6 +72,7 @@ def capture_config(
         "live_enabled": True,
         "active_session_id": session_id,
         "mapping_artefact": mapping_path,
+        "health_policy_artefact": str(DEFAULT_HEALTH_POLICY),
         "max_attempts_per_session": cycles * per_cycle * 2,  # room for one retry per request
         "max_retries_per_request": 1,
         "gate_references": GATE_REFERENCES,
