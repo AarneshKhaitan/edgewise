@@ -1,0 +1,172 @@
+{
+  "artefact": "EDGEWISE controlled cross-venue mapping",
+  "mapping_version": 1,
+  "status": "approved",
+  "approval": {
+    "decisions": [
+      "B1",
+      "G2/B2"
+    ],
+    "recorded_in": "docs/quality/DECISIONS.md (Wave 2 live decisions, 2026-10-11)",
+    "recorded_by": "Aarnesh Khaitan (Lead Developer), on the team's sign-off",
+    "approved_on": "2026-10-11"
+  },
+  "scope": "FOMC 27-28 Oct 2026 rate decision (announced 28 Oct 2026); exact brackets only",
+  "excluded_by_decision": [
+    "Kalshi 'Cut >25bps' vs Polymarket '50+ bps decrease' (ambiguous off-grid settlement)",
+    "Kalshi 'Hike >25bps' vs Polymarket '50+ bps increase' (ambiguous off-grid settlement)"
+  ],
+  "source_evidence": [
+    "g1-targeted-fomc-20261011T131839Z.json",
+    "g1-targeted-fomc-wording-20261011T131953Z.json",
+    "g1-proposed-mapping-fomc-2026-10.json"
+  ],
+  "events": [
+    {
+      "slug": "fomc-2026-10-cut-25bps",
+      "description": "FOMC decision announced 28 Oct 2026: Cut 25bps / 25 bps decrease (binary)",
+      "scheduled_start": "2026-10-28T18:00:00Z",
+      "settlement_basis": "FOMC post-meeting statement; change in the target range",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "slug": "fomc-2026-10-hike-25bps",
+      "description": "FOMC decision announced 28 Oct 2026: Hike 25bps / 25 bps increase (binary)",
+      "scheduled_start": "2026-10-28T18:00:00Z",
+      "settlement_basis": "FOMC post-meeting statement; change in the target range",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "slug": "fomc-2026-10-hold",
+      "description": "FOMC decision announced 28 Oct 2026: Fed maintains rate / No change (binary)",
+      "scheduled_start": "2026-10-28T18:00:00Z",
+      "settlement_basis": "FOMC post-meeting statement; change in the target range",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    }
+  ],
+  "provider_markets": [
+    {
+      "venue": "kalshi",
+      "provider_market_key": "KXFEDDECISION-26OCT-C25",
+      "label": "Cut 25bps",
+      "event_slug": "fomc-2026-10-cut-25bps",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-C25:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-C25:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+      "label": "25 bps decrease",
+      "event_slug": "fomc-2026-10-cut-25bps",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "33268510350568915228897273528353467773422190590579607471427765079749830445947",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "110888499829195123034987289109543572302716575133123608254293945182185650232552",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "KXFEDDECISION-26OCT-H25",
+      "label": "Hike 25bps",
+      "event_slug": "fomc-2026-10-hike-25bps",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H25:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H25:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+      "label": "25 bps increase",
+      "event_slug": "fomc-2026-10-hike-25bps",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "55159722761418013044126414276680602270318000841690689684819994448621694923050",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "78632395083310670734315205502061249602319069653915932320155846460019107676757",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "KXFEDDECISION-26OCT-H0",
+      "label": "Fed maintains rate",
+      "event_slug": "fomc-2026-10-hold",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H0:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H0:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3",
+      "label": "No change",
+      "event_slug": "fomc-2026-10-hold",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "111061902544814266207267295505639408607400625795891618462682726460921782993748",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "42038775866198212615491650114881818219665139981763207699110491615333273795415",
+          "canonical_outcome": "no"
+        }
+      ]
+    }
+  ]
+}
