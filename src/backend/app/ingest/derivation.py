@@ -14,7 +14,7 @@ import psycopg
 from psycopg.pq import TransactionStatus
 
 from app.ingest.identity import observation_identity_v2, quote_digest_v2
-from app.ingest.normalise import TRANSFORM_VERSION, normalise_market
+from app.ingest.normalise import TRANSFORMS, normalise_market
 from app.ingest.protocol import (
     Adapter,
     AdapterError,
@@ -127,7 +127,7 @@ def derive_enumerated_market(
     """
     if conn.info.transaction_status != TransactionStatus.IDLE:
         raise RuntimeError("market derivation must run after parser enumeration commits")
-    if transform_version != TRANSFORM_VERSION:
+    if transform_version not in TRANSFORMS:
         raise ValueError(f"unsupported transform version {transform_version}")
     with conn.transaction():
         provider_market = conn.execute(
@@ -166,6 +166,7 @@ def derive_enumerated_market(
             mapping_version=mapping_version,
             outcome_mapping=outcome_mapping,
             expected_canonical_outcomes=expected,
+            transform_version=transform_version,
         )
         conn.execute(
             "INSERT INTO market_derivations "
@@ -212,15 +213,22 @@ def derive_enumerated_market(
         derived_rows = []
         for outcome in result.outcomes:
             parsed = market_outcomes[outcome.provider_outcome_key]
+            quote_fields = {
+                "price_format": outcome.price_format,
+                "decimal_odds": outcome.decimal_odds,
+                "bid": outcome.bid,
+                "ask": outcome.ask,
+                "last": outcome.last,
+                "depth": outcome.depth,
+            }
             identity = observation_identity_v2(
                 venue_id=venue_id,
                 provider_market_key=market.provider_market_key,
                 canonical_outcome_id=outcome.canonical_outcome_id,
                 provider_ts=market.provider_ts,
-                price_format="decimal",
-                decimal_odds=outcome.decimal_odds,
+                **quote_fields,
             )
-            digest = quote_digest_v2(price_format="decimal", decimal_odds=outcome.decimal_odds)
+            digest = quote_digest_v2(**quote_fields)
             previous = conn.execute(
                 "SELECT observation_identity FROM venue_observations "
                 "WHERE venue_id = %s AND provider_market_key = %s AND canonical_outcome_id = %s "
@@ -230,8 +238,9 @@ def derive_enumerated_market(
             inserted_observation = conn.execute(
                 "INSERT INTO venue_observations "
                 "(venue_id, provider_market_key, canonical_outcome_id, provider_outcome_key, provider_ts, price_format, "
-                "decimal_odds, quote_digest, identity_version, observation_identity, first_seen_response_id, first_seen_at) "
-                "VALUES (%s, %s, %s, %s, %s, 'decimal', %s, %s, 2, %s, %s, %s) "
+                "decimal_odds, bid, ask, last, depth, quote_digest, identity_version, observation_identity, "
+                "first_seen_response_id, first_seen_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 2, %s, %s, %s) "
                 "ON CONFLICT (identity_version, observation_identity) DO NOTHING RETURNING id",
                 (
                     venue_id,
@@ -239,7 +248,12 @@ def derive_enumerated_market(
                     outcome.canonical_outcome_id,
                     parsed.provider_outcome_key,
                     market.provider_ts,
+                    outcome.price_format,
                     outcome.decimal_odds,
+                    outcome.bid,
+                    outcome.ask,
+                    outcome.last,
+                    outcome.depth,
                     digest,
                     identity,
                     response_id,
