@@ -194,3 +194,27 @@ establish a persistent device/network outage or a platform comparability failure
 that this bounded discovery attempt could not connect. No mapping or policy values are proposed
 from this failed measurement. B1/B11/B13 and B2/G2 remain pending measured evidence and review;
 Wave 2 is not complete and cannot proceed to G2 approval from these results.
+
+## Connectivity re-check — 2026-10-11T10:21Z
+
+One key-free connectivity diagnostic ran outside the tool sandbox with TLS verification enabled
+and no proxy bypass (the `trust_env=false` comparison ran only because no environment, WinHTTP or
+Internet Settings proxy/PAC/auto-detection was found). Redacted report:
+[`connectivity-diagnostic-20261011T102139Z.json`](connectivity-diagnostic-20261011T102139Z.json).
+
+| Host | `curl.exe` | httpx `trust_env=true` / `false` |
+| --- | --- | --- |
+| `gamma-api.polymarket.com` | exit 35 (TLS connect error), no HTTP | `ConnectError` ← `ConnectionResetError`, errno 22 / winerror 64, no HTTP |
+| `external-api.kalshi.com` | exit 35, no HTTP | same as Polymarket |
+| `www.example.com` (control) | HTTP 200 | HTTP 200 / HTTP 200 |
+
+`Test-NetConnection` hit its 9-second subprocess timeout for all three hosts, including the
+control that succeeded over HTTPS, so it is again inconclusive. Both provider hosts fail during
+connection/TLS setup for native curl and Python alike while general HTTPS succeeds; this is not a
+project Python/httpx configuration defect and no code was changed. Because the same hosts returned
+HTTP 200 at 09:33Z, the cause is an environmental/network-path condition affecting these provider
+hosts in this window, not evidence about the providers or market overlap.
+
+Per the stopping rule, no candidate discovery, order-book read or Odds API request was made after
+this diagnostic (zero provider attempts, zero credits). G1 overlap remains unestablished; B1, B11,
+B13 and B2/G2 have no proposals derived from it; Wave 2 is **not complete**.
