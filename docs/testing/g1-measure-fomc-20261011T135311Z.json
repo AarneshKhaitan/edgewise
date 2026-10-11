@@ -1,0 +1,153 @@
+{
+  "content_change": {},
+  "generated_at": "2026-10-11T13:54:16.980Z",
+  "limitations": [
+    "Content changes are detected only at the polling interval; faster changes are not observable.",
+    "Kalshi order books carry no provider timestamp; Kalshi freshness can use receipt time only.",
+    "Absent rate-limit headers are recorded as not_offered; no quota fact is inferred.",
+    "Order-book levels are hashed in memory; no response body is written."
+  ],
+  "polymarket_provider_timestamp_age_seconds": {
+    "n": 0
+  },
+  "provider_hash_change": {},
+  "providers": {
+    "kalshi": {
+      "empty_book_responses": 0,
+      "incomplete_market_observations": 0,
+      "latency_ms": {
+        "n": 0
+      },
+      "outcomes": {
+        "transport_error": 3
+      },
+      "rate_limit_headers": {
+        "retry-after": [],
+        "x-ratelimit-limit": [],
+        "x-ratelimit-remaining": [],
+        "x-ratelimit-reset": []
+      },
+      "requests": 3
+    },
+    "polymarket": {
+      "empty_book_responses": 0,
+      "incomplete_market_observations": 0,
+      "latency_ms": {
+        "n": 0
+      },
+      "outcomes": {
+        "transport_error": 3
+      },
+      "rate_limit_headers": {
+        "retry-after": [],
+        "x-ratelimit-limit": [],
+        "x-ratelimit-remaining": [],
+        "x-ratelimit-reset": []
+      },
+      "requests": 3
+    }
+  },
+  "report_type": "G1 bounded cadence measurement (B11)",
+  "requests": [
+    {
+      "cycle": 1,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": "connect_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T13:53:14.392Z",
+      "status": null
+    },
+    {
+      "cycle": 1,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": "connect_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T13:53:14.991Z",
+      "status": null
+    },
+    {
+      "cycle": 2,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": "connect_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T13:53:46.366Z",
+      "status": null
+    },
+    {
+      "cycle": 2,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": "connect_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T13:53:46.395Z",
+      "status": null
+    },
+    {
+      "cycle": 3,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": "connect_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T13:54:16.657Z",
+      "status": null
+    },
+    {
+      "cycle": 3,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": "connect_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T13:54:16.685Z",
+      "status": null
+    }
+  ],
+  "scope": {
+    "cycles_planned": 60,
+    "cycles_run": 3,
+    "interval_seconds": 30.0,
+    "kalshi_ticker": "KXFEDDECISION-26OCT-H0",
+    "mapping_artefact": "C:/Users/HP/Desktop/sc3040/edgewise/config/wave2/fomc-2026-10-mapping-v1.json",
+    "mapping_sha256": "f055e9032c6df11a78fcf5a8fa2447ffc78424df5f01a75aa0c428cbb3db0fcf",
+    "mapping_version": 1,
+    "max_requests": 120,
+    "odds_api_calls": 0,
+    "polymarket_markets": [
+      "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+      "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+      "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3"
+    ],
+    "requests_made": 6,
+    "stop_reason": "3 consecutive failed requests for one provider",
+    "tls_verification": "enabled"
+  },
+  "status": "measurement_only",
+  "successful_poll_gaps_seconds": {
+    "kalshi": {
+      "n": 0
+    },
+    "polymarket": {
+      "n": 0
+    }
+  }
+}
