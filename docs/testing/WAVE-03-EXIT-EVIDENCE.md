@@ -92,6 +92,36 @@ Provider calls in Wave 3: 12 connectivity probes (key-free), 3 spike GETs, 40 se
 - Two demo-breaking defects found by an author-machine browser check were fixed (`2edd376`): the API
   status call was cross-origin, and the feed-health page shared the proxied `/health` path.
 
+## Follow-up: two missed defects (`fix/wave3-episode-outcome-closure`, 12 Oct 2026)
+
+A review after the exit record found two defects that the Wave 3 tests did not cover. This is a
+correction of missed coverage, **not** a new approval or completion claim; nothing above changes
+status because of it.
+
+| # | Defect | Fix | Commit |
+| --- | --- | --- | --- |
+| P0 | `record_below_threshold()` advanced **every** open episode of an event on any `no_discrepancy`, so an outcome with a single eligible venue could close on another outcome's evidence (§3.3: insufficient coverage must not advance) | An episode advances only when **its own** outcome had at least two distinct venues in the decision's comparison set and a below-threshold range; a qualifying decision resets only its own outcome and advances nothing else. The 0015 backfill applies the same rule from `detector_input_quotes`, so E-11 parity holds. The public decision/provenance model is unchanged | `3193b4e` |
+| P1 | `finalize_scope()` raised on a second call (duplicate finalization row) | Under the same checkpoint and advisory locks, an already finalized scope returns its recorded result and changes nothing; inputs stay refused (path 64) | `544bfe0` |
+
+Note on P0: with today's derived layer every snapshot carries its event's complete outcome set,
+so all outcomes of an event share coverage and the defect was latent; the detector no longer
+relies on that invariant. The 0015 migration was edited in place because it is unmerged and
+unreleased; databases already migrated locally held no discrepancies to backfill.
+
+Tests added: the specified regression (A one venue, B two venues below threshold, three
+`no_discrepancy` cycles → A stays open at 0, B closes), the positive case (comparable A advances;
+a qualifying decision on B leaves A alone), selector cases, a missing-threshold refusal, and
+finalize-twice (no exception, one finalization row, episodes and discrepancy provenance unchanged,
+inputs still refused). Focused episode, backfill and detector suites with Postgres and Redis:
+**56 passed**.
+
+Full gate at `544bfe0`: `bash scripts/check --with-services --with-linux-shutdown` →
+**`ALL CHECKS RAN AND PASSED`**, exit 0 — backend **1045 passed, 0 skipped**; traceability full,
+25 requirements, 0 skipped / 0 failed; contract ok (34 states); frontend 54 passed; production
+build passed; Linux shutdown 5 passed. Raw output:
+`C:\Users\HP\Desktop\sc3040\wave3-followup-check-20261012T045013.log`. No contract or UI surface
+changed. No live-provider call was made.
+
 ## What remains before Wave 3 can be called complete (§15)
 
 1. Peer review and Kelvin's approval of MR-A, MR-B, MR-C, then MR-D; real merges in the order in
