@@ -62,6 +62,8 @@ TABLES = {
     "episodes",
     "episode_revisions",
     "detector_scope_finalizations",
+    "feed_health_events",
+    "feed_health_state",
     "alembic_version",
 }
 
@@ -76,6 +78,7 @@ def _live() -> LiveSchema:
             "collection_sessions",
             "episodes",
             "episode_revisions",
+            "feed_health_events",
         },
     )
     for table in GUARDED:
