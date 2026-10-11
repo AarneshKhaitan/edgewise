@@ -124,5 +124,5 @@ def run_live_session(
         runtimes=runtimes,
         transport=transport,
         environ=_credential_environment(settings),
-        stop_requested=stop_requested,
+        stop_requested=stop_requested or (lambda: False),
     )
