@@ -1,0 +1,432 @@
+{
+  "manifest_type": "PROPOSED cross-venue mapping — not approved, not loaded by any code",
+  "proposed_mapping_version": 1,
+  "proposed_at": "2026-10-11",
+  "proposed_by": "Aarnesh Khaitan (Lead Developer)",
+  "approval": {
+    "state": "proposed",
+    "approved_by": null,
+    "required_before_use": [
+      "documented settlement-equivalence review of each pair",
+      "G2/B2 policy sign-off (Sean + Aditi)",
+      "peer review",
+      "Kelvin release-manager approval"
+    ]
+  },
+  "source_evidence": [
+    "g1-targeted-fomc-20261011T131839Z.json",
+    "g1-targeted-fomc-wording-20261011T131953Z.json"
+  ],
+  "scope": {
+    "kalshi_event": "KXFEDDECISION-26OCT",
+    "polymarket_event_id": "606422",
+    "meeting": "FOMC 27-28 Oct 2026, decision 28 Oct 2026"
+  },
+  "shape": "one canonical binary event per rate bracket; provider YES/NO outcomes map to yes/no",
+  "keys": "Kalshi keys follow KalshiAdapter orderbook parsing ({ticker}:YES/NO); Polymarket outcome keys are CLOB token ids",
+  "events": [
+    {
+      "slug": "fomc-2026-10-cut-25bps",
+      "description": "FOMC decision announced 28 Oct 2026: Cut 25bps / 25 bps decrease (binary)",
+      "scheduled_start": "2026-10-28T18:00:00Z",
+      "settlement_basis": "FOMC post-meeting statement, change in target range (review open items)",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ],
+      "review_basis": "identical rule-parsed bracket"
+    },
+    {
+      "slug": "fomc-2026-10-hold",
+      "description": "FOMC decision announced 28 Oct 2026: Fed maintains rate / No change (binary)",
+      "scheduled_start": "2026-10-28T18:00:00Z",
+      "settlement_basis": "FOMC post-meeting statement, change in target range (review open items)",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ],
+      "review_basis": "identical rule-parsed bracket"
+    },
+    {
+      "slug": "fomc-2026-10-hike-25bps",
+      "description": "FOMC decision announced 28 Oct 2026: Hike 25bps / 25 bps increase (binary)",
+      "scheduled_start": "2026-10-28T18:00:00Z",
+      "settlement_basis": "FOMC post-meeting statement, change in target range (review open items)",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ],
+      "review_basis": "identical rule-parsed bracket"
+    },
+    {
+      "slug": "fomc-2026-10-cut-more-than-25bps",
+      "description": "FOMC decision announced 28 Oct 2026: Cut >25bps / 50+ bps decrease (binary)",
+      "scheduled_start": "2026-10-28T18:00:00Z",
+      "settlement_basis": "FOMC post-meeting statement, change in target range (review open items)",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ],
+      "review_basis": "'more than N' vs 'at least N+25' coincide only on a 25 bp grid; off-grid rounding rules must be reviewed"
+    },
+    {
+      "slug": "fomc-2026-10-hike-more-than-25bps",
+      "description": "FOMC decision announced 28 Oct 2026: Hike >25bps / 50+ bps increase (binary)",
+      "scheduled_start": "2026-10-28T18:00:00Z",
+      "settlement_basis": "FOMC post-meeting statement, change in target range (review open items)",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ],
+      "review_basis": "'more than N' vs 'at least N+25' coincide only on a 25 bp grid; off-grid rounding rules must be reviewed"
+    }
+  ],
+  "provider_markets": [
+    {
+      "venue": "kalshi",
+      "provider_market_key": "KXFEDDECISION-26OCT-C25",
+      "event_slug": "fomc-2026-10-cut-25bps",
+      "mapping_state": "mapped",
+      "ambiguity_reason": null,
+      "outcome_map": [
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-C25:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-C25:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+      "event_slug": "fomc-2026-10-cut-25bps",
+      "mapping_state": "mapped",
+      "ambiguity_reason": null,
+      "outcome_map": [
+        {
+          "provider_outcome_key": "33268510350568915228897273528353467773422190590579607471427765079749830445947",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "110888499829195123034987289109543572302716575133123608254293945182185650232552",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "KXFEDDECISION-26OCT-H0",
+      "event_slug": "fomc-2026-10-hold",
+      "mapping_state": "mapped",
+      "ambiguity_reason": null,
+      "outcome_map": [
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H0:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H0:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3",
+      "event_slug": "fomc-2026-10-hold",
+      "mapping_state": "mapped",
+      "ambiguity_reason": null,
+      "outcome_map": [
+        {
+          "provider_outcome_key": "111061902544814266207267295505639408607400625795891618462682726460921782993748",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "42038775866198212615491650114881818219665139981763207699110491615333273795415",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "KXFEDDECISION-26OCT-H25",
+      "event_slug": "fomc-2026-10-hike-25bps",
+      "mapping_state": "mapped",
+      "ambiguity_reason": null,
+      "outcome_map": [
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H25:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H25:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+      "event_slug": "fomc-2026-10-hike-25bps",
+      "mapping_state": "mapped",
+      "ambiguity_reason": null,
+      "outcome_map": [
+        {
+          "provider_outcome_key": "55159722761418013044126414276680602270318000841690689684819994448621694923050",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "78632395083310670734315205502061249602319069653915932320155846460019107676757",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "KXFEDDECISION-26OCT-C26",
+      "event_slug": "fomc-2026-10-cut-more-than-25bps",
+      "mapping_state": "ambiguous",
+      "ambiguity_reason": "'more than N' vs 'at least N+25' coincide only on a 25 bp grid; off-grid rounding rules must be reviewed",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-C26:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-C26:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f",
+      "event_slug": "fomc-2026-10-cut-more-than-25bps",
+      "mapping_state": "ambiguous",
+      "ambiguity_reason": "'more than N' vs 'at least N+25' coincide only on a 25 bp grid; off-grid rounding rules must be reviewed",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "17010377994663817312158123655937348199252960045746746128731746451645055725586",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "61725366781282351729996972759460154434089275036953062948669003249092837754960",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "KXFEDDECISION-26OCT-H26",
+      "event_slug": "fomc-2026-10-hike-more-than-25bps",
+      "mapping_state": "ambiguous",
+      "ambiguity_reason": "'more than N' vs 'at least N+25' coincide only on a 25 bp grid; off-grid rounding rules must be reviewed",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H26:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "KXFEDDECISION-26OCT-H26:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316",
+      "event_slug": "fomc-2026-10-hike-more-than-25bps",
+      "mapping_state": "ambiguous",
+      "ambiguity_reason": "'more than N' vs 'at least N+25' coincide only on a 25 bp grid; off-grid rounding rules must be reviewed",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "18246296022868501258060085368606280205967114341141276439803424448463050819498",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "41864497411878191766967581422432961750808440991174085516384293402629587721839",
+          "canonical_outcome": "no"
+        }
+      ]
+    }
+  ],
+  "excluded_from_proposal": [
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-C26",
+        "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-C26",
+        "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-C26",
+        "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-C26",
+        "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-C25",
+        "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-C25",
+        "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-C25",
+        "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-C25",
+        "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H0",
+        "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H0",
+        "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H0",
+        "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H0",
+        "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H25",
+        "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H25",
+        "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H25",
+        "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H25",
+        "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H26",
+        "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H26",
+        "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H26",
+        "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3"
+      ],
+      "basis": "different rule-parsed bracket"
+    },
+    {
+      "pair": [
+        "KXFEDDECISION-26OCT-H26",
+        "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b"
+      ],
+      "basis": "different rule-parsed bracket"
+    }
+  ],
+  "prerequisites_not_met": [
+    "Derivation accepts only decimal odds > 1; probability prices are excluded as unsupported_price_format.",
+    "Polymarket single-token /book responses carry one outcome and would be excluded as incomplete_outcome_set."
+  ]
+}

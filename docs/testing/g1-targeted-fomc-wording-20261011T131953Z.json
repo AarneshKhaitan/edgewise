@@ -1,0 +1,756 @@
+{
+  "candidate_pairs": {
+    "exact_bracket_candidates": [
+      {
+        "automatic_mapping": false,
+        "basis": "identical rule-parsed bracket",
+        "kalshi_label": "Cut 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C25",
+        "polymarket_label": "25 bps decrease",
+        "polymarket_market_id": "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "identical rule-parsed bracket",
+        "kalshi_label": "Fed maintains rate",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H0",
+        "polymarket_label": "No change",
+        "polymarket_market_id": "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "identical rule-parsed bracket",
+        "kalshi_label": "Hike 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H25",
+        "polymarket_label": "25 bps increase",
+        "polymarket_market_id": "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+        "settlement_equivalence": "not_asserted"
+      }
+    ],
+    "possible_candidates_needing_review": [
+      {
+        "automatic_mapping": false,
+        "basis": "'more than N' vs 'at least N+25' coincide only on a 25 bp grid; off-grid rounding rules must be reviewed",
+        "kalshi_label": "Cut >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C26",
+        "polymarket_label": "50+ bps decrease",
+        "polymarket_market_id": "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "'more than N' vs 'at least N+25' coincide only on a 25 bp grid; off-grid rounding rules must be reviewed",
+        "kalshi_label": "Hike >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H26",
+        "polymarket_label": "50+ bps increase",
+        "polymarket_market_id": "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316",
+        "settlement_equivalence": "not_asserted"
+      }
+    ],
+    "rejected_pairs": [
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Cut >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C26",
+        "polymarket_label": "25 bps decrease",
+        "polymarket_market_id": "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Cut >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C26",
+        "polymarket_label": "No change",
+        "polymarket_market_id": "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Cut >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C26",
+        "polymarket_label": "25 bps increase",
+        "polymarket_market_id": "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Cut >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C26",
+        "polymarket_label": "50+ bps increase",
+        "polymarket_market_id": "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Cut 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C25",
+        "polymarket_label": "50+ bps decrease",
+        "polymarket_market_id": "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Cut 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C25",
+        "polymarket_label": "No change",
+        "polymarket_market_id": "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Cut 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C25",
+        "polymarket_label": "25 bps increase",
+        "polymarket_market_id": "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Cut 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-C25",
+        "polymarket_label": "50+ bps increase",
+        "polymarket_market_id": "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Fed maintains rate",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H0",
+        "polymarket_label": "50+ bps decrease",
+        "polymarket_market_id": "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Fed maintains rate",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H0",
+        "polymarket_label": "25 bps decrease",
+        "polymarket_market_id": "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Fed maintains rate",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H0",
+        "polymarket_label": "25 bps increase",
+        "polymarket_market_id": "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Fed maintains rate",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H0",
+        "polymarket_label": "50+ bps increase",
+        "polymarket_market_id": "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Hike 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H25",
+        "polymarket_label": "50+ bps decrease",
+        "polymarket_market_id": "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Hike 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H25",
+        "polymarket_label": "25 bps decrease",
+        "polymarket_market_id": "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Hike 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H25",
+        "polymarket_label": "No change",
+        "polymarket_market_id": "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Hike 25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H25",
+        "polymarket_label": "50+ bps increase",
+        "polymarket_market_id": "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Hike >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H26",
+        "polymarket_label": "50+ bps decrease",
+        "polymarket_market_id": "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Hike >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H26",
+        "polymarket_label": "25 bps decrease",
+        "polymarket_market_id": "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Hike >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H26",
+        "polymarket_label": "No change",
+        "polymarket_market_id": "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3",
+        "settlement_equivalence": "not_asserted"
+      },
+      {
+        "automatic_mapping": false,
+        "basis": "different rule-parsed bracket",
+        "kalshi_label": "Hike >25bps",
+        "kalshi_market_id": "KXFEDDECISION-26OCT-H26",
+        "polymarket_label": "25 bps increase",
+        "polymarket_market_id": "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+        "settlement_equivalence": "not_asserted"
+      }
+    ]
+  },
+  "events": {
+    "kalshi": {
+      "category": "Economics",
+      "event_ticker": "KXFEDDECISION-26OCT",
+      "mutually_exclusive": true,
+      "series_ticker": "KXFEDDECISION",
+      "settlement_sources": [
+        {
+          "name": "Federal Reserve",
+          "url": "https://www.federalreserve.gov"
+        }
+      ],
+      "strike_date": "2026-10-28T18:00:00Z",
+      "sub_title": "On Oct 28, 2026",
+      "title": "Fed decision in Oct 2026?"
+    },
+    "polymarket": {
+      "end_date": "2026-10-29T03:59:00Z",
+      "event_id": "606422",
+      "neg_risk": true,
+      "settlement_wording": [
+        "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's October 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for October 27-28, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their October meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket."
+      ],
+      "slug": "fed-decision-in-october-20260617190323537",
+      "tags": [
+        "Global-Rates",
+        "economic-policy",
+        "economy",
+        "fed",
+        "fed-rates",
+        "fomc",
+        "kevin-warsh",
+        "macro-indicators",
+        "recurring",
+        "trump"
+      ],
+      "title": "Fed Decision in October?"
+    }
+  },
+  "excluded_markets": [],
+  "generated_at": "2026-10-11T13:19:59.127Z",
+  "limitations": [
+    "Brackets are extracted by fixed wording rules; pairs are review candidates only.",
+    "Settlement equivalence, timing basis and rounding rules require human review.",
+    "One window does not measure inter-update intervals or policy timing values.",
+    "Polymarket books were sampled for the Yes token only.",
+    "Response bodies are parsed in memory and are not included or persisted."
+  ],
+  "market_counts": {
+    "kalshi": 5,
+    "polymarket": 5
+  },
+  "markets": {
+    "kalshi": [
+      {
+        "bracket_label": "Cut >25bps",
+        "discovery_quote": {
+          "yes_ask_dollars": "0.0100",
+          "yes_ask_size_fp": "2322787.64",
+          "yes_bid_dollars": "0.0000",
+          "yes_bid_size_fp": "0.00"
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "YES",
+          "NO"
+        ],
+        "parsed_bracket": {
+          "bound": "more_than",
+          "bps": 25,
+          "direction": "cut"
+        },
+        "provider_event_id": "KXFEDDECISION-26OCT",
+        "provider_market_id": "KXFEDDECISION-26OCT-C26",
+        "settlement_wording": [
+          "If the Federal Reserve does a Cut of   25bps on October 28, 2026, then the market resolves to Yes.",
+          "The outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves \u201cHike   25 bps\u201d to Yes and \u201cHike 25 bps\u201d to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, \u201cFed maintains rate\u201d resolves to Yes and all other outcomes resolve to No."
+        ],
+        "source_timestamps": {
+          "close_time": "2026-10-28T17:59:00Z",
+          "expected_expiration_time": "2026-10-28T18:05:00Z",
+          "open_time": "2025-09-29T14:00:00Z",
+          "updated_time": "2026-09-30T18:52:10.739024Z"
+        },
+        "status": "active",
+        "title": "Will the Federal Reserve Cut rates by >25bps at their October 2026 meeting?"
+      },
+      {
+        "bracket_label": "Cut 25bps",
+        "discovery_quote": {
+          "yes_ask_dollars": "0.0100",
+          "yes_ask_size_fp": "1758715.82",
+          "yes_bid_dollars": "0.0000",
+          "yes_bid_size_fp": "0.00"
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "YES",
+          "NO"
+        ],
+        "parsed_bracket": {
+          "bound": "exactly",
+          "bps": 25,
+          "direction": "cut"
+        },
+        "provider_event_id": "KXFEDDECISION-26OCT",
+        "provider_market_id": "KXFEDDECISION-26OCT-C25",
+        "settlement_wording": [
+          "If the Federal Reserve does a Cut of 25bps on October 28, 2026, then the market resolves to Yes.",
+          "The outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves \u201cHike   25 bps\u201d to Yes and \u201cHike 25 bps\u201d to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, \u201cFed maintains rate\u201d resolves to Yes and all other outcomes resolve to No."
+        ],
+        "source_timestamps": {
+          "close_time": "2026-10-28T17:59:00Z",
+          "expected_expiration_time": "2026-10-28T18:05:00Z",
+          "open_time": "2025-09-29T14:00:00Z",
+          "updated_time": "2026-09-30T18:52:10.739024Z"
+        },
+        "status": "active",
+        "title": "Will the Federal Reserve Cut rates by 25bps at their October 2026 meeting?"
+      },
+      {
+        "bracket_label": "Fed maintains rate",
+        "discovery_quote": {
+          "yes_ask_dollars": "0.8500",
+          "yes_ask_size_fp": "60172.35",
+          "yes_bid_dollars": "0.8400",
+          "yes_bid_size_fp": "154.01"
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "YES",
+          "NO"
+        ],
+        "parsed_bracket": {
+          "bound": "exactly",
+          "bps": 0,
+          "direction": "hold"
+        },
+        "provider_event_id": "KXFEDDECISION-26OCT",
+        "provider_market_id": "KXFEDDECISION-26OCT-H0",
+        "settlement_wording": [
+          "If the Federal Reserve does a Hike of 0bps on October 28, 2026, then the market resolves to Yes.",
+          "The outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves \u201cHike   25 bps\u201d to Yes and \u201cHike 25 bps\u201d to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, \u201cFed maintains rate\u201d resolves to Yes and all other outcomes resolve to No."
+        ],
+        "source_timestamps": {
+          "close_time": "2026-10-28T17:59:00Z",
+          "expected_expiration_time": "2026-10-28T18:05:00Z",
+          "open_time": "2025-09-29T14:00:00Z",
+          "updated_time": "2026-09-30T18:52:10.739024Z"
+        },
+        "status": "active",
+        "title": "Will the Federal Reserve Hike rates by 0bps at their October 2026 meeting?"
+      },
+      {
+        "bracket_label": "Hike 25bps",
+        "discovery_quote": {
+          "yes_ask_dollars": "0.1600",
+          "yes_ask_size_fp": "4162.19",
+          "yes_bid_dollars": "0.1500",
+          "yes_bid_size_fp": "11175.58"
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "YES",
+          "NO"
+        ],
+        "parsed_bracket": {
+          "bound": "exactly",
+          "bps": 25,
+          "direction": "hike"
+        },
+        "provider_event_id": "KXFEDDECISION-26OCT",
+        "provider_market_id": "KXFEDDECISION-26OCT-H25",
+        "settlement_wording": [
+          "If the Federal Reserve does a Hike of 25bps on October 28, 2026, then the market resolves to Yes.",
+          "The outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves \u201cHike   25 bps\u201d to Yes and \u201cHike 25 bps\u201d to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, \u201cFed maintains rate\u201d resolves to Yes and all other outcomes resolve to No."
+        ],
+        "source_timestamps": {
+          "close_time": "2026-10-28T17:59:00Z",
+          "expected_expiration_time": "2026-10-28T18:05:00Z",
+          "open_time": "2025-09-29T14:00:00Z",
+          "updated_time": "2026-09-30T18:52:10.739024Z"
+        },
+        "status": "active",
+        "title": "Will the Federal Reserve Hike rates by 25bps at their October 2026 meeting?"
+      },
+      {
+        "bracket_label": "Hike >25bps",
+        "discovery_quote": {
+          "yes_ask_dollars": "0.0100",
+          "yes_ask_size_fp": "1254706.98",
+          "yes_bid_dollars": "0.0000",
+          "yes_bid_size_fp": "0.00"
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "YES",
+          "NO"
+        ],
+        "parsed_bracket": {
+          "bound": "more_than",
+          "bps": 25,
+          "direction": "hike"
+        },
+        "provider_event_id": "KXFEDDECISION-26OCT",
+        "provider_market_id": "KXFEDDECISION-26OCT-H26",
+        "settlement_wording": [
+          "If the Federal Reserve does a Hike of   25bps on October 28, 2026, then the market resolves to Yes.",
+          "The outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves \u201cHike   25 bps\u201d to Yes and \u201cHike 25 bps\u201d to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, \u201cFed maintains rate\u201d resolves to Yes and all other outcomes resolve to No."
+        ],
+        "source_timestamps": {
+          "close_time": "2026-10-28T17:59:00Z",
+          "expected_expiration_time": "2026-10-28T18:05:00Z",
+          "open_time": "2025-09-29T14:00:00Z",
+          "updated_time": "2026-09-30T18:52:10.739024Z"
+        },
+        "status": "active",
+        "title": "Will the Federal Reserve Hike rates by >25bps at their October 2026 meeting?"
+      }
+    ],
+    "polymarket": [
+      {
+        "bracket_label": "50+ bps decrease",
+        "discovery_quote": {
+          "bestAsk": 0.002,
+          "bestBid": 0.001,
+          "lastTradePrice": 0.001
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "Yes",
+          "No"
+        ],
+        "outcome_token_ids": [
+          "17010377994663817312158123655937348199252960045746746128731746451645055725586",
+          "61725366781282351729996972759460154434089275036953062948669003249092837754960"
+        ],
+        "parsed_bracket": {
+          "bound": "at_least",
+          "bps": 50,
+          "direction": "cut"
+        },
+        "provider_market_id": "0xa69ef420d8b4075ad8ba8611d02c63cb2ece46f5c8c643af223c272689b0c96f",
+        "settlement_wording": [
+          "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's October 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for October 27-28, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their October meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+        ],
+        "source_timestamps": {
+          "endDate": "2026-10-29T03:59:00Z",
+          "startDate": "2026-06-18T00:33:16.217093Z",
+          "updatedAt": "2026-10-11T13:11:44.619033Z"
+        },
+        "status": {
+          "active": true,
+          "closed": false
+        },
+        "title": "Will the Fed decrease interest rates by 50+ bps after the October 2026 meeting?"
+      },
+      {
+        "bracket_label": "25 bps decrease",
+        "discovery_quote": {
+          "bestAsk": 0.006,
+          "bestBid": 0.005,
+          "lastTradePrice": 0.006
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "Yes",
+          "No"
+        ],
+        "outcome_token_ids": [
+          "33268510350568915228897273528353467773422190590579607471427765079749830445947",
+          "110888499829195123034987289109543572302716575133123608254293945182185650232552"
+        ],
+        "parsed_bracket": {
+          "bound": "exactly",
+          "bps": 25,
+          "direction": "cut"
+        },
+        "provider_market_id": "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+        "settlement_wording": [
+          "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's October 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for October 27-28, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their October meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+        ],
+        "source_timestamps": {
+          "endDate": "2026-10-29T03:59:00Z",
+          "startDate": "2026-06-18T00:02:08.765961Z",
+          "updatedAt": "2026-10-11T13:13:46.787455Z"
+        },
+        "status": {
+          "active": true,
+          "closed": false
+        },
+        "title": "Will the Fed decrease interest rates by 25 bps after the October 2026 meeting?"
+      },
+      {
+        "bracket_label": "No change",
+        "discovery_quote": {
+          "bestAsk": 0.84,
+          "bestBid": 0.83,
+          "lastTradePrice": 0.84
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "Yes",
+          "No"
+        ],
+        "outcome_token_ids": [
+          "111061902544814266207267295505639408607400625795891618462682726460921782993748",
+          "42038775866198212615491650114881818219665139981763207699110491615333273795415"
+        ],
+        "parsed_bracket": {
+          "bound": "exactly",
+          "bps": 0,
+          "direction": "hold"
+        },
+        "provider_market_id": "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3",
+        "settlement_wording": [
+          "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's October 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for October 27-28, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their October meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+        ],
+        "source_timestamps": {
+          "endDate": "2026-10-29T03:59:00Z",
+          "startDate": "2026-06-18T00:02:51.727205Z",
+          "updatedAt": "2026-10-11T13:15:45.271639Z"
+        },
+        "status": {
+          "active": true,
+          "closed": false
+        },
+        "title": "Will there be no change in Fed interest rates after the October 2026 meeting?"
+      },
+      {
+        "bracket_label": "25 bps increase",
+        "discovery_quote": {
+          "bestAsk": 0.16,
+          "bestBid": 0.15,
+          "lastTradePrice": 0.16
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "Yes",
+          "No"
+        ],
+        "outcome_token_ids": [
+          "55159722761418013044126414276680602270318000841690689684819994448621694923050",
+          "78632395083310670734315205502061249602319069653915932320155846460019107676757"
+        ],
+        "parsed_bracket": {
+          "bound": "exactly",
+          "bps": 25,
+          "direction": "hike"
+        },
+        "provider_market_id": "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+        "settlement_wording": [
+          "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's October 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for October 27-28, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their October meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+        ],
+        "source_timestamps": {
+          "endDate": "2026-10-29T03:59:00Z",
+          "startDate": "2026-06-17T23:34:28.470106Z",
+          "updatedAt": "2026-10-11T13:15:45.271639Z"
+        },
+        "status": {
+          "active": true,
+          "closed": false
+        },
+        "title": "Will the Fed increase interest rates by 25 bps after the October 2026 meeting?"
+      },
+      {
+        "bracket_label": "50+ bps increase",
+        "discovery_quote": {
+          "bestAsk": 0.004,
+          "bestBid": 0.003,
+          "lastTradePrice": 0.003
+        },
+        "orderbook_sample": null,
+        "outcome_labels": [
+          "Yes",
+          "No"
+        ],
+        "outcome_token_ids": [
+          "18246296022868501258060085368606280205967114341141276439803424448463050819498",
+          "41864497411878191766967581422432961750808440991174085516384293402629587721839"
+        ],
+        "parsed_bracket": {
+          "bound": "at_least",
+          "bps": 50,
+          "direction": "hike"
+        },
+        "provider_market_id": "0xde5d75ab7702875623ba509bc923241e1211da74a113521b3b70ddac930d7316",
+        "settlement_wording": [
+          "The FED interest rates are defined in this market by the upper bound of the target federal funds range. The decisions on the target federal funds range are made by the Federal Open Market Committee (FOMC) meetings.\n\nThis market will resolve to the amount of basis points the upper bound of the target federal funds rate is changed by versus the level it was prior to the Federal Reserve's October 2026 meeting.\n\nIf the target federal funds rate is changed to a level not expressed in the displayed options, the change will be rounded up to the nearest 25 and will resolve to the relevant bracket. (e.g. if there's a cut/increase of 12.5 bps it will be considered to be 25 bps)\n\nThe resolution source for this market is the FOMC\u2019s statement after its meeting scheduled for October 27-28, 2026 according to the official calendar: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm.\n\nThe level and change of the target federal funds rate is also published at the official website of the Federal Reserve at https://www.federalreserve.gov/monetarypolicy/openmarket.htm.\n\nThis market may resolve as soon as the FOMC\u2019s statement for their October meeting with relevant data is issued. If no statement is released by the end date of the next scheduled meeting, this market will resolve to the \"No change\" bracket.",
+          "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
+        ],
+        "source_timestamps": {
+          "endDate": "2026-10-29T03:59:00Z",
+          "startDate": "2026-06-17T23:34:32.59102Z",
+          "updatedAt": "2026-10-11T13:13:46.787455Z"
+        },
+        "status": {
+          "active": true,
+          "closed": false
+        },
+        "title": "Will the Fed increase interest rates by 50+ bps after the October 2026 meeting?"
+      }
+    ]
+  },
+  "report_type": "G1 bounded targeted event discovery",
+  "request_evidence": [
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 1,
+      "data_shape": {
+        "keys": [
+          "event",
+          "markets"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/events/{event_ticker}",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 1338,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "public_identifier": "KXFEDDECISION-26OCT",
+      "purpose": "event_discovery",
+      "requested_at": "2026-10-11T13:19:57.660Z",
+      "response_at": "2026-10-11T13:19:58.999Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 2,
+      "data_shape": {
+        "keys": [
+          "$schema",
+          "active",
+          "archived",
+          "automaticallyActive",
+          "closed",
+          "commentCount",
+          "competitive",
+          "createdAt",
+          "creationDate",
+          "cumulativeMarkets",
+          "cyom",
+          "deploying",
+          "deployingTimestamp",
+          "description",
+          "enableNegRisk",
+          "enableOrderBook",
+          "endDate",
+          "estimateValue",
+          "eventMetadata",
+          "featured",
+          "featuredOrder",
+          "gmpChartMode",
+          "icon",
+          "id",
+          "image",
+          "liquidity",
+          "liquidityClob",
+          "markets",
+          "negRisk",
+          "negRiskAugmented",
+          "negRiskMarketID",
+          "new",
+          "openInterest",
+          "pendingDeployment",
+          "resolutionSource",
+          "restricted",
+          "series",
+          "seriesSlug",
+          "showAllOutcomes",
+          "showMarketImages",
+          "slug",
+          "sortBy",
+          "startDate",
+          "tags",
+          "ticker",
+          "title",
+          "updatedAt",
+          "version",
+          "volume",
+          "volume1mo",
+          "volume1wk",
+          "volume1yr",
+          "volume24hr"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://gamma-api.polymarket.com/events/{event_id}",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 117,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "public_identifier": "606422",
+      "purpose": "event_discovery",
+      "requested_at": "2026-10-11T13:19:59.006Z",
+      "response_at": "2026-10-11T13:19:59.123Z",
+      "status": 200
+    }
+  ],
+  "scope": {
+    "attempts_consumed": 2,
+    "books_per_venue": 0,
+    "kalshi_event": "KXFEDDECISION-26OCT",
+    "max_attempts": 2,
+    "odds_api_calls": 0,
+    "polymarket_event_id": "606422",
+    "providers": [
+      "kalshi",
+      "polymarket"
+    ]
+  },
+  "status": "measurement_only; no mapping, no gate approvals"
+}

@@ -186,6 +186,13 @@ cd src/backend
 
 The report contains allow-listed identifiers and metadata, sampled book availability, and exact-title or lexical-overlap suggestions for human review. It never creates a mapping. A single discovery run does not establish update cadence or policy timing values.
 
+For a named event on both venues (no searching or title matching), targeted discovery reads one Kalshi event with its nested markets, one Polymarket event, and at most five order books per venue (hard ceiling 12). Kalshi multivariate products are refused. Rate brackets are extracted by fixed wording rules and every cross-venue pair is reported as exact, possible or rejected for settlement review; no mapping is created:
+
+```powershell
+cd src/backend
+.venv\Scripts\python.exe -m app.workers.ingest --g1-targeted --execute --kalshi-event KXFEDDECISION-26OCT --polymarket-event-id 606422 --max-attempts 12 --books 5 --report ../../docs/testing/g1-targeted-fomc-20261011T120000Z.json
+```
+
 The API is **fail-closed**: every `/api/*` route answers `501 not_implemented` until an authentication verifier is configured (Clerk, Phase 10). To work against the fixture-backed routes locally, set `EDGEWISE_AUTH_MODE=disabled` in your `.env`; startup refuses it unless `EDGEWISE_ENVIRONMENT=development`. `EDGEWISE_DEV_IDENTITY` (`analyst`, `privileged` or `pending`) chooses who the development session is, so the frontend can be exercised in each state.
 
 `/ready` reports Postgres as required and Redis as optional: with Redis stopped it answers `degraded` (200); with Postgres stopped it answers `unavailable` (503). `/health` never touches a dependency.

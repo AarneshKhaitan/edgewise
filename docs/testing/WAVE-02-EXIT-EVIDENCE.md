@@ -251,3 +251,20 @@ props that the other venue does not list. Establishing overlap needs a targeted 
 `mve_filter=exclude` plus a chosen series; Polymarket by event/tag) over a human-chosen shared
 topic. G1 overlap, settlement equivalence, B1/B11/B13 and B2/G2 remain open; Wave 2 is not
 complete.
+
+## Targeted FOMC discovery and G1 evidence pack — 2026-10-11T13:18Z
+
+Provider access for Singapore-based, non-trading academic collection of public data was confirmed
+permitted by the project lead and is recorded with its scope in
+[`G1-EVIDENCE-FOMC-2026-10.md`](G1-EVIDENCE-FOMC-2026-10.md). Bounded targeted discovery of the
+28 Oct 2026 FOMC decision (Kalshi `KXFEDDECISION-26OCT`, Polymarket event `606422`) returned 14/14
+HTTP 200 and five matching brackets on each venue: 3 exact-bracket and 2 possible candidate pairs for
+settlement review, 20 rejected. A proposed (unapproved) mapping is in
+[`g1-proposed-mapping-fomc-2026-10.json`](g1-proposed-mapping-fomc-2026-10.json).
+
+Valid empty order books are now the response exclusion `empty_order_book` (migration 0013; acceptance
+record revision 3.5 proposed). The pack records two code prerequisites found while preparing the
+mapping: derivation accepts only decimal odds, so probability quotes from both venues would be
+excluded, and Polymarket single-token books yield incomplete outcome sets. Inter-update intervals and
+published quota limits are not yet measured. B1, B2/G2, B11, B13 and the mapping are unapproved;
+Wave 2 is not complete.
