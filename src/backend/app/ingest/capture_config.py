@@ -41,6 +41,8 @@ class CaptureConfig:
     active_session_id: int | None = None
     # Approved mapping artefact; when set, venues capture only its instruments.
     mapping_artefact: str | None = None
+    # Versioned health policy (Wave 3 §4); when set, capture evaluates feed health.
+    health_policy_artefact: str | None = None
 
     def due(self, now: datetime, last_attempt_at: dict[str, datetime]) -> tuple[VenueSchedule, ...]:
         """Return venues due according to their own cadence; there is no global poll interval."""
@@ -167,6 +169,11 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         not isinstance(mapping_artefact, str) or not mapping_artefact.strip()
     ):
         raise CaptureConfigError("mapping_artefact must be a non-empty path")
+    health_policy = raw.get("health_policy_artefact")
+    if health_policy is not None and (
+        not isinstance(health_policy, str) or not health_policy.strip()
+    ):
+        raise CaptureConfigError("health_policy_artefact must be a non-empty path")
     return CaptureConfig(
         live_enabled,
         tuple(schedules),
@@ -175,6 +182,7 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         tuple(sorted(gates.items())),
         active_session_id,
         mapping_artefact,
+        health_policy,
     )
 
 

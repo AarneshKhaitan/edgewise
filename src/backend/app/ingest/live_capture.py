@@ -42,6 +42,7 @@ def run_concurrent_live_session(
     stop_requested: Callable[[], bool] = lambda: False,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     sleep: Callable[[float], None] = time.sleep,
+    health_hook: Callable[[str, datetime], None] | None = None,
 ) -> None:
     """Run independent cadence loops and drain in-flight requests before sealing one session."""
     if not config.live_enabled or config.active_session_id is None:
@@ -75,6 +76,17 @@ def run_concurrent_live_session(
         return
     with psycopg.connect(database_url) as conn, conn.transaction():
         _, planned_end = activate_planned_session(conn, session_id=session_id, opened_at=now())
+
+    def health(point: str) -> None:
+        """Wave 3 §4.2 invocation points; health evaluation never stops capture."""
+        if health_hook is None:
+            return
+        try:
+            health_hook(point, now())
+        except Exception as exc:  # noqa: BLE001 - recorded, not raised: capture is primary
+            log.warning("health evaluation at %s failed (%s)", point, type(exc).__name__)
+
+    health("session_start")
 
     draining = threading.Event()
     incomplete = threading.Event()
@@ -183,6 +195,7 @@ def run_concurrent_live_session(
                     while now() < retry_end and not draining.is_set() and not stop_requested():
                         sleep(min(0.25, (retry_end - now()).total_seconds()))
             due_at = now() + timedelta(seconds=schedule.cadence_seconds)
+            health("cycle_tick")
             with psycopg.connect(database_url) as conn, conn.transaction():
                 attempts = conn.execute(
                     "SELECT count(*) FROM poll_attempts WHERE session_id=%s", (session_id,)
@@ -225,6 +238,7 @@ def run_concurrent_live_session(
                 sealed_at=now(),
                 drain_outcome="incomplete" if incomplete.is_set() else "complete",
             )
+        health("session_drain")
     except KeyboardInterrupt:
         draining.set()
         with psycopg.connect(database_url) as conn, conn.transaction():

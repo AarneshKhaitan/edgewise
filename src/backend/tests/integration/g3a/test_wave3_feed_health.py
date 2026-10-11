@@ -56,9 +56,12 @@ def success(conn, sid, venue_slug, at):
 
 
 def seal(conn, sid, at):
-    rows.advance(conn, sid, "closing", closed_at=at)
-    rows.advance(conn, sid, "draining")
-    rows.advance(conn, sid, "sealed", sealed_at=at)
+    opened = conn.execute(
+        "SELECT opened_at FROM collection_sessions WHERE id=%s", (sid,)
+    ).fetchone()[0]
+    rows.advance(conn, sid, "closing", opened_at=opened, closed_at=at)
+    rows.advance(conn, sid, "draining", opened_at=opened, closed_at=at)
+    rows.advance(conn, sid, "sealed", opened_at=opened, closed_at=at, sealed_at=at)
 
 
 def evaluate(conn, at, venue_slug="kalshi"):
@@ -78,7 +81,6 @@ def _events(conn, venue_slug="kalshi"):
     ]
 
 
-@pytest.mark.xfail(strict=True, reason="specification written before the evaluator")
 def test_h1_a_failed_feed_degrades_then_goes_down_with_no_event_inserted(database_at):
     with connect(database_at("head"), autocommit=True) as conn:
         sid = open_session(conn, T)
@@ -92,7 +94,6 @@ def test_h1_a_failed_feed_degrades_then_goes_down_with_no_event_inserted(databas
         ]
 
 
-@pytest.mark.xfail(strict=True, reason="specification written before the evaluator")
 @pytest.mark.parametrize(
     ("age", "expected"),
     [
@@ -110,7 +111,6 @@ def test_h1b_boundaries_are_inclusive_as_the_table_states(database_at, age, expe
         assert evaluate(conn, T + timedelta(seconds=1) + age) == expected
 
 
-@pytest.mark.xfail(strict=True, reason="specification written before the evaluator")
 def test_h2_a_new_session_starts_unknown_and_recovers_to_up(database_at):
     """The §4.5 latch: asserting the reset alone is what the broken evaluator does correctly."""
     with connect(database_at("head"), autocommit=True) as conn:

@@ -58,6 +58,8 @@ TABLES = {
     "discrepancies",
     "discrepancy_quotes",
     "detector_input_quotes",
+    "feed_health_events",
+    "feed_health_state",
     "alembic_version",
 }
 
@@ -66,7 +68,7 @@ def _live() -> LiveSchema:
     """A schema consistent with the registry, built from the registry's own claims."""
     live = LiveSchema(
         tables=set(TABLES),
-        referenced_by_fk={"providers", "venues", "collection_sessions"},
+        referenced_by_fk={"providers", "venues", "collection_sessions", "feed_health_events"},
     )
     for table in GUARDED:
         live.own_constraints[table] = {"c", "f", "u"}
