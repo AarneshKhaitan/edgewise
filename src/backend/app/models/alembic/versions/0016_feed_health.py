@@ -1,9 +1,9 @@
 """Persisted feed health: append-only events, a bound projection, and the evaluator (Wave 3 §4).
 
 Revision ID: 0016_feed_health
-Revises: 0014_b1_venues_fomc_mapping_v1
+Revises: 0015_episodes_and_finalization
 
-Developed in parallel with MR-A (0015); integration chains it after 0015 (WAVE-03 §14).
+Developed in parallel with MR-A and chained after its 0015 at integration (WAVE-03 §14).
 
 Elapsed time inserts nothing, so a trigger cannot maintain health (§4.1). The evaluator is a
 time-aware, idempotent SECURITY DEFINER function: it compares the age of the venue's last
@@ -15,7 +15,7 @@ application role may EXECUTE it but holds no UPDATE on the projection (path 56).
 from alembic import op
 
 revision = "0016_feed_health"
-down_revision = "0014_b1_venues_fomc_mapping_v1"
+down_revision = "0015_episodes_and_finalization"
 branch_labels = None
 depends_on = None
 

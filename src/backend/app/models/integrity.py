@@ -393,6 +393,7 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         ),
         "UPDATE": (Guard(Mechanism.TRIGGER, "finalization is append-only", ("65",)),),
         "DELETE": (Guard(Mechanism.TRIGGER, "finalization is append-only", ("65",)),),
+    },
     # --- Wave 3 feed health (WAVE-03-ACCEPTANCE §4) ---
     "feed_health_events": {
         "INSERT": (
