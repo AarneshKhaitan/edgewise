@@ -1,0 +1,126 @@
+{
+  "report_type": "Wave 3 bounded third-venue spike (V-1)",
+  "generated_at": "2026-10-11T19:24:10.126Z",
+  "status": "measurement only; no mapping, no settlement equivalence, no approval",
+  "scope": "FOMC rate decision announced 28 Oct 2026; exact brackets hold / cut 25 / hike 25",
+  "max_requests": 4,
+  "requests_made": 2,
+  "odds_api_calls": 0,
+  "user_agent": "EDGEWISE-academic-research/0.1 (NTU SC3040 coursework; non-trading, public data)",
+  "venues": {
+    "predictit": {
+      "terms": "https://www.predictit.org/terms-and-conditions (not readable by automated fetch: HTTP 403)",
+      "money": "real money (US-regulated venue)"
+    },
+    "manifold": {
+      "terms": "https://docs.manifold.markets/api (public reads; academic/non-commercial use permitted)",
+      "money": "play money (mana) unless token = CASH"
+    }
+  },
+  "request_evidence": [
+    {
+      "venue": "predictit",
+      "endpoint": "https://www.predictit.org/api/marketdata/all/",
+      "requested_at": "2026-10-11T19:24:09.136Z",
+      "status": 403,
+      "latency_ms": 135,
+      "received_at": "2026-10-11T19:24:09.267Z",
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "outcome": "refused"
+    },
+    {
+      "venue": "manifold",
+      "endpoint": "https://api.manifold.markets/v0/search-markets",
+      "requested_at": "2026-10-11T19:24:09.267Z",
+      "status": 200,
+      "latency_ms": 846,
+      "received_at": "2026-10-11T19:24:10.115Z",
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "outcome": "http_ok"
+    }
+  ],
+  "fomc_candidates": {
+    "predictit": null,
+    "manifold": [
+      {
+        "market_id": "hII6EUzNlU",
+        "question": "Fed decision in October?",
+        "outcome_type": "MULTIPLE_CHOICE",
+        "token": "MANA",
+        "probability": null,
+        "close_time": 1793210400000,
+        "is_resolved": false,
+        "mentions_october_2026": false,
+        "parsed_bracket": null,
+        "volume": 16098.329013820223
+      },
+      {
+        "market_id": "OqEUCA9tCN",
+        "question": "\ud83c\uddfa\ud83c\uddf8 Will the Fed raise interest rates in October 2026?",
+        "outcome_type": "BINARY",
+        "token": "MANA",
+        "probability": 0.19320024882566766,
+        "close_time": 1793120400000,
+        "is_resolved": false,
+        "mentions_october_2026": true,
+        "parsed_bracket": null,
+        "volume": 1068.2280132116985
+      },
+      {
+        "market_id": "udAUupudlE",
+        "question": "Will the Fed cut rates by at least 25 bps at the Oct. 28, 2026 FOMC meeting?",
+        "outcome_type": "BINARY",
+        "token": "MANA",
+        "probability": 0.010000000000000004,
+        "close_time": 1793211900000,
+        "is_resolved": false,
+        "mentions_october_2026": true,
+        "parsed_bracket": {
+          "direction": "cut",
+          "bps": 25,
+          "bound": "exactly"
+        },
+        "volume": 1449.5452396453659
+      },
+      {
+        "market_id": "zSshR8L05R",
+        "question": "Will the Fed's October 28, 2026 FOMC rate decision be unanimous?",
+        "outcome_type": "BINARY",
+        "token": "MANA",
+        "probability": 0.532410715015244,
+        "close_time": 1793209500000,
+        "is_resolved": false,
+        "mentions_october_2026": true,
+        "parsed_bracket": null,
+        "volume": 135.64145313963735
+      },
+      {
+        "market_id": "052dsL0LR2",
+        "question": "Fed decision in December?",
+        "outcome_type": "MULTIPLE_CHOICE",
+        "token": "MANA",
+        "probability": null,
+        "close_time": 1798761540000,
+        "is_resolved": false,
+        "mentions_october_2026": false,
+        "parsed_bracket": null,
+        "volume": 6495.417727537971
+      }
+    ]
+  },
+  "limitations": [
+    "One read per venue; no order books, no inter-update intervals, no settlement rules text.",
+    "A listed candidate is a lead for human review, not a comparable venue.",
+    "Response bodies were parsed in memory and are not stored."
+  ]
+}
