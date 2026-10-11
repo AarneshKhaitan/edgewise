@@ -124,3 +124,49 @@ def test_e7_replay_and_live_produce_identical_episode_transitions(database_at):
     ]
     assert by_mode[True][1][4:] == (1, [7, 8])  # two qualifying decisions, one revision
     assert len(live) == 4  # two episodes per scope
+
+
+def test_b18_api_serves_episode_binding_and_never_presents_replay_as_live(database_at):
+    from fastapi.testclient import TestClient
+
+    from app.api.app import create_app
+    from app.core.config import Settings
+    from tests.support.contract import assert_conforms
+
+    url = database_at("head")
+    history = [
+        *E1_HISTORY,
+        (0, Decimal(".80"), None, _at(3602)),
+        (1, Decimal(".50"), None, _at(3603)),
+    ]
+    derivation, _ = _backlog_history(url, history)
+    consume_batch(url, DetectorConfig("b18", derivation, batch_size=10, alignment_seconds=ALIGN))
+    consume_batch(
+        url, DetectorConfig("b18", derivation, run_id=3, batch_size=10, alignment_seconds=ALIGN)
+    )
+    settings = Settings(
+        _env_file=None,
+        environment="development",
+        database_url=url,
+        auth_mode="disabled",
+        discrepancy_reader="postgres",
+    )
+    with TestClient(create_app(settings, probes=[])) as client:
+        page = client.get("/api/discrepancies?limit=50")
+        assert_conforms("get", "/api/discrepancies", page)
+        items = page.json()["items"]
+        detail = client.get(f"/api/discrepancies/{items[-1]['id']}")
+        assert_conforms("get", "/api/discrepancies/{id}", detail)
+    # Three qualifying decisions in the live scope only; the replay scope's three are not served.
+    assert len(items) == 3 and {i["mode"] for i in items} == {"live"}
+    by_state = sorted(
+        (i["episode_state"], i["episode_close_reason"], i["revision_count"]) for i in items
+    )
+    assert by_state == [
+        ("closed", "below_threshold_three_cycles", 1),
+        ("open", None, 1),
+        ("open", None, 1),
+    ]
+    assert len({i["episode_id"] for i in items}) == 2
+    assert all(i["episode_revision"] == 1 for i in items)
+    assert detail.json()["episode_state"] == "closed"

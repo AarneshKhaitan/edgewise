@@ -10,7 +10,7 @@ from tests.support.contract import assert_conforms
 pytestmark = pytest.mark.req("SEC-07", "PROC-04", "OPS-01", level="foundation")
 
 
-def summary(i, *, observed="2026-10-08T14:20:00.000000Z", event="Alpha v Beta"):
+def summary(i, *, observed="2026-10-08T14:20:00.000000Z", event="Alpha v Beta", mode="live"):
     return {
         "id": f"d-{i:04d}",
         "event": event,
@@ -24,6 +24,13 @@ def summary(i, *, observed="2026-10-08T14:20:00.000000Z", event="Alpha v Beta"):
         "screening_label": "experimental",
         "threshold_ref": "test-threshold-v1",
         "explanation_state": "not_requested",
+        "episode_id": f"e-{i:04d}",
+        "episode_revision": 1,
+        "episode_state": "open",
+        "episode_close_reason": None,
+        "episode_opened_at": observed,
+        "revision_count": 1,
+        "mode": mode,
     }
 
 
@@ -198,7 +205,7 @@ def test_time_window_filters_and_their_validation():
 def test_replay_discrepancies_never_appear_in_the_live_feed():
     """BR-08: the feed is live only, and a replay is never paginated into it."""
     live = [DiscrepancyRecord(summary(i)) for i in range(5)]
-    replay = [DiscrepancyRecord(summary(100 + i), is_live=False) for i in range(5)]
+    replay = [DiscrepancyRecord(summary(100 + i, mode="replay"), is_live=False) for i in range(5)]
     ids = walk(feed_client(live + replay), limit=2)
     assert sorted(ids) == sorted(r.summary["id"] for r in live)
     assert not any(i.startswith("d-01") for i in ids)

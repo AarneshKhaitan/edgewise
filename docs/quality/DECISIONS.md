@@ -195,6 +195,39 @@ UC1/UC2 rendering, SRS OUT-05. Recorded in Build Plan §25.
 
 ---
 
+## B17 — Episode revision material-change policy
+
+**Raised 12 Oct 2026, Aarnesh. Status: explicitly deferred (criterion B17-1).** No material-change
+rule is recorded in Wave 3. The consequence is binding and implemented: the detector creates
+**exactly one revision per episode** — revision 1, `reason = 'episode_opened'`, `policy_ref =
+'b17-deferred-single-revision'` — and every qualifying discrepancy of the episode references it.
+`episode_revisions` already accepts `material_change` revisions (path `66`), so a later B17 rule
+changes behaviour without a schema change; until it is recorded, no code path writes one.
+Candidate triggers to settle at B17 (WAVE-03-ACCEPTANCE §3.2): statistic crossing a configured band,
+sign reversal, comparison venue-set change, minimum elapsed interval. Phase 9's one-explanation-
+per-revision cost claim depends on this deferral holding.
+
+## B18 — Discrepancy contract amendment: episode binding and mode
+
+**Raised 12 Oct 2026, Aarnesh. Status: proposed in MR-A; requires peer review and Kelvin's
+approval before it is treated as baselined.** `DiscrepancySummary` and `DiscrepancyDetail` gain
+seven required fields, moving together in one MR (criterion B18-1): OpenAPI, fixtures,
+`scripts/check_contract.py`, the Postgres reader (`DiscrepancyItem`), frontend types and rendering
+tests.
+
+| Field | Type | Why |
+| --- | --- | --- |
+| `episode_id` | string | the episode the qualifying decision belongs to (§3) |
+| `episode_revision` | integer ≥ 1 | the immutable revision it references |
+| `episode_state` | `open` / `closed` | an episode-level feed needs it |
+| `episode_close_reason` | `below_threshold_three_cycles` / `scope_finalized` / null | null exactly while open; `scope_finalized` is not a resolution |
+| `episode_opened_at` | date-time | provenance of the interval |
+| `revision_count` | integer ≥ 1 | 1 until B17 records a rule |
+| `mode` | `live` / `replay` | BR-08 / PROC-03 made explicit in the payload, not inferred by the client |
+
+The live feed serves only `mode = live` records; the contract checker refuses a replay record in
+the feed fixture.
+
 ## Wave 2 live decisions
 
 **Signed off by the team on 11 Oct 2026; recorded by Aarnesh (Lead Developer).** Evidence:

@@ -294,6 +294,49 @@ def check_wave2_discrepancy_contract(spec, errors):
         errors.append("B15 DiscrepancyDetail.attribution must be null until explanations are in scope")
 
 
+B18_FIELDS = {
+    "episode_id": {"type": "string"},
+    "episode_revision": {"type": "integer", "minimum": 1},
+    "episode_state": {"type": "string", "enum": ["open", "closed"]},
+    "episode_close_reason": {
+        "type": ["string", "null"],
+        "enum": ["below_threshold_three_cycles", "scope_finalized", None],
+    },
+    "episode_opened_at": {"type": "string", "format": "date-time"},
+    "revision_count": {"type": "integer", "minimum": 1},
+    "mode": {"type": "string", "enum": ["live", "replay"]},
+}
+
+
+def check_wave3_episode_contract(spec, errors):
+    """B18 (WAVE-03-ACCEPTANCE §8.1): every episode field is required, typed and enumerated."""
+    schemas = spec["components"]["schemas"]
+    for name in ("DiscrepancySummary", "DiscrepancyDetail"):
+        schema = schemas.get(name, {})
+        missing = set(B18_FIELDS) - set(schema.get("required", []))
+        if missing:
+            errors.append(f"B18 {name} does not require {sorted(missing)}")
+        props = schema.get("properties", {})
+        for field, expected in B18_FIELDS.items():
+            actual = props.get(field, {})
+            for key, value in expected.items():
+                if actual.get(key) != value:
+                    errors.append(f"B18 {name}.{field}.{key} is {actual.get(key)!r}, expected {value!r}")
+
+
+def check_episode_fixture(name, item, errors, *, live_only):
+    missing = [f for f in B18_FIELDS if f not in item]
+    if missing:
+        errors.append(f"B18 {name} item {item.get('id')} omits {missing}")
+        return
+    if (item["episode_state"] == "open") != (item["episode_close_reason"] is None):
+        errors.append(f"B18 {name} item {item['id']}: close reason must be null exactly while open")
+    if item["episode_revision"] > item["revision_count"]:
+        errors.append(f"B18 {name} item {item['id']} references a revision beyond revision_count")
+    if live_only and item["mode"] != "live":
+        errors.append(f"B18 {name} item {item['id']}: the live feed carries a replay record")
+
+
 def main() -> int:
     spec = yaml.safe_load((API / "openapi.yaml").read_text(encoding="utf-8"))
     validate(spec)  # A0-1
@@ -303,6 +346,7 @@ def main() -> int:
     check_metadata(spec, ops, errors)
     check_pagination(spec, ops, errors)
     check_wave2_discrepancy_contract(spec, errors)
+    check_wave3_episode_contract(spec, errors)
 
     listed = {entry["file"] for entry in spec["x-fixtures"]}
     on_disk = {p.name for p in (API / "fixtures").glob("*.json")}
@@ -338,9 +382,11 @@ def main() -> int:
                     or not item.get("threshold_ref")
                 ):
                     errors.append(f"B15 {entry['file']} omits screening provenance")
+                check_episode_fixture(entry["file"], item, errors, live_only=True)
         if entry["schema"] == "DiscrepancyDetail":
             if data.get("explanation_state") != "not_requested" or data.get("attribution") is not None:
                 errors.append(f"B15 {entry['file']} fabricates explanation output")
+            check_episode_fixture(entry["file"], data, errors, live_only=False)
         if entry["schema"] == "Error":
             code = data["error"]["code"]
             fixture_codes.add(code)
