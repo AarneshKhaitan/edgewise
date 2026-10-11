@@ -71,6 +71,12 @@ erDiagram
         text decision_reason
         timestamptz claimed_at
     }
+    detector_scope_finalizations {
+        bigint scope_id PK,FK
+        timestamptz finalized_at
+        bigint last_seq_at_finalize
+        integer episodes_closed
+    }
     detector_scopes {
         bigint id PK,UK
         text scope_key
@@ -91,6 +97,8 @@ erDiagram
         text screening_label
         timestamptz detected_at
         boolean is_live FK
+        bigint episode_id FK
+        integer episode_revision FK
     }
     discrepancy_quotes {
         bigint discrepancy_id PK,FK
@@ -100,6 +108,31 @@ erDiagram
         numeric_18,12 implied_probability
         timestamptz provider_ts
         timestamptz received_ts
+    }
+    episode_revisions {
+        bigint episode_id PK,FK
+        integer revision PK
+        timestamptz created_at
+        bigint created_seq
+        text reason
+        text policy_ref
+        numeric_18,12 statistic
+    }
+    episodes {
+        bigint id PK,UK
+        bigint scope_id FK,UK
+        bigint event_id FK
+        bigint canonical_outcome_id FK
+        boolean is_live FK
+        text state
+        timestamptz opened_at
+        bigint opened_seq
+        timestamptz closed_at
+        bigint closed_seq
+        text close_reason
+        integer consecutive_below
+        text threshold_ref
+        text screening_label
     }
     events {
         bigint id PK
@@ -288,14 +321,23 @@ erDiagram
     market_snapshots ||--o{ detector_input_quotes : "market_snapshot_id, venue_id"
     detector_scopes ||--o{ detector_inputs : "scope_id, derivation_id"
     market_snapshots ||--o{ detector_inputs : "market_snapshot_id, derivation_id"
+    detector_scopes ||--o{ detector_scope_finalizations : "scope_id"
     session_derivations ||--o{ detector_scopes : "derivation_id"
     canonical_outcomes ||--o{ discrepancies : "canonical_outcome_id"
     detector_inputs ||--o{ discrepancies : "scope_id, seq"
     detector_scopes ||--o{ discrepancies : "scope_id, is_live"
+    episode_revisions ||--o{ discrepancies : "episode_id, episode_revision"
+    episodes ||--o{ discrepancies : "episode_id, scope_id"
     events ||--o{ discrepancies : "event_id"
     derived_quotes ||--o{ discrepancy_quotes : "market_snapshot_id, canonical_outcome_id"
     discrepancies ||--o{ discrepancy_quotes : "discrepancy_id"
     market_snapshots ||--o{ discrepancy_quotes : "market_snapshot_id, venue_id"
+    episodes ||--o{ episode_revisions : "episode_id"
+    canonical_outcomes ||--o{ episodes : "canonical_outcome_id"
+    canonical_outcomes ||--o{ episodes : "canonical_outcome_id, event_id"
+    detector_scopes ||--o{ episodes : "scope_id"
+    detector_scopes ||--o{ episodes : "scope_id, is_live"
+    events ||--o{ episodes : "event_id"
     poll_responses ||--o{ market_derivations : "poll_response_id, venue_id"
     provider_markets ||--o{ market_derivations : "provider_market_id, venue_id"
     provider_markets ||--o{ market_derivations : "provider_market_id, venue_id, provider_market_key"

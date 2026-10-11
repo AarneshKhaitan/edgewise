@@ -12,7 +12,7 @@ from tests.support.db import connect
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DET-01", "DET-02", "VAL-02", "PROC-03", level="foundation"),
+    pytest.mark.req("DET-01", "DET-02", "VAL-02", "BR-05", "PROC-03", level="foundation"),
 ]
 
 T0 = datetime(2026, 10, 9, 9, 0, tzinfo=UTC)
@@ -50,7 +50,6 @@ def _transitions(url: str, scope_key: str, derivation: int) -> list[tuple]:
         ).fetchall()
 
 
-@pytest.mark.xfail(strict=True, reason="specification written before detector integration")
 def test_e1_insufficient_coverage_never_advances_the_close_counter(database_at):
     url = database_at("head")
     derivation, _ = _backlog_history(url, E1_HISTORY)
@@ -79,7 +78,6 @@ def test_e1_insufficient_coverage_never_advances_the_close_counter(database_at):
     assert revisions == [1] and discrepancies == [2]
 
 
-@pytest.mark.xfail(strict=True, reason="specification written before detector integration")
 def test_e7_replay_and_live_produce_identical_episode_transitions(database_at):
     url = database_at("head")
     history = [
