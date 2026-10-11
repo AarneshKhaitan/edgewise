@@ -21,6 +21,7 @@ CHAIN = [
     "0011_wave2_integrity_followups",
     "0012_http_response_evidence",
     "0013_empty_order_book_exclusion",
+    "0014_b1_venues_fomc_mapping_v1",
 ]
 APP_TABLES = {
     "collection_sessions",
@@ -58,7 +59,9 @@ EMPTY_SCHEMA = (
     0,
     {("alembic_version", "version_num", "character varying")},
     {("alembic_version", "alembic_version_pkc", "PRIMARY KEY (version_num)")},
+    {},
 )
+CONTROLLED_SEED_TABLES = ("providers", "venues", "events", "provider_markets", "venue_outcome_map")
 
 
 def _objects(url):
@@ -88,7 +91,13 @@ def _objects(url):
                 "FROM pg_constraint WHERE connamespace = 'public'::regnamespace"
             ).fetchall()
         )
-    return tables(url), fns, trig, views, grants, columns, constraints
+        # Controlled seed content (B1 venues, G2 mappings) is a migration's output too.
+        seeded = {
+            table: c.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            for table in CONTROLLED_SEED_TABLES
+            if c.execute("SELECT to_regclass(%s)", (f"public.{table}",)).fetchone()[0]
+        }
+    return tables(url), fns, trig, views, grants, columns, constraints, seeded
 
 
 def test_the_revision_chain_is_linear_and_in_the_agreed_order():
