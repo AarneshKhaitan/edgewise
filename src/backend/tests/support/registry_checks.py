@@ -194,6 +194,17 @@ def state_machine_problems(
     return problems
 
 
+def driver_problems(
+    machines: dict[tuple[str, str], dict[str, StateRule]], drivers: dict[tuple[str, str], Any]
+) -> list[str]:
+    """Every registered machine needs a driver, or its rules cannot be exercised (E-13)."""
+    return [
+        f"{table}.{column}: no driver registered; add a driver for this machine"
+        for table, column in machines
+        if (table, column) not in drivers
+    ]
+
+
 # --- Path coverage: rejection tests (B-1) and race tests (meta-test 3) ------------------------------------
 
 Collected = list[tuple[str, str, str]]  # (nodeid, path id, kind)
