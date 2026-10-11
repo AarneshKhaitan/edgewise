@@ -197,6 +197,8 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
                 best=best,
                 stamp=stamp,
                 threshold_ref=config.threshold_ref,
+                comparison_rows=comparison_rows,
+                threshold=config.threshold,
             )
             if decision == "qualifying":
                 statistic, outcome_id, event_id, compared = best
