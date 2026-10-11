@@ -31,7 +31,14 @@
       "observed_at": "2026-10-08T14:20:58.000000Z",
       "screening_label": "experimental",
       "threshold_ref": "synthetic-wave2-v1",
-      "explanation_state": "not_requested"
+      "explanation_state": "not_requested",
+      "episode_id": "e-11",
+      "episode_revision": 1,
+      "episode_state": "open",
+      "episode_close_reason": null,
+      "episode_opened_at": "2026-10-08T14:20:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
     },
     {
       "id": "d-1005",
@@ -55,7 +62,14 @@
       "observed_at": "2026-10-08T14:20:58.000000Z",
       "screening_label": "experimental",
       "threshold_ref": "synthetic-wave2-v1",
-      "explanation_state": "not_requested"
+      "explanation_state": "not_requested",
+      "episode_id": "e-11",
+      "episode_revision": 1,
+      "episode_state": "open",
+      "episode_close_reason": null,
+      "episode_opened_at": "2026-10-08T14:20:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
     },
     {
       "id": "d-1004",
@@ -79,7 +93,14 @@
       "observed_at": "2026-10-08T14:20:58.000000Z",
       "screening_label": "experimental",
       "threshold_ref": "synthetic-wave2-v1",
-      "explanation_state": "not_requested"
+      "explanation_state": "not_requested",
+      "episode_id": "e-10",
+      "episode_revision": 1,
+      "episode_state": "closed",
+      "episode_close_reason": "below_threshold_three_cycles",
+      "episode_opened_at": "2026-10-08T13:58:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
     },
     {
       "id": "d-1003",
@@ -103,7 +124,14 @@
       "observed_at": "2026-10-08T14:20:58.000000Z",
       "screening_label": "experimental",
       "threshold_ref": "synthetic-wave2-v1",
-      "explanation_state": "not_requested"
+      "explanation_state": "not_requested",
+      "episode_id": "e-10",
+      "episode_revision": 1,
+      "episode_state": "closed",
+      "episode_close_reason": "below_threshold_three_cycles",
+      "episode_opened_at": "2026-10-08T13:58:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
     },
     {
       "id": "d-1002",
@@ -127,7 +155,14 @@
       "observed_at": "2026-10-08T14:20:58.000000Z",
       "screening_label": "experimental",
       "threshold_ref": "synthetic-wave2-v1",
-      "explanation_state": "not_requested"
+      "explanation_state": "not_requested",
+      "episode_id": "e-10",
+      "episode_revision": 1,
+      "episode_state": "closed",
+      "episode_close_reason": "below_threshold_three_cycles",
+      "episode_opened_at": "2026-10-08T13:58:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
     },
     {
       "id": "d-1001",
@@ -151,7 +186,14 @@
       "observed_at": "2026-10-08T14:20:58.000000Z",
       "screening_label": "experimental",
       "threshold_ref": "synthetic-wave2-v1",
-      "explanation_state": "not_requested"
+      "explanation_state": "not_requested",
+      "episode_id": "e-10",
+      "episode_revision": 1,
+      "episode_state": "closed",
+      "episode_close_reason": "below_threshold_three_cycles",
+      "episode_opened_at": "2026-10-08T13:58:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
     }
   ],
   "next_cursor": "Y18xMDA2"

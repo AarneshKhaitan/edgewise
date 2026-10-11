@@ -4,6 +4,9 @@
 
 export type ExplanationState = "not_requested";
 export type ScreeningLabel = "experimental";
+export type EpisodeState = "open" | "closed";
+export type EpisodeCloseReason = "below_threshold_three_cycles" | "scope_finalized";
+export type Mode = "live" | "replay";
 
 export interface ResponseMetadata {
   generated_at: string;
@@ -32,6 +35,14 @@ export interface DiscrepancySummary {
   screening_label: ScreeningLabel;
   threshold_ref: string;
   explanation_state: ExplanationState;
+  // B18 (Wave 3 §8.1): the episode binding and the live/replay mode, never inferred by the client.
+  episode_id: string;
+  episode_revision: number;
+  episode_state: EpisodeState;
+  episode_close_reason: EpisodeCloseReason | null;
+  episode_opened_at: string;
+  revision_count: number;
+  mode: Mode;
 }
 
 export interface DiscrepancyPage {

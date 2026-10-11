@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import type { DiscrepancyDetail } from "../api/types";
 import { useDiscrepancy } from "../api/queries";
 import { ErrorState, LoadingState } from "../components/ErrorState";
+import { EpisodeBadge } from "../components/EpisodeBadge";
 import { ScreeningBadge } from "../components/ScreeningBadge";
 import { formatPoints, formatTime } from "../lib/format";
 
@@ -48,6 +49,17 @@ function Report({ d }: { d: DiscrepancyDetail }) {
         </tbody>
       </table>
       <p>Divergence: {formatPoints(d.divergence)}</p>
+
+      <h2>Episode</h2>
+      <EpisodeBadge
+        episodeId={d.episode_id}
+        state={d.episode_state}
+        closeReason={d.episode_close_reason}
+        openedAt={d.episode_opened_at}
+        revision={d.episode_revision}
+        revisionCount={d.revision_count}
+        mode={d.mode}
+      />
 
       <h2>Screening</h2>
       <ScreeningBadge
