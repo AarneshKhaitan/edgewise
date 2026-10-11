@@ -268,3 +268,10 @@ mapping: derivation accepts only decimal odds, so probability quotes from both v
 excluded, and Polymarket single-token books yield incomplete outcome sets. Inter-update intervals and
 published quota limits are not yet measured. B1, B2/G2, B11, B13 and the mapping are unapproved;
 Wave 2 is not complete.
+
+Full local gate after these changes, at `797abfa`:
+`POSTGRES_PASSWORD=… bash scripts/check --with-services --with-linux-shutdown` — **ALL CHECKS RAN AND
+PASSED** (exit 0): Ruff lint/format, 875 backend tests passed with 0 skipped, traceability, contract
+validation (22 operations, 18 paths, 40 fixtures), 45 frontend tests, production build, 5 Linux
+SIGTERM shutdown tests. Raw output is retained outside the repository at
+`C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T212247.log`. Local run, not a CI pipeline.
