@@ -1,0 +1,992 @@
+{
+  "candidate_counts": {
+    "kalshi": 5,
+    "polymarket": 5
+  },
+  "candidate_overlap": {
+    "automatic_mapping": false,
+    "exact_matches": [],
+    "method": "exact normalized title; possible only from shared exact tokens",
+    "no_match_cases": [
+      {
+        "provider": "polymarket",
+        "provider_market_id": "0x93c56bc9ceb9b06778be6a6e29d43fd352267ab1b26805f79f71af0c3a3a8571",
+        "title": "Will Gary O'Neil be the first Premier League manager sacked in 2026-27?"
+      },
+      {
+        "provider": "polymarket",
+        "provider_market_id": "0x08563b8516161bdf0d7db57e4007b053b11a6e86a06e7e5f125f1ce25f71f53a",
+        "title": "Will Serhou Guirassy win the 2026-27 Bundesliga Player of the Season award?"
+      },
+      {
+        "provider": "polymarket",
+        "provider_market_id": "0x91ca2f070e65cf161d7fe75b80c26eec469babd22cd6f32d374e8d78c647aa63",
+        "title": "Lassana Coulibaly: 1+ shots"
+      },
+      {
+        "provider": "polymarket",
+        "provider_market_id": "0x69fda2e9104c8729007a9ff576aeed2fa5791d51b7dab7927cdc92bcf01d9497",
+        "title": "Omri Gandelman: 3+ shots"
+      },
+      {
+        "provider": "kalshi",
+        "provider_market_id": "KXMVECROSSCATEGORY-S2026B3ADBB54A6B-38A1AA544FF",
+        "title": "yes Denver,yes Washington,yes Pittsburgh,yes Denzel Boston: 2+,yes Ty Johnson: 2+,no Deshaun Watson: 1+,no Tyler Shough: 1+,no Nate Boerkircher: 1+,no Trevor Lawrence: 1+"
+      },
+      {
+        "provider": "kalshi",
+        "provider_market_id": "KXMVECROSSCATEGORY-S2026A4BB606FE43-B99B408FB07",
+        "title": "yes Trevor Lawrence: 200+,yes Jalen Hurts: 150+,yes Brenton Strange: 3+,yes Dontayvion Wicks: 3+,yes Parker Washington: 25+"
+      },
+      {
+        "provider": "kalshi",
+        "provider_market_id": "KXMVECROSSCATEGORY-S20260776EC900BB-1FA035C956E",
+        "title": "yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored"
+      },
+      {
+        "provider": "kalshi",
+        "provider_market_id": "KXMVECROSSCATEGORY-S202658B3B61CA65-0CB48CAC59B",
+        "title": "yes Jonas Forejtek,yes Arthur Nagel,yes Patrick Schoen,yes Thiago Seyboth Wild,yes Thijs Boogaard,yes Olle Wallin,yes Manchester City,yes Sergio Callejon Hernando,yes Adrien Gobat,yes Max Houkes,yes Real Betis,yes Real Sociedad,yes Lidia Encheva,yes Zongyu Li,yes Qinwen Zheng"
+      }
+    ],
+    "possible_matches_needing_human_review": [
+      {
+        "automatic_mapping": false,
+        "basis": "exact lexical overlap only; human review required",
+        "kalshi_market_id": "KXMVECROSSCATEGORY-S2026323FE898C79-F714A0BEB88",
+        "polymarket_market_id": "0xd4217a8a9b23b022f6a0cc94ff22b8b94dd76c3c162b43b78625ccf7c3d288d5",
+        "shared_exact_terms": [
+          "samuel"
+        ]
+      }
+    ]
+  },
+  "candidates": {
+    "kalshi": [
+      {
+        "discovery_quote_availability": {
+          "ask": 1,
+          "bid": 1,
+          "depth": 0,
+          "price": 1
+        },
+        "orderbook_sample": {
+          "provider_timestamp": null,
+          "quotes": [],
+          "sampled_outcome": null,
+          "status": 200
+        },
+        "outcome_names": [
+          "yes Denver,yes Washington,yes Pittsburgh,yes Denzel Boston: 2+,yes Ty Johnson: 2+,no Deshaun Watson: 1+,no Tyler Shough: 1+,no Nate Boerkircher: 1+,no Trevor Lawrence: 1+",
+          "yes Denver,yes Washington,yes Pittsburgh,yes Denzel Boston: 2+,yes Ty Johnson: 2+,no Deshaun Watson: 1+,no Tyler Shough: 1+,no Nate Boerkircher: 1+,no Trevor Lawrence: 1+"
+        ],
+        "outcomes": [
+          {
+            "name": "yes Denver,yes Washington,yes Pittsburgh,yes Denzel Boston: 2+,yes Ty Johnson: 2+,no Deshaun Watson: 1+,no Tyler Shough: 1+,no Nate Boerkircher: 1+,no Trevor Lawrence: 1+",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S2026B3ADBB54A6B-38A1AA544FF:YES"
+          },
+          {
+            "name": "yes Denver,yes Washington,yes Pittsburgh,yes Denzel Boston: 2+,yes Ty Johnson: 2+,no Deshaun Watson: 1+,no Tyler Shough: 1+,no Nate Boerkircher: 1+,no Trevor Lawrence: 1+",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S2026B3ADBB54A6B-38A1AA544FF:NO"
+          }
+        ],
+        "provider": "kalshi",
+        "provider_event_ids": [
+          "KXMVECROSSCATEGORY-S2026B3ADBB54A6B"
+        ],
+        "provider_market_id": "KXMVECROSSCATEGORY-S2026B3ADBB54A6B-38A1AA544FF",
+        "settlement_wording": [
+          "Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners."
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:27.369073Z",
+          "2026-10-20T17:00:00Z",
+          "2026-10-20T17:00:00Z"
+        ],
+        "title": "yes Denver,yes Washington,yes Pittsburgh,yes Denzel Boston: 2+,yes Ty Johnson: 2+,no Deshaun Watson: 1+,no Tyler Shough: 1+,no Nate Boerkircher: 1+,no Trevor Lawrence: 1+"
+      },
+      {
+        "discovery_quote_availability": {
+          "ask": 1,
+          "bid": 1,
+          "depth": 0,
+          "price": 1
+        },
+        "orderbook_sample": {
+          "provider_timestamp": null,
+          "quotes": [],
+          "sampled_outcome": null,
+          "status": 200
+        },
+        "outcome_names": [
+          "yes Trevor Lawrence: 200+,yes Jalen Hurts: 150+,yes Brenton Strange: 3+,yes Dontayvion Wicks: 3+,yes Parker Washington: 25+",
+          "yes Trevor Lawrence: 200+,yes Jalen Hurts: 150+,yes Brenton Strange: 3+,yes Dontayvion Wicks: 3+,yes Parker Washington: 25+"
+        ],
+        "outcomes": [
+          {
+            "name": "yes Trevor Lawrence: 200+,yes Jalen Hurts: 150+,yes Brenton Strange: 3+,yes Dontayvion Wicks: 3+,yes Parker Washington: 25+",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S2026A4BB606FE43-B99B408FB07:YES"
+          },
+          {
+            "name": "yes Trevor Lawrence: 200+,yes Jalen Hurts: 150+,yes Brenton Strange: 3+,yes Dontayvion Wicks: 3+,yes Parker Washington: 25+",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S2026A4BB606FE43-B99B408FB07:NO"
+          }
+        ],
+        "provider": "kalshi",
+        "provider_event_ids": [
+          "KXMVECROSSCATEGORY-S2026A4BB606FE43"
+        ],
+        "provider_market_id": "KXMVECROSSCATEGORY-S2026A4BB606FE43-B99B408FB07",
+        "settlement_wording": [
+          "Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners."
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:27.369073Z",
+          "2026-10-13T13:30:00Z",
+          "2026-10-13T13:30:00Z"
+        ],
+        "title": "yes Trevor Lawrence: 200+,yes Jalen Hurts: 150+,yes Brenton Strange: 3+,yes Dontayvion Wicks: 3+,yes Parker Washington: 25+"
+      },
+      {
+        "discovery_quote_availability": {
+          "ask": 1,
+          "bid": 1,
+          "depth": 0,
+          "price": 1
+        },
+        "orderbook_sample": {
+          "provider_timestamp": null,
+          "quotes": [],
+          "sampled_outcome": null,
+          "status": 200
+        },
+        "outcome_names": [
+          "yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored",
+          "yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored"
+        ],
+        "outcomes": [
+          {
+            "name": "yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S20260776EC900BB-1FA035C956E:YES"
+          },
+          {
+            "name": "yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S20260776EC900BB-1FA035C956E:NO"
+          }
+        ],
+        "provider": "kalshi",
+        "provider_event_ids": [
+          "KXMVECROSSCATEGORY-S20260776EC900BB"
+        ],
+        "provider_market_id": "KXMVECROSSCATEGORY-S20260776EC900BB-1FA035C956E",
+        "settlement_wording": [
+          "Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners."
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:27.369073Z",
+          "2026-10-13T18:45:00Z",
+          "2026-10-13T18:45:00Z"
+        ],
+        "title": "yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 0.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored,yes Over 1.5 goals scored"
+      },
+      {
+        "discovery_quote_availability": {
+          "ask": 1,
+          "bid": 1,
+          "depth": 0,
+          "price": 1
+        },
+        "orderbook_sample": {
+          "provider_timestamp": null,
+          "quotes": [],
+          "sampled_outcome": null,
+          "status": 200
+        },
+        "outcome_names": [
+          "yes Los Angeles C,yes Detroit,yes San Francisco,yes Jared Goff: 225+,yes Brock Purdy: 200+,yes Amon-Ra St. Brown: 50+,yes Sam LaPorta: 40+,yes Deebo Samuel Sr.: 25+,yes George Kittle: 25+,yes Mike Evans: 25+",
+          "yes Los Angeles C,yes Detroit,yes San Francisco,yes Jared Goff: 225+,yes Brock Purdy: 200+,yes Amon-Ra St. Brown: 50+,yes Sam LaPorta: 40+,yes Deebo Samuel Sr.: 25+,yes George Kittle: 25+,yes Mike Evans: 25+"
+        ],
+        "outcomes": [
+          {
+            "name": "yes Los Angeles C,yes Detroit,yes San Francisco,yes Jared Goff: 225+,yes Brock Purdy: 200+,yes Amon-Ra St. Brown: 50+,yes Sam LaPorta: 40+,yes Deebo Samuel Sr.: 25+,yes George Kittle: 25+,yes Mike Evans: 25+",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S2026323FE898C79-F714A0BEB88:YES"
+          },
+          {
+            "name": "yes Los Angeles C,yes Detroit,yes San Francisco,yes Jared Goff: 225+,yes Brock Purdy: 200+,yes Amon-Ra St. Brown: 50+,yes Sam LaPorta: 40+,yes Deebo Samuel Sr.: 25+,yes George Kittle: 25+,yes Mike Evans: 25+",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S2026323FE898C79-F714A0BEB88:NO"
+          }
+        ],
+        "provider": "kalshi",
+        "provider_event_ids": [
+          "KXMVECROSSCATEGORY-S2026323FE898C79"
+        ],
+        "provider_market_id": "KXMVECROSSCATEGORY-S2026323FE898C79-F714A0BEB88",
+        "settlement_wording": [
+          "Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners."
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:27.369073Z",
+          "2026-10-13T20:25:00Z",
+          "2026-10-13T20:25:00Z"
+        ],
+        "title": "yes Los Angeles C,yes Detroit,yes San Francisco,yes Jared Goff: 225+,yes Brock Purdy: 200+,yes Amon-Ra St. Brown: 50+,yes Sam LaPorta: 40+,yes Deebo Samuel Sr.: 25+,yes George Kittle: 25+,yes Mike Evans: 25+"
+      },
+      {
+        "discovery_quote_availability": {
+          "ask": 1,
+          "bid": 1,
+          "depth": 0,
+          "price": 1
+        },
+        "orderbook_sample": {
+          "provider_timestamp": null,
+          "quotes": [],
+          "sampled_outcome": null,
+          "status": 200
+        },
+        "outcome_names": [
+          "yes Jonas Forejtek,yes Arthur Nagel,yes Patrick Schoen,yes Thiago Seyboth Wild,yes Thijs Boogaard,yes Olle Wallin,yes Manchester City,yes Sergio Callejon Hernando,yes Adrien Gobat,yes Max Houkes,yes Real Betis,yes Real Sociedad,yes Lidia Encheva,yes Zongyu Li,yes Qinwen Zheng",
+          "yes Jonas Forejtek,yes Arthur Nagel,yes Patrick Schoen,yes Thiago Seyboth Wild,yes Thijs Boogaard,yes Olle Wallin,yes Manchester City,yes Sergio Callejon Hernando,yes Adrien Gobat,yes Max Houkes,yes Real Betis,yes Real Sociedad,yes Lidia Encheva,yes Zongyu Li,yes Qinwen Zheng"
+        ],
+        "outcomes": [
+          {
+            "name": "yes Jonas Forejtek,yes Arthur Nagel,yes Patrick Schoen,yes Thiago Seyboth Wild,yes Thijs Boogaard,yes Olle Wallin,yes Manchester City,yes Sergio Callejon Hernando,yes Adrien Gobat,yes Max Houkes,yes Real Betis,yes Real Sociedad,yes Lidia Encheva,yes Zongyu Li,yes Qinwen Zheng",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S202658B3B61CA65-0CB48CAC59B:YES"
+          },
+          {
+            "name": "yes Jonas Forejtek,yes Arthur Nagel,yes Patrick Schoen,yes Thiago Seyboth Wild,yes Thijs Boogaard,yes Olle Wallin,yes Manchester City,yes Sergio Callejon Hernando,yes Adrien Gobat,yes Max Houkes,yes Real Betis,yes Real Sociedad,yes Lidia Encheva,yes Zongyu Li,yes Qinwen Zheng",
+            "provider_outcome_id": "KXMVECROSSCATEGORY-S202658B3B61CA65-0CB48CAC59B:NO"
+          }
+        ],
+        "provider": "kalshi",
+        "provider_event_ids": [
+          "KXMVECROSSCATEGORY-S202658B3B61CA65"
+        ],
+        "provider_market_id": "KXMVECROSSCATEGORY-S202658B3B61CA65-0CB48CAC59B",
+        "settlement_wording": [
+          "Kalshi is not affiliated, associated, authorized, endorsed by, or in any way officially connected with the Governing League. All trademarks, logos, and brand names are the property of their respective owners."
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:27.369073Z",
+          "2026-10-25T15:00:00Z",
+          "2026-10-25T15:00:00Z"
+        ],
+        "title": "yes Jonas Forejtek,yes Arthur Nagel,yes Patrick Schoen,yes Thiago Seyboth Wild,yes Thijs Boogaard,yes Olle Wallin,yes Manchester City,yes Sergio Callejon Hernando,yes Adrien Gobat,yes Max Houkes,yes Real Betis,yes Real Sociedad,yes Lidia Encheva,yes Zongyu Li,yes Qinwen Zheng"
+      }
+    ],
+    "polymarket": [
+      {
+        "discovery_quote_availability": {
+          "ask": 0,
+          "bid": 0,
+          "depth": 0,
+          "price": 2
+        },
+        "orderbook_sample": {
+          "provider_timestamp": "2026-10-11T12:57:24.412000Z",
+          "quotes": [
+            {
+              "ask": "0.7",
+              "ask_available": true,
+              "bid": null,
+              "bid_available": false,
+              "depth": "10344.03",
+              "depth_available": true,
+              "last": null,
+              "outcome_name": "Yes",
+              "price": "0.7"
+            }
+          ],
+          "sampled_outcome": "Yes",
+          "status": 200
+        },
+        "outcome_names": [
+          "Yes",
+          "No"
+        ],
+        "outcomes": [
+          {
+            "discovery_price": "0.35",
+            "name": "Yes",
+            "provider_outcome_id": "31989997455960528801874016402027828802605803357664612467058170824859268421991"
+          },
+          {
+            "discovery_price": "0.65",
+            "name": "No",
+            "provider_outcome_id": "49917022474989186286088088424290691025902262320915014236157549642166545207620"
+          }
+        ],
+        "provider": "polymarket",
+        "provider_event_ids": [
+          "994435"
+        ],
+        "provider_market_id": "0x93c56bc9ceb9b06778be6a6e29d43fd352267ab1b26805f79f71af0c3a3a8571",
+        "settlement_wording": [
+          "This market will resolve according to which English Premier League manager is fired first during the 2026-27 season.\n\nIf the listed manager is the first manager to be officially fired, dismissed, or sacked by their respective Premier League club during the 2026-27 season, this market will resolve to \"Yes\". Otherwise, it will resolve to \"No\".\n\nIf multiple managers are fired on the same calendar day, resolution will be based on the earliest official announcement time.\n\nIf a manager resigns, mutually agrees to part ways, or departs for another job, this will not count as being fired, and that will not qualify as \"Yes\" for this market.\n\nIf no Premier League managers are fired by May 30, 2027, 11:59 PM ET, this market will resolve to \"Other\".\n\nThe primary resolution source will be official club announcements or official Premier League communications. A consensus of credible reporting may also be used."
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:25.748533Z",
+          "2027-05-31"
+        ],
+        "title": "Will Gary O'Neil be the first Premier League manager sacked in 2026-27?"
+      },
+      {
+        "discovery_quote_availability": {
+          "ask": 0,
+          "bid": 0,
+          "depth": 0,
+          "price": 2
+        },
+        "orderbook_sample": {
+          "provider_timestamp": "2026-10-11T12:56:48.310000Z",
+          "quotes": [
+            {
+              "ask": "0.25",
+              "ask_available": true,
+              "bid": "0.001",
+              "bid_available": true,
+              "depth": "1282.84",
+              "depth_available": true,
+              "last": null,
+              "outcome_name": "Yes",
+              "price": "0.1255"
+            }
+          ],
+          "sampled_outcome": "Yes",
+          "status": 200
+        },
+        "outcome_names": [
+          "Yes",
+          "No"
+        ],
+        "outcomes": [
+          {
+            "discovery_price": "0.1255",
+            "name": "Yes",
+            "provider_outcome_id": "58121943753866138459911923980761226828383478319586281985563629494985841833334"
+          },
+          {
+            "discovery_price": "0.8745",
+            "name": "No",
+            "provider_outcome_id": "31976783369301642815572245233050805684904371362828767364134568576834103210698"
+          }
+        ],
+        "provider": "polymarket",
+        "provider_event_ids": [
+          "1109140"
+        ],
+        "provider_market_id": "0x08563b8516161bdf0d7db57e4007b053b11a6e86a06e7e5f125f1ce25f71f53a",
+        "settlement_wording": [
+          "This market will resolve to the player who wins the 2026-27 Bundesliga Player of the Season award.\n\nIn the event of a tie, this market will resolve according to the official winner as determined by the Bundesliga. If multiple winners are announced, this market will resolve to the player whose listed last name comes first alphabetically.\n\nIf the 2026-27 Bundesliga season is cancelled, or there is otherwise no such award announced by June 5, 2027, 11:59 PM ET, this market will resolve to \"Other\".\n\nThe resolution source for this market will be official information from the Bundesliga (https://www.bundesliga.com); however, a consensus of credible reporting may also be used.",
+          "https://www.bundesliga.com"
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:25.735832Z",
+          "2027-05-22"
+        ],
+        "title": "Will Serhou Guirassy win the 2026-27 Bundesliga Player of the Season award?"
+      },
+      {
+        "discovery_quote_availability": {
+          "ask": 0,
+          "bid": 0,
+          "depth": 0,
+          "price": 2
+        },
+        "orderbook_sample": {
+          "provider_timestamp": "2026-10-11T12:49:13.325000Z",
+          "quotes": [
+            {
+              "ask": "0.99",
+              "ask_available": true,
+              "bid": "0.01",
+              "bid_available": true,
+              "depth": "20",
+              "depth_available": true,
+              "last": null,
+              "outcome_name": "Yes",
+              "price": "0.50"
+            }
+          ],
+          "sampled_outcome": "Yes",
+          "status": 200
+        },
+        "outcome_names": [
+          "Yes",
+          "No"
+        ],
+        "outcomes": [
+          {
+            "discovery_price": "0.505",
+            "name": "Yes",
+            "provider_outcome_id": "31461549899174496243877800939385850713687523767022961319384103627977348767612"
+          },
+          {
+            "discovery_price": "0.5",
+            "name": "No",
+            "provider_outcome_id": "115379462326278294828710683957524373923910389137294815731985809815227650742669"
+          }
+        ],
+        "provider": "polymarket",
+        "provider_event_ids": [
+          "1170668"
+        ],
+        "provider_market_id": "0xd4217a8a9b23b022f6a0cc94ff22b8b94dd76c3c162b43b78625ccf7c3d288d5",
+        "settlement_wording": [
+          "In the upcoming Serie A game between US Lecce and Bologna FC 1909, scheduled for October 11, 2026 at 9:00 AM ET: This market will resolve to \"Yes\" if Samuel Mbangula Tshifunda records more than 1.5 shots within the first 90 minutes of regular play plus stoppage time. This market will resolve to \"No\" if Samuel Mbangula Tshifunda records 1.5 shots or fewer within the first 90 minutes of regular play plus stoppage time. Shots are counted only if credited to Samuel Mbangula Tshifunda in the official match statistics. If the game is postponed, this market will remain open until the game has been completed. If the game is canceled entirely, with no make-up game, this market will resolve 50-50. If Samuel Mbangula Tshifunda is listed as inactive or otherwise does not play, the market will resolve \"No\". This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time. Extra time and penalty shoot-outs are excluded. The primary resolution source for this market is the official statistics published by the governing body or event organizers. If the governing body or event organizers have not published final statistics within 2 hours of the event's conclusio",
+          "https://www.legaseriea.it/"
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:25.730727Z",
+          "2026-10-11"
+        ],
+        "title": "Samuel Mbangula Tshifunda: 2+ shots"
+      },
+      {
+        "discovery_quote_availability": {
+          "ask": 0,
+          "bid": 0,
+          "depth": 0,
+          "price": 2
+        },
+        "orderbook_sample": {
+          "provider_timestamp": "2026-10-11T12:45:37.682000Z",
+          "quotes": [
+            {
+              "ask": "0.99",
+              "ask_available": true,
+              "bid": "0.01",
+              "bid_available": true,
+              "depth": "20",
+              "depth_available": true,
+              "last": null,
+              "outcome_name": "Yes",
+              "price": "0.50"
+            }
+          ],
+          "sampled_outcome": "Yes",
+          "status": 200
+        },
+        "outcome_names": [
+          "Yes",
+          "No"
+        ],
+        "outcomes": [
+          {
+            "discovery_price": "0.5",
+            "name": "Yes",
+            "provider_outcome_id": "75337916277636078341706914456615339064013603717598037860437012241756626179533"
+          },
+          {
+            "discovery_price": "0.5",
+            "name": "No",
+            "provider_outcome_id": "54903822273013182122749035812401703205811982042934291368701188797456893845891"
+          }
+        ],
+        "provider": "polymarket",
+        "provider_event_ids": [
+          "1170668"
+        ],
+        "provider_market_id": "0x91ca2f070e65cf161d7fe75b80c26eec469babd22cd6f32d374e8d78c647aa63",
+        "settlement_wording": [
+          "In the upcoming Serie A game between US Lecce and Bologna FC 1909, scheduled for October 11, 2026 at 9:00 AM ET: This market will resolve to \"Yes\" if Lassana Coulibaly records more than 0.5 shots within the first 90 minutes of regular play plus stoppage time. This market will resolve to \"No\" if Lassana Coulibaly records 0.5 shots or fewer within the first 90 minutes of regular play plus stoppage time. Shots are counted only if credited to Lassana Coulibaly in the official match statistics. If the game is postponed, this market will remain open until the game has been completed. If the game is canceled entirely, with no make-up game, this market will resolve 50-50. If Lassana Coulibaly is listed as inactive or otherwise does not play, the market will resolve \"No\". This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time. Extra time and penalty shoot-outs are excluded. The primary resolution source for this market is the official statistics published by the governing body or event organizers. If the governing body or event organizers have not published final statistics within 2 hours of the event's conclusion, data from Flashscore may be u",
+          "https://www.legaseriea.it/"
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:25.730618Z",
+          "2026-10-11"
+        ],
+        "title": "Lassana Coulibaly: 1+ shots"
+      },
+      {
+        "discovery_quote_availability": {
+          "ask": 0,
+          "bid": 0,
+          "depth": 0,
+          "price": 2
+        },
+        "orderbook_sample": {
+          "provider_timestamp": "2026-10-11T12:50:04.218000Z",
+          "quotes": [
+            {
+              "ask": "0.99",
+              "ask_available": true,
+              "bid": "0.01",
+              "bid_available": true,
+              "depth": "20",
+              "depth_available": true,
+              "last": null,
+              "outcome_name": "Yes",
+              "price": "0.50"
+            }
+          ],
+          "sampled_outcome": "Yes",
+          "status": 200
+        },
+        "outcome_names": [
+          "Yes",
+          "No"
+        ],
+        "outcomes": [
+          {
+            "discovery_price": "0.5",
+            "name": "Yes",
+            "provider_outcome_id": "64163084074312114694075721542478512921024582946217578501094958899766607654113"
+          },
+          {
+            "discovery_price": "0.5",
+            "name": "No",
+            "provider_outcome_id": "81850030318168955951552570029079782223711691979161092175151633336285640002109"
+          }
+        ],
+        "provider": "polymarket",
+        "provider_event_ids": [
+          "1170668"
+        ],
+        "provider_market_id": "0x69fda2e9104c8729007a9ff576aeed2fa5791d51b7dab7927cdc92bcf01d9497",
+        "settlement_wording": [
+          "In the upcoming Serie A game between US Lecce and Bologna FC 1909, scheduled for October 11, 2026 at 9:00 AM ET: This market will resolve to \"Yes\" if Omri Gandelman records more than 2.5 shots within the first 90 minutes of regular play plus stoppage time. This market will resolve to \"No\" if Omri Gandelman records 2.5 shots or fewer within the first 90 minutes of regular play plus stoppage time. Shots are counted only if credited to Omri Gandelman in the official match statistics. If the game is postponed, this market will remain open until the game has been completed. If the game is canceled entirely, with no make-up game, this market will resolve 50-50. If Omri Gandelman is listed as inactive or otherwise does not play, the market will resolve \"No\". This market refers only to the outcome within the first 90 minutes of regular play plus stoppage time. Extra time and penalty shoot-outs are excluded. The primary resolution source for this market is the official statistics published by the governing body or event organizers. If the governing body or event organizers have not published final statistics within 2 hours of the event's conclusion, data from Flashscore may be used; if Flas",
+          "https://www.legaseriea.it/"
+        ],
+        "source_timestamps": [
+          "2026-10-11T12:57:25.707633Z",
+          "2026-10-11"
+        ],
+        "title": "Omri Gandelman: 3+ shots"
+      }
+    ]
+  },
+  "generated_at": "2026-10-11T12:57:29.463Z",
+  "limitations": [
+    "One selected outcome book per candidate was sampled; other Polymarket outcomes were not book-polled.",
+    "Exact-title matches and lexical suggestions are review aids, not mapping or settlement decisions.",
+    "One discovery window does not measure inter-update intervals or policy timing values.",
+    "Response bodies are parsed in memory and are not included or persisted in this report."
+  ],
+  "report_type": "G1 bounded public-market candidate discovery",
+  "request_evidence": [
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 1,
+      "data_shape": {
+        "first_item_keys": [
+          "acceptingOrders",
+          "acceptingOrdersTimestamp",
+          "active",
+          "approved",
+          "archived",
+          "automaticallyActive",
+          "bestAsk",
+          "clearBookOnStart",
+          "clobRewards",
+          "clobTokenIds",
+          "closed",
+          "comboStatus",
+          "competitive",
+          "conditionId",
+          "createdAt",
+          "customLiveness",
+          "cyom",
+          "deploying",
+          "deployingTimestamp",
+          "description",
+          "enableOrderBook",
+          "endDate",
+          "endDateIso",
+          "events",
+          "featured",
+          "feeSchedule",
+          "feeType",
+          "feesEnabled",
+          "funded",
+          "groupItemThreshold",
+          "groupItemTitle",
+          "hasReviewedDates",
+          "holdingRewardsEnabled",
+          "id",
+          "liquidity",
+          "liquidityClob",
+          "liquidityNum",
+          "makerBaseFee",
+          "manualActivation",
+          "marketMakerAddress",
+          "negRisk",
+          "negRiskMarketID",
+          "negRiskOther",
+          "negRiskRequestID",
+          "new",
+          "oneMonthPriceChange",
+          "orderMinSize",
+          "orderPriceMinTickSize",
+          "outcomePrices",
+          "outcomes",
+          "pendingDeployment",
+          "question",
+          "questionID",
+          "ready",
+          "resolutionSource",
+          "resolvedBy",
+          "restricted",
+          "rewardsMaxSpread",
+          "rewardsMinSize",
+          "rfqEnabled",
+          "showGmpOutcome",
+          "showGmpSeries",
+          "slug",
+          "spread",
+          "startDate",
+          "startDateIso",
+          "takerBaseFee",
+          "umaBond",
+          "umaResolutionStatuses",
+          "umaReward",
+          "updatedAt",
+          "version",
+          "volume",
+          "volumeClob",
+          "volumeNum"
+        ],
+        "items": 5,
+        "root_type": "array"
+      },
+      "endpoint": "https://gamma-api.polymarket.com/markets",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 590,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "parser_error": false,
+      "provider": "polymarket",
+      "purpose": "market_discovery",
+      "request_parameters": {
+        "ascending": "false",
+        "closed": "false",
+        "limit": "5",
+        "order": "updatedAt"
+      },
+      "requested_at": "2026-10-11T12:57:25.330Z",
+      "response_at": "2026-10-11T12:57:25.920Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 2,
+      "data_shape": {
+        "keys": [
+          "asks",
+          "asset_id",
+          "bids",
+          "hash",
+          "last_trade_price",
+          "market",
+          "min_order_size",
+          "neg_risk",
+          "tick_size",
+          "timestamp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://clob.polymarket.com/book",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 338,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "parser_error": false,
+      "provider": "polymarket",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:25.926Z",
+      "response_at": "2026-10-11T12:57:26.265Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 3,
+      "data_shape": {
+        "keys": [
+          "asks",
+          "asset_id",
+          "bids",
+          "hash",
+          "last_trade_price",
+          "market",
+          "min_order_size",
+          "neg_risk",
+          "tick_size",
+          "timestamp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://clob.polymarket.com/book",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 234,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "parser_error": false,
+      "provider": "polymarket",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:26.274Z",
+      "response_at": "2026-10-11T12:57:26.508Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 4,
+      "data_shape": {
+        "keys": [
+          "asks",
+          "asset_id",
+          "bids",
+          "hash",
+          "last_trade_price",
+          "market",
+          "min_order_size",
+          "neg_risk",
+          "tick_size",
+          "timestamp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://clob.polymarket.com/book",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 201,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "parser_error": false,
+      "provider": "polymarket",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:26.509Z",
+      "response_at": "2026-10-11T12:57:26.711Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 5,
+      "data_shape": {
+        "keys": [
+          "asks",
+          "asset_id",
+          "bids",
+          "hash",
+          "last_trade_price",
+          "market",
+          "min_order_size",
+          "neg_risk",
+          "tick_size",
+          "timestamp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://clob.polymarket.com/book",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 203,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "parser_error": false,
+      "provider": "polymarket",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:26.712Z",
+      "response_at": "2026-10-11T12:57:26.915Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 6,
+      "data_shape": {
+        "keys": [
+          "asks",
+          "asset_id",
+          "bids",
+          "hash",
+          "last_trade_price",
+          "market",
+          "min_order_size",
+          "neg_risk",
+          "tick_size",
+          "timestamp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://clob.polymarket.com/book",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 206,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "parser_error": false,
+      "provider": "polymarket",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:26.915Z",
+      "response_at": "2026-10-11T12:57:27.122Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 7,
+      "data_shape": {
+        "keys": [
+          "cursor",
+          "markets"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets",
+      "error_category": null,
+      "headers": {},
+      "latency_ms": 1044,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "parser_error": false,
+      "provider": "kalshi",
+      "purpose": "market_discovery",
+      "request_parameters": {
+        "limit": "5",
+        "status": "open"
+      },
+      "requested_at": "2026-10-11T12:57:27.122Z",
+      "response_at": "2026-10-11T12:57:28.167Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 8,
+      "data_shape": {
+        "keys": [
+          "orderbook_fp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{market}/orderbook",
+      "error_category": "malformed_response",
+      "headers": {},
+      "latency_ms": 256,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "malformed_response",
+      "parser_error": true,
+      "provider": "kalshi",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:28.169Z",
+      "response_at": "2026-10-11T12:57:28.426Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 9,
+      "data_shape": {
+        "keys": [
+          "orderbook_fp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{market}/orderbook",
+      "error_category": "malformed_response",
+      "headers": {},
+      "latency_ms": 255,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "malformed_response",
+      "parser_error": true,
+      "provider": "kalshi",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:28.426Z",
+      "response_at": "2026-10-11T12:57:28.681Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 10,
+      "data_shape": {
+        "keys": [
+          "orderbook_fp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{market}/orderbook",
+      "error_category": "malformed_response",
+      "headers": {},
+      "latency_ms": 260,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "malformed_response",
+      "parser_error": true,
+      "provider": "kalshi",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:28.681Z",
+      "response_at": "2026-10-11T12:57:28.941Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 11,
+      "data_shape": {
+        "keys": [
+          "orderbook_fp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{market}/orderbook",
+      "error_category": "malformed_response",
+      "headers": {},
+      "latency_ms": 256,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "malformed_response",
+      "parser_error": true,
+      "provider": "kalshi",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:28.941Z",
+      "response_at": "2026-10-11T12:57:29.198Z",
+      "status": 200
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 12,
+      "data_shape": {
+        "keys": [
+          "orderbook_fp"
+        ],
+        "root_type": "dict"
+      },
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{market}/orderbook",
+      "error_category": "malformed_response",
+      "headers": {},
+      "latency_ms": 260,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "malformed_response",
+      "parser_error": true,
+      "provider": "kalshi",
+      "purpose": "orderbook_sample",
+      "request_parameters": {},
+      "requested_at": "2026-10-11T12:57:29.198Z",
+      "response_at": "2026-10-11T12:57:29.458Z",
+      "status": 200
+    }
+  ],
+  "scope": {
+    "attempts_consumed": 12,
+    "candidate_limit_per_provider": 5,
+    "max_attempts": 12,
+    "odds_api_calls": 0,
+    "providers": [
+      "polymarket",
+      "kalshi"
+    ]
+  },
+  "status": "measurement_only; no gate approvals",
+  "third_provider_candidate": {
+    "comparability": "not established; event and settlement equivalence need human review",
+    "credit_ceiling_for_referenced_measurement": 1,
+    "evidence_report": "g1-probe-report-20261011T093506Z.json",
+    "new_requests": 0,
+    "provider": "the-odds-api"
+  }
+}

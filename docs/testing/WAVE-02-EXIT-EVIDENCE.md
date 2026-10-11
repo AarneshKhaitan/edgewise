@@ -218,3 +218,36 @@ hosts in this window, not evidence about the providers or market overlap.
 Per the stopping rule, no candidate discovery, order-book read or Odds API request was made after
 this diagnostic (zero provider attempts, zero credits). G1 overlap remains unestablished; B1, B11,
 B13 and B2/G2 have no proposals derived from it; Wave 2 is **not complete**.
+
+## Connectivity restored and bounded discovery — 2026-10-11T12:56Z
+
+The 10:21Z failure coincided with the NTU campus network, which the operator reports blocks these
+venues. On a different network the same key-free diagnostic returned HTTP 200 from Polymarket,
+Kalshi and the control under `curl.exe` and both httpx modes, and `Test-NetConnection` succeeded:
+[`connectivity-diagnostic-20261011T125649Z.json`](connectivity-diagnostic-20261011T125649Z.json).
+No security control was bypassed; using the campus network for live capture would require the
+access question to be settled, not worked around.
+
+One bounded discovery then ran (`--max-attempts 12 --candidates 5`, no Odds API):
+[`g1-candidate-overlap-20261011T125724Z.json`](g1-candidate-overlap-20261011T125724Z.json).
+
+- 12 of 12 attempts returned HTTP 200 (two discovery reads, ten order-book samples). Latency:
+  Polymarket discovery 590 ms, books 201–338 ms; Kalshi discovery 1044 ms, books 255–260 ms.
+- Polymarket: five recently updated binary markets (soccer awards, manager sacking, player
+  shot props); all five books parsed with provider timestamps and ask/depth; bids were present
+  for some sampled outcomes only.
+- Kalshi: all five open markets returned first were multivariate cross-category parlays
+  (`KXMVECROSSCATEGORY-*`). Their order-book responses had the expected `orderbook_fp` root but the
+  parser classified them `malformed_response` — consistent with empty books raising "no usable
+  price", not a format change; this needs one confirming read before the classification is fixed.
+- No allow-listed rate-limit headers (`x-ratelimit-*`, `retry-after`) were present on either
+  venue, so no quota evidence was observed.
+- Overlap: 0 exact, 1 lexical suggestion, 8 no-match. The suggestion (shared token `samuel`:
+  a Polymarket shot prop for one player vs a Kalshi NFL parlay naming a different player) is
+  rejected on review. No mapping was created.
+
+This sample does not show absence of overlap: unfiltered recency ordering surfaces parlays and
+props that the other venue does not list. Establishing overlap needs a targeted discovery (Kalshi
+`mve_filter=exclude` plus a chosen series; Polymarket by event/tag) over a human-chosen shared
+topic. G1 overlap, settlement equivalence, B1/B11/B13 and B2/G2 remain open; Wave 2 is not
+complete.
