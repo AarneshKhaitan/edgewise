@@ -98,8 +98,57 @@ def test_odds_adapter_uses_one_region_and_h2h_and_parses_provider_timestamp():
     parsed = adapter.parse_response(request, raw(body))
     assert parsed[0].provider_event_key == "event1"
     assert parsed[0].provider_ts == datetime(2026, 10, 11, 9, 30, tzinfo=UTC)
-    assert parsed[0].provider_market_key == "book1:h2h"
-    assert parsed[0].outcomes[0].provider_outcome_key == "book1:h2h:Home"
+    assert parsed[0].provider_market_key == "event1:book1:h2h"
+    assert parsed[0].outcomes[0].provider_outcome_key == "event1:book1:h2h:Home"
+
+
+def test_odds_api_multi_event_same_bookmaker_has_distinct_market_and_outcome_keys():
+    from app.ingest.derivation import parse_retained_response
+
+    adapter = OddsApiAdapter(sport="soccer_epl")
+    request = adapter.request_plan(AdapterContext("", ""))[0]
+    fixture = json.dumps(
+        [
+            {
+                "id": event_id,
+                "bookmakers": [
+                    {
+                        "key": "book1",
+                        "last_update": "2026-10-11T09:30:00Z",
+                        "markets": [
+                            {
+                                "key": "h2h",
+                                "outcomes": [
+                                    {"name": "Home", "price": 1.8},
+                                    {"name": "Away", "price": 2.1},
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+            for event_id in ("event1", "event2")
+        ]
+    ).encode()
+
+    parsed = parse_retained_response(adapter, request, raw(fixture))
+
+    assert parsed.status == "derived"
+    assert len(parsed.markets) == 2
+    assert {market.provider_market_key for market in parsed.markets} == {
+        "event1:book1:h2h",
+        "event2:book1:h2h",
+    }
+    assert (
+        len(
+            {
+                outcome.provider_outcome_key
+                for market in parsed.markets
+                for outcome in market.outcomes
+            }
+        )
+        == 4
+    )
 
 
 @pytest.mark.parametrize(

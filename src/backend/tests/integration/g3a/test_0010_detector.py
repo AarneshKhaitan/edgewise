@@ -23,6 +23,38 @@ def _data(url):
         return _mapped_snapshot(conn)
 
 
+@pytest.mark.req("DET-05", level="foundation")
+def test_live_detector_mode_refuses_batch_derivation_before_creating_scope(database_at):
+    url = database_at("head")
+    derivation, _ = _data(url)
+
+    with pytest.raises(ValueError, match="configured derivation mode"):
+        consume_batch(
+            url,
+            DetectorConfig(
+                "live-only-scope",
+                derivation,
+                expected_derivation_mode="live",
+            ),
+        )
+
+    assert (
+        _counts(
+            url,
+            "SELECT count(*) FROM detector_scopes WHERE derivation_id=%s AND scope_key='live-only-scope'",
+            (derivation,),
+        )
+        == 0
+    )
+
+
+def test_detector_config_refuses_blank_provisional_threshold_reference(database_at):
+    url = database_at("head")
+    derivation, _ = _data(url)
+    with pytest.raises(ValueError, match="threshold_ref"):
+        consume_batch(url, DetectorConfig("blank-ref", derivation, threshold_ref=" "))
+
+
 def _backlog_history(url):
     """A=.70/B=.50 then both=.50, with all four retained before detector processing."""
     with connect(url, autocommit=True) as conn:

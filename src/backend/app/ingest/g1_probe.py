@@ -17,7 +17,6 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings, load_settings
-from app.ingest.capture import redact_url
 from app.ingest.http_transport import AsyncHttpTransport, TransportResult
 from app.ingest.protocol import (
     AdapterContext,
@@ -56,6 +55,66 @@ def _shape(document: Any) -> dict[str, Any]:
     return {
         "root_type": type(document).__name__,
         "keys": sorted(document) if isinstance(document, dict) else [],
+    }
+
+
+def _request_evidence_metadata(provider: str, request: RequestSpec, adapter) -> dict[str, Any]:
+    """Return only fixed, reviewable request metadata; never serialize raw RequestSpec fields."""
+    if provider == "the-odds-api":
+        safe_endpoint = f"https://api.the-odds-api.com/v4/sports/{adapter.sport}/odds"
+        return {
+            "endpoint": safe_endpoint,
+            "request_parameters": {
+                "sport": adapter.sport,
+                "region": adapter.region,
+                "market": adapter.market,
+                "odds_format": "decimal",
+            },
+        }
+
+    if provider == "polymarket":
+        host = (
+            "gamma-api.polymarket.com"
+            if request.request_id == "polymarket-discovery"
+            else "clob.polymarket.com"
+        )
+        path = "/markets" if request.request_id == "polymarket-discovery" else "/book"
+    else:
+        host = "external-api.kalshi.com"
+        path = (
+            "/trade-api/v2/markets"
+            if request.request_id == "kalshi-discovery"
+            else "/trade-api/v2/markets/{market}/orderbook"
+        )
+    safe_endpoint = f"https://{host}{path}"
+    allowed_values = (
+        {
+            "closed": {"true", "false"},
+            "limit": {"1", "5", "10", "20"},
+            "order": {"updatedAt"},
+            "ascending": {"true", "false"},
+        }
+        if provider == "polymarket"
+        else {"limit": {"1", "5", "10", "20"}, "status": {"open"}}
+    )
+    safe_parameters = {
+        key: value
+        for key, value in request.params.items()
+        if key in allowed_values and value in allowed_values[key]
+    }
+    return {"endpoint": safe_endpoint, "request_parameters": safe_parameters}
+
+
+def _safe_probe_headers(provider: str, headers: dict[str, str]) -> dict[str, str]:
+    allowed = (
+        {"x-requests-remaining", "x-requests-used", "x-requests-last"}
+        if provider == "the-odds-api"
+        else {"retry-after", "x-ratelimit-limit", "x-ratelimit-remaining", "x-ratelimit-reset"}
+    )
+    return {
+        key.lower(): value
+        for key, value in headers.items()
+        if key.lower() in allowed and value.isdigit() and len(value) <= 12
     }
 
 
@@ -266,7 +325,7 @@ async def run_probe(
             records.append(
                 {
                     "provider": provider,
-                    "endpoint": redact_url(request.url),
+                    **_request_evidence_metadata(provider, request, adapter),
                     "official_source": terms,
                     "requested_at": requested,
                     "response_at": _utc_now(),
@@ -304,7 +363,7 @@ async def run_probe(
             outcome, error_category = "http_ok", None
         entry = {
             "provider": provider,
-            "endpoint": redact_url(request.url),
+            **_request_evidence_metadata(provider, request, adapter),
             "official_source": terms,
             "access_mode": "public unauthenticated GET"
             if provider != "the-odds-api"
@@ -314,13 +373,8 @@ async def run_probe(
                 "+00:00", "Z"
             ),
             "latency_ms": result.latency_ms,
-            "request_parameters": (
-                {"sport": adapter.sport, "region": adapter.region, "market": adapter.market}
-                if provider == "the-odds-api"
-                else dict(request.params)
-            ),
             "status": status,
-            "headers": dict(result.response.headers),
+            "headers": _safe_probe_headers(provider, dict(result.response.headers)),
             "outcome": outcome,
             "error_category": error_category,
             "data_shape": _shape(doc) if 200 <= status < 300 else None,

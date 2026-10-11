@@ -155,11 +155,20 @@ the API at all, from any browser. Proxying removes the failure rather than docum
 Set `EDGEWISE_CORS_ORIGINS` only for a **split-origin deployment**, where the dashboard is served
 from somewhere other than the API. `VITE_API_URL` overrides the client's base for that case.
 
-The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`. Dispatch, explain, and notify remain idle. Ingest and detect default to disabled/idle; in development they also support a one-shot synthetic fixture path (`EDGEWISE_INGEST_MODE=synthetic` with a retained-response plan, then `EDGEWISE_DETECT_MODE=synthetic` with the derivation id emitted by ingest). This path makes no network calls and writes only synthetic payloads.
+The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`. Dispatch, explain, and notify remain idle. Ingest and detect default to disabled/idle; in development they also support a one-shot synthetic fixture path (`EDGEWISE_INGEST_MODE=synthetic` with a retained-response plan, then `EDGEWISE_DETECT_MODE=synthetic` with the derivation id emitted by ingest). This path makes no network calls and writes only synthetic payloads. `EDGEWISE_DETECT_MODE=live` is a separate explicit development-only entrypoint, requires a live derivation ID, detector scope, numeric threshold and a non-empty threshold reference marked provisional, and invokes the same transactional `consume_batch` implementation. The database derivation mode is checked before a detector scope can be created. Live detection remains disabled by default; this wiring does not approve G2/B2 or a threshold policy.
 
 Live raw capture is an explicit development-only mode (`EDGEWISE_INGEST_MODE=live`) for one existing configured session. It requires `EDGEWISE_DATABASE_URL`, `EDGEWISE_BLOB_URI`, `EDGEWISE_FEED_CONFIG_PATH`, an explicit `live_enabled: true` feed file with session ID, nonblank G1/B1/B11/B13 references, positive per-provider cadence/backoff, and a session attempt ceiling. The configured session must already be `planned`; the worker never creates/restarts sessions. Provider loops run independently, retry within the configured cap, retain safe response metadata and exact HTTP bodies in the local content-addressed store, then drain and seal. Live raw capture does not derive or detect; those remain disabled pending G2/B2 policy and mapping approval. A reference string in local config is not itself gate approval.
 
 For local setup, copy `src/backend/.env.example` to the ignored `src/backend/.env`, provide local database/blob settings, and set The Odds API key only as `EDGEWISE_ODDS_API_KEY`. Do not put a key on a command line or in feed configuration. The manual G1 measurement is isolated from workers and requires both explicit switches and a ceiling no greater than six. Choose a fresh UTC-timestamped report filename on each invocation; an existing destination is refused. Reports contain redacted endpoints and safe error categories only, never exception text or credentials. A three-attempt smoke ceiling reserves one read for each provider; larger ceilings may use remaining attempts for public order-book reads:
+
+Before any G1 attempt, the Windows connectivity comparison can be run without loading provider credentials. It checks public Polymarket/Kalshi endpoints and a neutral HTTPS control with `curl.exe`, `Test-NetConnection`, and the project `httpx` transport using environment discovery on/off (the off comparison is skipped if environment, WinHTTP, or Windows Internet Settings indicate a proxy/PAC/auto-detection configuration, to avoid bypassing it). It writes only host, tool, timestamp, response status, exception class names, numeric OS error fields and TLS verification state:
+
+```powershell
+cd src/backend
+.venv\Scripts\python.exe -m app.workers.connectivity_diagnostic --execute --report ..\..\docs\testing\connectivity-20261011T120000Z.json
+```
+
+Choose a fresh timestamped report name. The diagnostic command is manual-only and is never invoked by tests, CI, imports or worker startup. Do not run the G1 probe unless the public provider connectivity comparison succeeds.
 
 ```powershell
 cd src/backend

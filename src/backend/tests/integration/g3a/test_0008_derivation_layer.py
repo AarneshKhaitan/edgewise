@@ -17,6 +17,7 @@ from app.ingest.derivation import (
 )
 from app.ingest.identity import observation_identity_v2, quote_digest_v2
 from app.ingest.protocol import AdapterContext, ParsedMarket, ParsedOutcome, RawResponse
+from app.ingest.providers import OddsApiAdapter
 from app.ingest.synthetic_adapters import SyntheticAlphaAdapter
 from tests.support import rows
 from tests.support.db import connect
@@ -228,6 +229,116 @@ def _second_snapshot(conn, data, *, transform_version=1):
         outcome_ids,
         snapshot_id,
     )
+
+
+@pytest.mark.requires_services
+def test_multi_event_odds_response_enumerates_and_derives_without_key_collision(database_at):
+    """Repeated bookmaker/market/outcome names remain distinct across event IDs."""
+    import json
+
+    url = database_at(REV)
+    body = json.dumps(
+        [
+            {
+                "id": event_key,
+                "bookmakers": [
+                    {
+                        "key": "same-book",
+                        "last_update": "2026-10-09T08:15:00Z",
+                        "markets": [
+                            {
+                                "key": "h2h",
+                                "outcomes": [
+                                    {"name": "Home", "price": 1.8},
+                                    {"name": "Away", "price": 2.1},
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+            for event_key in ("provider-event-a", "provider-event-b")
+        ]
+    ).encode()
+    adapter = OddsApiAdapter(sport="soccer_epl")
+    request = adapter.request_plan(AdapterContext("", ""))[0]
+    response = RawResponse(200, datetime.now(UTC), "https://safe.invalid", {}, body)
+
+    with connect(url, autocommit=True) as conn:
+        sid, response_id, venue_id = _captured(conn, seal=False, body=body)
+        did = _derivation(conn, sid, mode="batch")
+        parsed = parse_retained_response(adapter, request, response)
+        assert parsed.status == "derived"
+        keys = record_response_enumeration(
+            conn,
+            derivation_id=did,
+            session_id=sid,
+            response_id=response_id,
+            venue_id=venue_id,
+            parser_version=1,
+            parsed=parsed,
+            processed_at=datetime.now(UTC),
+        )
+        assert len(keys) == len(set(keys)) == 2
+
+        for market in parsed.markets:
+            event_id = conn.execute(
+                "INSERT INTO events (slug, description, settlement_basis, created_at) "
+                "VALUES (%s, 'multi-event fixture', 'regulation_time', %s) RETURNING id",
+                (market.provider_event_key, rows.T0),
+            ).fetchone()[0]
+            provider_market_id = conn.execute(
+                "INSERT INTO provider_markets "
+                "(venue_id, provider_market_key, event_id, mapping_version, mapping_state) "
+                "VALUES (%s, %s, %s, 1, 'mapped') RETURNING id",
+                (venue_id, market.provider_market_key, event_id),
+            ).fetchone()[0]
+            for ordinal, outcome in enumerate(market.outcomes):
+                canonical_id = conn.execute(
+                    "INSERT INTO canonical_outcomes(event_id, slug, ordinal) "
+                    "VALUES (%s, %s, %s) RETURNING id",
+                    (event_id, outcome.name.casefold(), ordinal),
+                ).fetchone()[0]
+                conn.execute(
+                    "INSERT INTO venue_outcome_map "
+                    "(provider_market_id, provider_outcome_key, canonical_outcome_id, event_id, mapping_version) "
+                    "VALUES (%s, %s, %s, %s, 1)",
+                    (provider_market_id, outcome.provider_outcome_key, canonical_id, event_id),
+                )
+            assert (
+                derive_enumerated_market(
+                    conn,
+                    derivation_id=did,
+                    session_id=sid,
+                    response_id=response_id,
+                    venue_id=venue_id,
+                    market=market,
+                    mapping_version=1,
+                    transform_version=1,
+                    received_at=response.received_at,
+                    processed_at=datetime.now(UTC),
+                )
+                == "derived"
+            )
+
+        assert conn.execute(
+            "SELECT count(DISTINCT provider_market_key), count(*) FROM response_markets "
+            "WHERE derivation_id=%s AND poll_response_id=%s",
+            (did, response_id),
+        ).fetchone() == (2, 2)
+        assert conn.execute(
+            "SELECT count(DISTINCT event_id), count(DISTINCT provider_market_key) "
+            "FROM market_snapshots WHERE derivation_id=%s",
+            (did,),
+        ).fetchone() == (2, 2)
+        assert (
+            conn.execute(
+                "SELECT count(DISTINCT provider_outcome_key) FROM outcome_quotes oq "
+                "JOIN market_snapshots ms ON ms.id=oq.market_snapshot_id WHERE ms.derivation_id=%s",
+                (did,),
+            ).fetchone()[0]
+            == 4
+        )
 
 
 @pytest.mark.parametrize("mismatch", [None, "snapshot", "quote"])

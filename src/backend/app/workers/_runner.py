@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from app.core.config import load_settings
 from app.core.logging import configure_logging
@@ -55,6 +55,47 @@ async def _run(component: str) -> int:
                 threshold_ref=os.environ.get(
                     "EDGEWISE_DETECT_THRESHOLD_REF", "synthetic-provisional-v1"
                 ),
+            ),
+        )
+        log.info("worker.detector_batch_complete", **result)
+    elif component == "detect" and mode == "live":
+        if settings.environment != "development":
+            raise RuntimeError("live detection is restricted to development")
+        if not settings.database_url:
+            raise RuntimeError("live detection requires EDGEWISE_DATABASE_URL")
+        derivation_value = os.environ.get("EDGEWISE_DETECT_DERIVATION_ID", "").strip()
+        scope_key = os.environ.get("EDGEWISE_DETECT_SCOPE", "").strip()
+        threshold_ref = os.environ.get("EDGEWISE_DETECT_THRESHOLD_REF", "").strip()
+        threshold_value = os.environ.get("EDGEWISE_DETECT_THRESHOLD", "").strip()
+        if not derivation_value.isdecimal() or int(derivation_value) <= 0:
+            raise RuntimeError("live detection requires a positive EDGEWISE_DETECT_DERIVATION_ID")
+        if not scope_key:
+            raise RuntimeError("live detection requires an explicit EDGEWISE_DETECT_SCOPE")
+        if not threshold_ref or "provisional" not in threshold_ref.casefold():
+            raise RuntimeError(
+                "live detection requires an explicitly provisional threshold reference"
+            )
+        if not threshold_value:
+            raise RuntimeError("live detection requires an explicit EDGEWISE_DETECT_THRESHOLD")
+        try:
+            threshold = Decimal(threshold_value)
+            batch_size = int(os.environ.get("EDGEWISE_DETECT_BATCH_SIZE", "100"))
+        except (InvalidOperation, ValueError):
+            raise RuntimeError("live detector threshold and batch size must be numeric") from None
+        if not threshold.is_finite() or threshold < 0 or batch_size < 1:
+            raise RuntimeError("live detector threshold and batch size are outside valid bounds")
+        from app.detector.worker import DetectorConfig, consume_batch
+
+        result = await asyncio.to_thread(
+            consume_batch,
+            settings.database_url,
+            DetectorConfig(
+                scope_key=scope_key,
+                derivation_id=int(derivation_value),
+                batch_size=batch_size,
+                threshold=threshold,
+                threshold_ref=threshold_ref,
+                expected_derivation_mode="live",
             ),
         )
         log.info("worker.detector_batch_complete", **result)

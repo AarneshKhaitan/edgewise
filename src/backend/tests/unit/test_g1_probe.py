@@ -6,7 +6,14 @@ import httpx
 import pytest
 
 from app.core.config import Settings
-from app.ingest.g1_probe import PROBE_HARD_CEILING, main, run_probe
+from app.ingest.g1_probe import (
+    PROBE_HARD_CEILING,
+    _request_evidence_metadata,
+    main,
+    run_probe,
+)
+from app.ingest.protocol import RequestSpec
+from app.ingest.providers import OddsApiAdapter
 
 
 @pytest.mark.asyncio
@@ -134,6 +141,34 @@ async def test_probe_does_not_report_transport_exception_text_or_query_credentia
     assert secret not in rendered
     assert "apiKey" not in rendered
     assert "?" not in rendered
+
+
+def test_probe_metadata_allowlist_redacts_secret_bearing_request_spec():
+    secret = "synthetic-key-never-report"
+    adapter = OddsApiAdapter(sport="soccer_epl")
+    request = RequestSpec(
+        request_id="odds-current",
+        kind="discovery",
+        method="GET",
+        url=f"https://api.the-odds-api.com/v4/sports/soccer_epl/odds?apiKey={secret}",
+        headers={"Authorization": f"Bearer {secret}", "X-Private": secret},
+        params={"regions": "us", "markets": "h2h", "apiKey": secret, "private": secret},
+        context={"private": secret},
+    )
+
+    metadata = _request_evidence_metadata("the-odds-api", request, adapter)
+    rendered = json.dumps(metadata)
+
+    assert metadata["endpoint"] == "https://api.the-odds-api.com/v4/sports/soccer_epl/odds"
+    assert metadata["request_parameters"] == {
+        "sport": "soccer_epl",
+        "region": "us",
+        "market": "h2h",
+        "odds_format": "decimal",
+    }
+    assert secret not in rendered
+    assert "apiKey" not in rendered
+    assert "Authorization" not in rendered
 
 
 @pytest.mark.asyncio

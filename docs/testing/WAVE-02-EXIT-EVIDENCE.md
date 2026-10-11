@@ -122,3 +122,25 @@ Keep the local stack boundaries: `feat/adapter-protocol` → `feat/live-raw-capt
 `feat/mapping-and-normalisation` → `feat/derivation-layer` → `feat/thin-detector` →
 `chore/wave-2-exit`. After Wave 1 is merged, rebase onto the then-current `main` before pushing or
 opening MRs. Do not push, open MRs, or merge until the applicable approvals and review are obtained.
+
+## Technical-readiness follow-up — 2026-10-11
+
+This follow-up implements event-scoped Odds API market/outcome keys, guarded atomic session activation,
+explicit complete/incomplete drain outcomes, a development-only live detector entrypoint that reuses
+`consume_batch`, and a manual host-only connectivity comparison command. Probe request metadata is now
+selected from explicit allowlists. These code paths have mocked/unit coverage; the new Postgres
+concurrency, derivation and lifecycle regressions could not execute without services.
+
+The non-service `scripts/check` run completed backend lint/format and contract validation, with 415
+backend tests passed and 422 service-dependent tests skipped. The wrapper then failed before frontend
+tests because Node could not traverse the restricted parent path `C:\Users\HP` (`EPERM`); the frontend
+test/build results are therefore unavailable. A subsequent `scripts/check --with-services
+--with-linux-shutdown` attempt failed before tests because Docker could not access
+`npipe:////./pipe/docker_engine` (permission denied). Neither invocation is a full-gate pass.
+
+The new connectivity comparison and any fresh G1 probe were intentionally not run: the requested
+service-backed prerequisite did not pass. The separately retained
+[`g1-probe-report-20261011T080300Z.json`](g1-probe-report-20261011T080300Z.json) is a prior bounded
+smoke result with three `connect_failure` outcomes and zero HTTP responses; it establishes no provider
+format, quota, overlap, settlement equivalence, policy value or approval. G1, B1, B11, B13, B2/G2 and
+Wave 2 completion remain unclaimed.
