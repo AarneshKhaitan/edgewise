@@ -59,6 +59,9 @@ class AdapterContext:
     competition: str
     event_id: str | None = None
     cursor: str | None = None
+    # Approved provider instruments: Polymarket (condition_id, yes_token, no_token) triples or
+    # Kalshi (ticker,) singletons. Empty means the adapter's discovery/single-book plan.
+    instruments: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,8 @@ class RequestSpec:
     headers: Mapping[str, str]
     params: Mapping[str, str]
     context: Mapping[str, str] = field(default_factory=dict)
+    # Exact request body bytes (read-only batch queries only); part of the request digest.
+    body: bytes | None = None
 
 
 @dataclass(frozen=True)
