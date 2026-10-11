@@ -11,8 +11,8 @@ requires. **Wave 3 is therefore not complete under §15**; what remains is liste
 | --- | --- | --- |
 | MR-A | `feat/wave3-episodes-and-contract` | `e09a2c0` record + requirement IDs · `a4d8200` E-1/E-7 written first (strict xfail) · `0add9af` episodes, finalization, backfill, advisory lock, driver registry · `47d56ce` B18 contract + B17 deferral |
 | MR-B | `feat/wave3-feed-health` | `492411f` schema + H-1/H-1b/H-2 written first (strict xfail) · `460eca5` evaluator, reader, health view, fault injection |
-| MR-C | `feat/wave3-coverage-and-venue-decision` | `93daffd` coverage diagnosis, V-1 outcome B (proposed), V-2 lint, R-3 |
-| MR-D | `chore/wave3-demo-exit` | `b8c45b6`/`878a62c` local merges · `929cb91` chain 0016 after 0015 + registry repair the first merge dropped · `4ac05a2` episode feed · `2edd376` same-origin health page/API status · `dbc9a34` B7 record + record check + real-session check · `dfce584` demo script · this commit |
+| MR-C | `feat/wave3-coverage-and-venue-decision` | `93daffd` coverage diagnosis, V-1 outcome B (proposed), V-2 lint, R-3 · `e2bb43c` bounded third-venue spike and its evidence |
+| MR-D | `chore/wave3-demo-exit` | `b8c45b6`/`878a62c` local merges · `929cb91` chain 0016 after 0015 + registry repair the first merge dropped · `4ac05a2` episode feed · `2edd376` same-origin health page/API status · `dbc9a34` B7 record + record check + real-session check · `dfce584` demo script · `72f0730` exit evidence · `220220b` local merge of the spike · `e62de57` live-session scope finalization + Wave 3 report · this commit |
 
 ## G-1 — full local gate at `dfce584`
 
@@ -41,6 +41,17 @@ real data). Health: both venues `up` mid-session and at its end, `unknown`/`sess
 seal; Kalshi's end-of-session window: 27 markets parsed, 9 rejected, rate 0.33333 (the cut-25
 exclusions). Coverage numbers: `WAVE-03-COVERAGE-DIAGNOSIS.md`.
 
+## Live checks on the personal network (12 Oct 2026, 03:21-03:34 SGT)
+
+| Check | Result |
+| --- | --- |
+| Key-free connectivity | Polymarket and Kalshi HTTP 200 under curl and httpx (TLS on, no proxy bypass) |
+| Third-venue spike | [`wave3-third-venue-spike-20261011T192407Z.json`](wave3-third-venue-spike-20261011T192407Z.json), [`wave3-third-venue-manifold-detail-20261011T192448Z.json`](wave3-third-venue-manifold-detail-20261011T192448Z.json): 3 GETs of a 4-request ceiling, honest user agent, 0 credentials. PredictIt **403** (not worked around); Manifold "Fed decision in October?" is `MANA`, answers "Decrease (25 bps or more)" / "No change" / "Increase (25 bps or more)", resolution text cites the wrong meetings. No valid third venue |
+| Real bounded session on Wave 3 code | [`wave3-live-session-20261011T192803Z.json`](wave3-live-session-20261011T192803Z.json), fresh database at 0016: 5 min, **40/40 HTTP 200**, sealed complete; 50 snapshots, 10 Kalshi cut-25 one-sided exclusions; detector seq 1-50 contiguous, **18 no_discrepancy, 32 insufficient_coverage, 0 qualifying, 0 episodes**; scope **finalized** (last seq 50); feed health per venue `none → unknown (first_evaluation) → up (success_observed) → unknown (session_drained)`, evaluated at session start, every cycle tick and drain; largest cross-venue gap 0.0101 |
+| Dashboard during the session | Feed health showed both venues **Up** with advancing last-success times, API status operational, `/feed-health` loads directly; the feed shows the honest empty state |
+
+Provider calls in Wave 3: 12 connectivity probes (key-free), 3 spike GETs, 40 session requests. Odds API: 0.
+
 ## Criteria
 
 | Criteria | Status | Evidence |
@@ -55,7 +66,7 @@ exclusions). Coverage numbers: `WAVE-03-COVERAGE-DIAGNOSIS.md`.
 | R-1b, R-2 | **pass** — live-loop fault injection: Kalshi `down`, 0 discrepancies, `insufficient_coverage` with the policy reason; visible through the API and dashboard | `test_r1b_…`, frontend test |
 | R-3 | **pass** — isolation for both approved venues | `test_r3_…` |
 | C-1, C-2 | **pass** — four numbers recorded, sweep reported, constants pinned unchanged | coverage report + tests |
-| V-1 | **recorded as outcome B, PROPOSED** — not approved; third-venue spike **not performed** (no provider network in this window; 0 provider calls) | `CR-WAVE3-SCAL-01-PERF-02.md`, `DECISIONS.md` |
+| V-1 | **recorded as outcome B, PROPOSED** — not approved. The bounded spike ran (3 public GETs): PredictIt refused (403); Manifold is play money, matches only "No change" exactly, and its resolution wording is inconsistent | spike reports, `CR-WAVE3-SCAL-01-PERF-02.md`, `DECISIONS.md` |
 | V-2 | **pass** — lint refuses any claim beyond the two approved venues | `test_v2_…` |
 | B7-1 | **record exists with all five items — as a proposal**, not approved | `DECISIONS.md` B7 |
 | B7-2 | **pass** — statistic SHA-256 pinned; `experimental` on every surface | `test_wave3_record_and_b7.py` |
