@@ -146,7 +146,12 @@ class PostgresDiscrepancyReader:
     COLUMNS = (
         "d.id,d.detected_at,e.description,o.slug,d.statistic,d.screening_label,d.threshold_ref,"
         "ep.id,d.episode_revision,ep.state,ep.close_reason,ep.opened_at,"
-        "(SELECT count(*) FROM episode_revisions r WHERE r.episode_id=ep.id),d.is_live"
+        "(SELECT count(*) FROM episode_revisions r WHERE r.episode_id=ep.id),d.is_live,"
+        # B19: the episode revision's LIVE explanation job (at most one, path 74)
+        "(SELECT j.id FROM explanation_jobs j WHERE j.episode_id=ep.id "
+        "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),"
+        "coalesce((SELECT j.state FROM explanation_jobs j WHERE j.episode_id=ep.id "
+        "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),'not_requested')"
     )
     FROM = (
         "FROM discrepancies d JOIN events e ON e.id=d.event_id "
@@ -157,7 +162,8 @@ class PostgresDiscrepancyReader:
     @staticmethod
     def _summary_row(row) -> dict[str, Any]:
         (did, detected, event, outcome, statistic, label, threshold) = row[:7]
-        episode_id, revision, state, close_reason, opened_at, revisions, is_live = row[7:]
+        episode_id, revision, state, close_reason, opened_at, revisions, is_live = row[7:14]
+        explanation_state = row[15]
         return {
             "id": str(did),
             "event": event,
@@ -167,7 +173,7 @@ class PostgresDiscrepancyReader:
             "observed_at": _ts(detected),
             "screening_label": label,
             "threshold_ref": threshold,
-            "explanation_state": "not_requested",
+            "explanation_state": explanation_state,
             "episode_id": str(episode_id),
             "episode_revision": revision,
             "episode_state": state,
@@ -260,8 +266,36 @@ class PostgresDiscrepancyReader:
                 self._fill_venues(conn, detail, row[1])
         except psycopg.Error as exc:
             raise ReaderUnavailable(type(exc).__name__) from None
-        detail["attribution"] = None
+        detail["attribution"] = (
+            self._attribution(row[14]) if detail["explanation_state"] == "done" else None
+        )
         return detail
+
+    def _attribution(self, job_id: int) -> dict[str, Any]:
+        """A-33: the evidence panel is served from the persisted citations, never from model
+        output, in the order the model cited them."""
+        try:
+            with self._connect() as conn:
+                classification, confidence, narrative = conn.execute(
+                    "SELECT classification, confidence, narrative FROM explanations WHERE job_id=%s",
+                    (job_id,),
+                ).fetchone()
+                evidence = conn.execute(
+                    "SELECT i.source_id, i.source_ref, i.available_at FROM explanation_evidence c "
+                    "JOIN evidence_items i ON i.id=c.evidence_item_id WHERE c.job_id=%s "
+                    "ORDER BY c.cited_ordinal",
+                    (job_id,),
+                ).fetchall()
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+        return {
+            "classification": classification,
+            "confidence": None if confidence is None else float(confidence),
+            "narrative": narrative,
+            "evidence": [
+                {"source_id": s, "source_ref": r, "available_at": _ts(a)} for s, r, a in evidence
+            ],
+        }
 
     async def page(self, *, filters: FeedFilters, after: Key | None, limit: int) -> Page:
         return await asyncio.to_thread(self._page, filters, after, limit)

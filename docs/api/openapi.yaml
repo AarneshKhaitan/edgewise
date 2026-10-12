@@ -103,7 +103,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         "200":
-          description: Report. Wave 2 has no explanation job; attribution is null.
+          description: Report. Attribution is present only once the live explanation job is done (B19).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DiscrepancyDetail" }
@@ -612,8 +612,41 @@ components:
         freshness_seconds: { type: integer, minimum: 0 }
     ExplanationState:
       type: string
-      enum: [not_requested]
-      description: Wave 2 does not request or produce explanations.
+      enum: [not_requested, queued, running, done, failed, deferred]
+      description: >-
+        B19: the operational state of the episode revision's live explanation job. `deferred` and
+        `failed` are operational states, never results; `not_requested` means no job exists.
+    Classification:
+      type: string
+      enum: [information_driven, liquidity_driven, stale_pricing, unresolved]
+      description: B19 result. `unresolved` is a committed result, not a fourth causal category (FR-16).
+    CitedEvidence:
+      type: object
+      additionalProperties: false
+      required: [source_id, source_ref, available_at]
+      properties:
+        source_id: { type: string }
+        source_ref: { type: string }
+        available_at: { type: string, format: date-time, description: Never after the job's cutoff (BR-07) }
+    ExplanationAttribution:
+      type: object
+      additionalProperties: false
+      required: [classification, confidence, narrative, evidence]
+      description: >-
+        B19: a committed explanation, read from the persisted citations rather than from model
+        output. Experimental screening; no calibrated significance or accuracy is claimed (B7).
+      properties:
+        classification: { $ref: "#/components/schemas/Classification" }
+        confidence:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+          description: Null exactly when the classification is unresolved
+        narrative: { type: string, minLength: 1 }
+        evidence:
+          type: array
+          description: The cited items, in the order the model cited them
+          items: { $ref: "#/components/schemas/CitedEvidence" }
     DiscrepancySummary:
       type: object
       additionalProperties: false
@@ -702,7 +735,11 @@ components:
         screening_label: { type: string, enum: [experimental] }
         threshold_ref: { type: string, minLength: 1, pattern: '\S' }
         explanation_state: { $ref: "#/components/schemas/ExplanationState" }
-        attribution: { type: "null", description: Wave 2 does not request or produce explanations }
+        attribution:
+          description: "B19: the committed explanation when explanation_state is done, otherwise null"
+          anyOf:
+            - $ref: "#/components/schemas/ExplanationAttribution"
+            - type: "null"
         episode_id: { type: string, description: "B18: the episode this qualifying decision belongs to" }
         episode_revision: { type: integer, minimum: 1, description: "B18: the immutable revision this discrepancy references" }
         episode_state: { type: string, enum: [open, closed] }
@@ -996,6 +1033,10 @@ x-fixtures:
   - { file: discrepancies.empty.json, schema: DiscrepancyPage, states: [empty] }
   - { file: discrepancies.page.json, schema: DiscrepancyPage, states: [experimental_screening, explanation_not_requested, episode_open, episode_closed] }
   - { file: discrepancy.detail.json, schema: DiscrepancyDetail, states: [] }
+  - { file: discrepancy.explained.json, schema: DiscrepancyDetail, states: [explanation_done, attribution_supported] }
+  - { file: discrepancy.explained-unresolved.json, schema: DiscrepancyDetail, states: [attribution_unresolved] }
+  - { file: discrepancy.explanation-deferred.json, schema: DiscrepancyDetail, states: [explanation_deferred] }
+  - { file: discrepancies.explanations.page.json, schema: DiscrepancyPage, states: [explanation_queued, explanation_running, explanation_failed] }
   - { file: feeds.health.json, schema: FeedsHealth, states: [venue_unavailable] }
   - { file: sessions.list.json, schema: SessionPage, states: [sessions_list] }
   - { file: sessions.sealed.json, schema: SessionDetail, states: [sessions_sealed] }
@@ -1033,6 +1074,13 @@ x-required-states:
   - empty
   - experimental_screening
   - explanation_not_requested
+  - explanation_queued
+  - explanation_running
+  - explanation_done
+  - explanation_failed
+  - explanation_deferred
+  - attribution_supported
+  - attribution_unresolved
   - episode_open
   - episode_closed
   - venue_unavailable

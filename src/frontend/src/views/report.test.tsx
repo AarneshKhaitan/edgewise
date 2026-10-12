@@ -1,6 +1,9 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import detail from "@fixtures/discrepancy.detail.json";
+import explained from "@fixtures/discrepancy.explained.json";
+import unresolved from "@fixtures/discrepancy.explained-unresolved.json";
+import deferred from "@fixtures/discrepancy.explanation-deferred.json";
 import { fail, mockApi, ok, renderAt } from "../test/harness";
 
 const at = (id: string) => `/api/discrepancies/${id}`;
@@ -35,6 +38,38 @@ describe("report (UC2)", () => {
     renderAt("/d/d-1006");
     expect(await screen.findByRole("table", { name: "Compared prices" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("renders a supported explanation with its cited evidence in cited order (B19)", async () => {
+    mockApi({ [at("d-2001")]: ok(explained) });
+    renderAt("/d/d-2001");
+    expect(await screen.findByTestId("classification")).toHaveTextContent(
+      "Information-driven · confidence 72% (experimental)",
+    );
+    const evidence = screen.getByRole("list", { name: "Evidence" });
+    const items = within(evidence).getAllByRole("listitem");
+    expect(items.map((i) => i.textContent?.split(" · ")[1])).toEqual(["item-1", "item-2"]);
+    expect(screen.getByText(/Explanation available/)).toBeInTheDocument();
+  });
+
+  it("renders unresolved as a result with no confidence and no evidence list", async () => {
+    mockApi({ [at("d-2002")]: ok(unresolved) });
+    renderAt("/d/d-2002");
+    expect(await screen.findByTestId("classification")).toHaveTextContent(
+      "Unresolved — the evidence does not support a cause",
+    );
+    expect(screen.getByTestId("classification")).not.toHaveTextContent("confidence");
+    expect(screen.queryByRole("list", { name: "Evidence" })).toBeNull();
+  });
+
+  it("renders a deferral as an operational state, never as a result", async () => {
+    mockApi({ [at("d-2003")]: ok(deferred) });
+    renderAt("/d/d-2003");
+    expect(
+      await screen.findByText(/Explanation deferred — budget or provider limit, not a result/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Explanation" })).toBeNull();
+    expect(screen.queryByTestId("classification")).toBeNull();
   });
 
   it("renders not found as a state with a way back", async () => {

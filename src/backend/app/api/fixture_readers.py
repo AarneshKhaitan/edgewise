@@ -43,13 +43,16 @@ def _digest(payload: Any) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
 
 
+EXPLANATION_STATES = ("not_requested", "queued", "running", "done", "failed", "deferred")
+
+
 def _validate_discrepancy(value: dict[str, Any]) -> None:
     if value.get("screening_label") != "experimental":
         raise ValueError("Wave 2 discrepancies must be labelled experimental")
     if not isinstance(value.get("threshold_ref"), str) or not value["threshold_ref"].strip():
         raise ValueError("Wave 2 discrepancies must identify their threshold")
-    if value.get("explanation_state") != "not_requested":
-        raise ValueError("Wave 2 discrepancies do not have explanation jobs")
+    if value.get("explanation_state") not in EXPLANATION_STATES:
+        raise ValueError(f"unknown explanation_state {value.get('explanation_state')!r}")
 
 
 # --- discrepancies ---------------------------------------------------------------------------------
@@ -65,8 +68,9 @@ class DiscrepancyRecord:
 
     def __post_init__(self) -> None:
         _validate_discrepancy(self.summary)
-        if self.attribution is not None:
-            raise ValueError("Wave 2 does not produce discrepancy attributions")
+        # B19: a result exists exactly when the job is done; a deferral is never a result
+        if (self.attribution is not None) != (self.summary["explanation_state"] == "done"):
+            raise ValueError("attribution is present exactly when explanation_state is done")
 
     @property
     def id(self) -> str:

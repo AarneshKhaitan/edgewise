@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import feedEmpty from "@fixtures/discrepancies.empty.json";
 import feedPage from "@fixtures/discrepancies.page.json";
+import explanationsPage from "@fixtures/discrepancies.explanations.page.json";
 import type { DiscrepancyPage } from "../api/types";
 import { fail, mockApi, ok, renderAt } from "../test/harness";
 
@@ -18,6 +19,22 @@ describe("feed (UC1)", () => {
     expect(rows[0]).toHaveTextContent("Experimental screening");
     expect(rows[0]).toHaveTextContent("Threshold: synthetic-wave2-v1");
     expect(rows[0]).toHaveTextContent("Explanation not requested");
+  });
+
+  it("names each explanation state without presenting it as a result (B19, OUT-05)", async () => {
+    mockApi({
+      "/api/discrepancies": ok({ ...(explanationsPage as DiscrepancyPage), next_cursor: null }),
+    });
+    renderAt("/");
+    const rows = await screen.findAllByTestId("discrepancy");
+    expect(rows.map((r) => r.querySelector("[data-kind]")?.getAttribute("data-kind"))).toEqual([
+      "queued",
+      "running",
+      "failed",
+    ]);
+    expect(rows[0]).toHaveTextContent("Explanation queued");
+    expect(rows[1]).toHaveTextContent("Explanation in progress");
+    expect(rows[2]).toHaveTextContent("Explanation failed — no result was recorded");
   });
 
   it("links each row to its report", async () => {
