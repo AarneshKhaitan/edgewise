@@ -9,7 +9,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.deps import Dependencies, build_dependencies
 from app.api.errors import register_error_handlers
 from app.api.probes import Probe, default_probes
-from app.api.routers import contract_only, discrepancies, feeds, health, me, sessions
+from app.api.routers import (
+    contract_only,
+    discrepancies,
+    evaluation,
+    feeds,
+    health,
+    me,
+    sessions,
+)
 from app.core.config import Settings, load_settings
 from app.core.logging import configure_logging, correlation_id
 from app.core.privilege import assert_at_startup
@@ -36,8 +44,8 @@ def create_app(
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.cors_origin_list,
-            allow_methods=["GET"],
-            allow_headers=["X-Request-Id", "Authorization"],
+            allow_methods=["GET", "POST"],  # Wave 4: the three evaluation writes
+            allow_headers=["X-Request-Id", "Authorization", "Content-Type"],
         )
 
     @app.middleware("http")
@@ -62,4 +70,6 @@ def create_app(
     app.include_router(health.router)  # /health and /ready: unauthenticated by design
     for router in (discrepancies, feeds, sessions, me, contract_only):
         app.include_router(router.router)
+    app.include_router(evaluation.runs)
+    app.include_router(evaluation.datasets)
     return app

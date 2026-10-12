@@ -364,3 +364,323 @@ class PostgresFeedHealthReader:
 
     async def all_venues(self) -> list[dict[str, Any]]:
         return await asyncio.to_thread(self._all, datetime.now(UTC))
+
+
+# --- Wave 4 MR-C: runs, analytics and evaluation datasets ------------------------------------------
+
+CLV_REASON = "closing-line value is not computed in Wave 4"  # revision 2.12, decision 5
+# Withheld from annotators: the reference label and its basis, and anything the system concluded.
+PACKET_EXCLUDED = [
+    "reference",
+    "rationale",
+    "evidence_ref",
+    "labeller_id",
+    "attribution",
+    "confidence",
+]
+# The freeze digest's formula (record §18.2), recomputed for a draft so its packet names its cases.
+CASE_DIGEST = (
+    "SELECT sha256(convert_to(string_agg(c.case_key || ':' || c.reference || ':' || "
+    "c.case_version || ':' || c.evidence_ref, ',' ORDER BY c.discrepancy_id), 'UTF8')) "
+    "FROM eval_cases c WHERE c.dataset_id = %s"
+)
+RUN_COLUMNS = (
+    "r.id, r.state, r.requested_at, r.dataset_id, "
+    "(SELECT count(*) FROM run_case_inputs i WHERE i.run_id = r.id), "
+    "(SELECT count(DISTINCT a.job_id) FROM explanation_attempts a JOIN explanation_jobs j "
+    "ON j.id = a.job_id WHERE j.run_id = r.id), "
+    "(SELECT count(*) FROM eval_cases c WHERE c.dataset_id = r.dataset_id AND NOT EXISTS "
+    "(SELECT 1 FROM run_case_results x WHERE x.run_id = r.id AND x.case_key = c.case_key)), "
+    "r.failure_reason, (SELECT m.manifest_sha256 FROM run_input_manifests m WHERE m.run_id = r.id)"
+)
+DATASET_COLUMNS = (
+    "d.id, d.slug, d.state, (SELECT count(*) FROM eval_cases c WHERE c.dataset_id = d.id), "
+    "d.created_at, d.frozen_at, d.manifest_sha256"
+)
+
+
+def _digest_ref(digest: bytes | None) -> str | None:
+    return None if digest is None else "sha256:" + bytes(digest).hex()
+
+
+def _run(row: tuple) -> dict[str, Any]:
+    rid, state, requested, dataset, bound, attempted, unfinished = row[:7]
+    return {
+        "id": str(rid),
+        "state": state,
+        "created_at": _ts(requested),
+        "dataset_id": str(dataset),
+        "bound_count": bound,
+        "attempted_count": attempted,
+        "unfinished_count": unfinished,
+    }
+
+
+def _dataset(row: tuple) -> dict[str, Any]:
+    did, slug, state, cases, created, frozen, digest = row
+    return {
+        "id": str(did),
+        "name": slug,
+        "state": state,
+        "case_count": cases,
+        "created_at": _ts(created),
+        "frozen_at": _ts(frozen),
+        "manifest_digest": _digest_ref(digest),
+    }
+
+
+def _unavailable(reason: str, numerator=None, denominator: int = 0) -> dict[str, Any]:
+    return {
+        "state": "unavailable",
+        "value": None,
+        "numerator": numerator,
+        "denominator": denominator,
+        "reason": reason,
+    }
+
+
+def _figure(row: tuple | None) -> dict[str, Any]:
+    """OUT-03: a metric that was not computed, or has no denominator, is unavailable with its
+    reason -- never zero."""
+    if row is None:
+        return _unavailable("not computed for this run")
+    numerator, denominator, value = row
+    if value is None:
+        return _unavailable("no eligible cases", int(numerator), int(denominator))
+    return {
+        "state": "available",
+        "value": float(value),
+        "numerator": int(numerator),
+        "denominator": int(denominator),
+        "reason": None,
+    }
+
+
+def unavailable_figures(reason: str) -> dict[str, Any]:
+    return {
+        "coverage": _unavailable(reason),
+        "accuracy": _unavailable(reason),
+        "ambiguity": _unavailable(reason),
+        "clv": _unavailable(CLV_REASON),
+    }
+
+
+class PostgresEvaluationReader:
+    """Runs, their figures and the evaluation datasets. SELECTs only: every evaluation write is a
+    granted procedure called from app/evaluation/commands.py."""
+
+    epoch = "postgres-evaluation-v1"
+
+    def __init__(self, database_url: str):
+        self._url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+    def _connect(self) -> psycopg.Connection:
+        try:
+            return psycopg.connect(self._url, connect_timeout=2)
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+
+    def _rows(self, sql: str, params) -> list[tuple]:
+        try:
+            with self._connect() as conn:
+                return conn.execute(sql, params).fetchall()
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+
+    @staticmethod
+    def _keyset(after: Key | None, column: str) -> tuple[str, dict[str, Any]]:
+        if after is None:
+            return "", {}
+        try:
+            return (
+                f"WHERE ({column}, id) < (%(ts)s, %(id)s)",
+                {"ts": datetime.fromisoformat(after[0]), "id": int(after[1])},
+            )
+        except ValueError:
+            raise ReaderUnavailable("bad cursor key") from None
+
+    @staticmethod
+    def _paged(items: list[dict[str, Any]], limit: int) -> Page:
+        chunk = items[:limit]
+        more = len(items) > limit and bool(chunk)
+        last = chunk[-1] if chunk else None
+        return Page(chunk, (last["created_at"], last["id"].zfill(ID_WIDTH)) if more else None)
+
+    # --- principal resolution (revision 2.12, decision 3) ---------------------------------------
+
+    def _analyst(self, user_id: str) -> int | None:
+        rows = self._rows(
+            "SELECT id FROM analysts WHERE clerk_user_id = %s AND analyst_kind = 'human' "
+            "AND state = 'active'",
+            (user_id,),
+        )
+        return rows[0][0] if rows else None
+
+    # --- runs -----------------------------------------------------------------------------------
+
+    def _backtests(self, after: Key | None, limit: int) -> Page:
+        where, params = self._keyset(after, "requested_at")
+        rows = self._rows(
+            f"SELECT {RUN_COLUMNS} FROM (SELECT * FROM backtest_runs {where}) r "
+            "ORDER BY r.requested_at DESC, r.id DESC LIMIT %(n)s",
+            {**params, "n": limit + 1},
+        )
+        return self._paged([_run(r) for r in rows], limit)
+
+    def _figures(self, run_id: int) -> dict[str, Any] | None:
+        rows = {
+            metric: (num, den, value)
+            for metric, num, den, value in self._rows(
+                "SELECT metric, numerator, denominator, value FROM backtest_results "
+                "WHERE run_id = %s",
+                (run_id,),
+            )
+        }
+        if not rows:
+            return None
+        figures = unavailable_figures("")
+        for metric in ("coverage", "accuracy", "ambiguity"):
+            figures[metric] = _figure(rows.get(metric))
+        return figures
+
+    def _backtest(self, run_id: str) -> dict[str, Any] | None:
+        if not run_id.isdigit() or int(run_id) > BIGINT_MAX:
+            return None
+        rows = self._rows(
+            f"SELECT {RUN_COLUMNS} FROM backtest_runs r WHERE r.id = %s", (int(run_id),)
+        )
+        if not rows:
+            return None
+        row = rows[0]
+        return {
+            "backtest": _run(row),
+            "failure_reason": row[7],
+            "analytics": self._figures(int(run_id)),
+            "run_id": int(run_id),
+            "manifest_ref": _digest_ref(row[8]),
+        }
+
+    def _analytics(self) -> dict[str, Any]:
+        """The latest COMPLETED run's figures. A partial run never enters (C-3, PROC-02), and
+        runs are never merged, so an incompatible pair cannot be averaged."""
+        rows = self._rows(
+            "SELECT r.id, m.manifest_sha256 FROM backtest_runs r "
+            "JOIN run_input_manifests m ON m.run_id = r.id WHERE r.state = 'completed' "
+            "ORDER BY r.settled_at DESC, r.id DESC LIMIT 1",
+            (),
+        )
+        if not rows:
+            return {
+                "figures": unavailable_figures("no completed runs"),
+                "run_id": None,
+                "manifest_ref": None,
+            }
+        run_id, digest = rows[0]
+        figures = self._figures(run_id) or unavailable_figures("not computed for this run")
+        return {"figures": figures, "run_id": run_id, "manifest_ref": _digest_ref(digest)}
+
+    # --- datasets -------------------------------------------------------------------------------
+
+    def _datasets(self, after: Key | None, limit: int) -> Page:
+        where, params = self._keyset(after, "created_at")
+        rows = self._rows(
+            f"SELECT {DATASET_COLUMNS} FROM (SELECT * FROM eval_datasets {where}) d "
+            "ORDER BY d.created_at DESC, d.id DESC LIMIT %(n)s",
+            {**params, "n": limit + 1},
+        )
+        return self._paged([_dataset(r) for r in rows], limit)
+
+    def _dataset(self, dataset_id: str) -> dict[str, Any] | None:
+        if not dataset_id.isdigit() or int(dataset_id) > BIGINT_MAX:
+            return None
+        rows = self._rows(
+            f"SELECT {DATASET_COLUMNS} FROM eval_datasets d WHERE d.id = %s", (int(dataset_id),)
+        )
+        if not rows:
+            return None
+        cases = self._rows(
+            "SELECT case_key, reference, rationale, evidence_ref, labelled_at, labeller_id, "
+            "case_version FROM eval_cases WHERE dataset_id = %s ORDER BY discrepancy_id",
+            (int(dataset_id),),
+        )
+        return {
+            "dataset": _dataset(rows[0]),
+            "cases": [
+                {
+                    "discrepancy_id": key,
+                    "reference": reference,
+                    "rationale": rationale,
+                    "evidence_ref": evidence,
+                    "labelled_at": _ts(labelled),
+                    "labeller_id": str(labeller),
+                    "case_version": version,
+                }
+                for key, reference, rationale, evidence, labelled, labeller, version in cases
+            ],
+        }
+
+    def _packet(self, dataset_id: str) -> dict[str, Any] | None:
+        """The blinded packet: the cases as an annotator sees them, with the excluded fields and
+        the digest recorded, because hiding them on a screen proves nothing."""
+        if not dataset_id.isdigit() or int(dataset_id) > BIGINT_MAX:
+            return None
+        did = int(dataset_id)
+        try:
+            with self._connect() as conn:
+                found = conn.execute(
+                    f"SELECT coalesce(manifest_sha256, ({CASE_DIGEST})) FROM eval_datasets "
+                    "WHERE id = %s",
+                    (did, did),
+                ).fetchone()
+                if found is None:
+                    return None
+                cases = []
+                for key, event, outcome, detected in conn.execute(
+                    "SELECT c.case_key, e.description, o.slug, d.detected_at FROM eval_cases c "
+                    "JOIN discrepancies d ON d.id = c.discrepancy_id "
+                    "JOIN events e ON e.id = d.event_id "
+                    "JOIN canonical_outcomes o ON o.id = d.canonical_outcome_id "
+                    "WHERE c.dataset_id = %s ORDER BY c.discrepancy_id",
+                    (did,),
+                ).fetchall():
+                    case: dict[str, Any] = {"id": key}
+                    PostgresDiscrepancyReader._fill_venues(conn, case, detected)
+                    cases.append(
+                        {
+                            "case_id": key,
+                            "event": event,
+                            "outcome": outcome,
+                            "venues": case["venues"],
+                            "evidence": [],  # first-party evidence arrives with MR-D
+                        }
+                    )
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+        return {
+            "dataset_id": str(did),
+            "excluded_fields": PACKET_EXCLUDED,
+            "case_count": len(cases),
+            "manifest_digest": _digest_ref(found[0]),
+            "cases": cases,
+        }
+
+    async def analyst(self, user_id: str) -> int | None:
+        return await asyncio.to_thread(self._analyst, user_id)
+
+    async def backtests(self, *, after: Key | None, limit: int) -> Page:
+        return await asyncio.to_thread(self._backtests, after, limit)
+
+    async def backtest(self, run_id: str) -> dict[str, Any] | None:
+        return await asyncio.to_thread(self._backtest, run_id)
+
+    async def analytics(self) -> dict[str, Any]:
+        return await asyncio.to_thread(self._analytics)
+
+    async def datasets(self, *, after: Key | None, limit: int) -> Page:
+        return await asyncio.to_thread(self._datasets, after, limit)
+
+    async def dataset(self, dataset_id: str) -> dict[str, Any] | None:
+        return await asyncio.to_thread(self._dataset, dataset_id)
+
+    async def packet(self, dataset_id: str) -> dict[str, Any] | None:
+        return await asyncio.to_thread(self._packet, dataset_id)

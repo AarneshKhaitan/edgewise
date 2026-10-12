@@ -22,16 +22,23 @@ from app.api.auth import (
 )
 from app.api.fixture_readers import (
     FixtureDiscrepancyReader,
+    FixtureEvaluationReader,
     FixtureFeedHealthReader,
     FixtureSessionReader,
 )
 from app.api.postgres_readers import (
     PostgresDiscrepancyReader,
+    PostgresEvaluationReader,
     PostgresFeedHealthReader,
     PostgresSessionReader,
 )
-from app.api.readers import DiscrepancyReader, FeedHealthReader, SessionReader
+from app.api.readers import DiscrepancyReader, EvaluationReader, FeedHealthReader, SessionReader
 from app.core.config import Settings
+from app.evaluation.commands import (
+    EvaluationCommands,
+    FixtureEvaluationCommands,
+    PostgresEvaluationCommands,
+)
 
 Clock = Callable[[], datetime]
 
@@ -47,6 +54,8 @@ class Dependencies:
     sessions: SessionReader
     verifier: Verifier | None
     clock: Clock
+    evaluation: EvaluationReader
+    commands: EvaluationCommands
 
 
 def build_dependencies(
@@ -57,6 +66,8 @@ def build_dependencies(
     sessions: SessionReader | None = None,
     verifier: Verifier | None = None,
     clock: Clock | None = None,
+    evaluation: EvaluationReader | None = None,
+    commands: EvaluationCommands | None = None,
 ) -> Dependencies:
     """Explicit arguments win (tests and, later, composition roots); otherwise configuration."""
     directory = Path(settings.fixtures_dir) if settings.fixtures_dir else None
@@ -77,7 +88,18 @@ def build_dependencies(
             sessions = PostgresSessionReader(settings.database_url or "")
         else:
             sessions = FixtureSessionReader.from_directory(directory)
-    return Dependencies(discrepancies, feed_health, sessions, verifier, clock or utc_now)
+    # Wave 4: the evaluation reader, and the one write seam -- granted procedures, called from
+    # app/evaluation/commands.py, selected together so a fixture reader never fronts real writes.
+    if evaluation is None or commands is None:
+        if settings.evaluation_reader == "postgres":
+            evaluation = evaluation or PostgresEvaluationReader(settings.database_url or "")
+            commands = commands or PostgresEvaluationCommands(settings.database_url or "")
+        else:
+            evaluation = evaluation or FixtureEvaluationReader(directory)
+            commands = commands or FixtureEvaluationCommands()
+    return Dependencies(
+        discrepancies, feed_health, sessions, verifier, clock or utc_now, evaluation, commands
+    )
 
 
 # --- FastAPI dependencies --------------------------------------------------------------------------------

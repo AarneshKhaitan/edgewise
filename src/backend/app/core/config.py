@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     feed_health_reader: Literal["fixture", "postgres"] = "fixture"  # Wave 3 §4.8
     health_policy_path: str | None = None  # defaults to config/wave3/health-policy-v1.json
     session_reader: Literal["fixture", "postgres"] = "fixture"
+    evaluation_reader: Literal["fixture", "postgres"] = "fixture"  # Wave 4 MR-C
     fixtures_dir: str | None = None  # defaults to docs/api/fixtures in the repository
 
     # Wave 4 MR-A, B20 (WAVE-04-ACCEPTANCE §4.5–§4.7): Groq through its OpenAI-compatible API,

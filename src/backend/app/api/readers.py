@@ -23,6 +23,7 @@ from app.api.pagination import Key
 # Ordering is part of the contract (Record 2.1). The id is the tie-breaker.
 FEED_ORDERING = "detected_at desc, id desc"
 SESSION_ORDERING = "planned_start desc, id desc"
+CREATED_ORDERING = "created_at desc, id desc"  # runs and datasets (Wave 4)
 
 
 class DiscrepancyItem(TypedDict):
@@ -99,3 +100,31 @@ class SessionReader(Protocol):
     async def get(self, session_id: str) -> dict[str, Any] | None:
         """{"session": SessionSummary, "counts": SessionCounts}."""
         ...
+
+
+class EvaluationReader(Protocol):
+    """Wave 4 MR-C: runs, their figures and the evaluation datasets. Read-only, as every reader."""
+
+    epoch: str
+
+    async def analyst(self, user_id: str) -> int | None:
+        """The active human analyst this principal resolves to, or None (revision 2.12, 3)."""
+        ...
+
+    async def backtests(self, *, after: Key | None, limit: int) -> Page: ...
+
+    async def backtest(self, run_id: str) -> dict[str, Any] | None:
+        """{"backtest", "failure_reason", "analytics", "run_id", "manifest_ref"}."""
+        ...
+
+    async def analytics(self) -> dict[str, Any]:
+        """{"figures", "run_id", "manifest_ref"}: one completed run's figures, never a merge."""
+        ...
+
+    async def datasets(self, *, after: Key | None, limit: int) -> Page: ...
+
+    async def dataset(self, dataset_id: str) -> dict[str, Any] | None:
+        """{"dataset", "cases"}."""
+        ...
+
+    async def packet(self, dataset_id: str) -> dict[str, Any] | None: ...

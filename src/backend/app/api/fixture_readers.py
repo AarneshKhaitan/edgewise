@@ -210,3 +210,82 @@ class FixtureSessionReader:
                 counts = self._counts.get(session_id) or empty_counts(session["state"])
                 return {"session": deepcopy(session), "counts": deepcopy(counts)}
         return None
+
+
+# --- Wave 4 MR-C: runs, analytics and evaluation datasets ------------------------------------------
+
+BACKTEST_FIXTURES = tuple(
+    f"backtest.{state}.json"
+    for state in ("queued", "running", "completed", "partial", "failed", "aborted")
+)
+DATASET_FIXTURES = ("evaldataset.draft.json", "evaldataset.frozen.json")
+
+
+def _created_key(item: dict[str, Any]) -> Key:
+    return (normalise_timestamp(item["created_at"]), item["id"].zfill(ID_WIDTH))
+
+
+def _keyset_page(items: list[dict[str, Any]], after: Key | None, limit: int) -> Page:
+    rows = sorted(items, key=_created_key, reverse=True)
+    if after is not None:
+        rows = [r for r in rows if _created_key(r) < after]
+    chunk = rows[:limit]
+    more = len(rows) > limit
+    return Page([deepcopy(r) for r in chunk], _created_key(chunk[-1]) if more else None)
+
+
+class FixtureEvaluationReader:
+    """The published Wave 4 fixtures, served read-only. Every fixture principal resolves to one
+    synthetic analyst: fixture mode stores nothing, so there is no analyst table to consult."""
+
+    SYNTHETIC_ANALYST = 0
+
+    def __init__(self, directory: Path | None = None):
+        directory = directory or DEFAULT_FIXTURES
+        self._runs = [load_fixture(directory, n) for n in BACKTEST_FIXTURES]
+        self._run_list = load_fixture(directory, "backtests.list.json")["items"]
+        self._analytics = load_fixture(directory, "analytics.ok.json")
+        self._datasets = [load_fixture(directory, n) for n in DATASET_FIXTURES]
+        self._dataset_list = load_fixture(directory, "evaldatasets.list.json")["items"]
+        self._packet = load_fixture(directory, "evaldataset.packet.json")
+        self.epoch = _digest([self._run_list, self._dataset_list])
+
+    async def analyst(self, user_id: str) -> int | None:
+        return self.SYNTHETIC_ANALYST
+
+    async def backtests(self, *, after: Key | None, limit: int) -> Page:
+        return _keyset_page(self._run_list, after, limit)
+
+    async def backtest(self, run_id: str) -> dict[str, Any] | None:
+        for run in self._runs:
+            if run["backtest"]["id"] == run_id:
+                return {
+                    "backtest": deepcopy(run["backtest"]),
+                    "failure_reason": run["failure_reason"],
+                    "analytics": deepcopy(run["analytics"]),
+                    "run_id": run["metadata"]["run_id"],
+                    "manifest_ref": run["metadata"]["manifest_ref"],
+                }
+        return None
+
+    async def analytics(self) -> dict[str, Any]:
+        meta = self._analytics["metadata"]
+        return {
+            "figures": deepcopy(self._analytics["figures"]),
+            "run_id": meta["run_id"],
+            "manifest_ref": meta["manifest_ref"],
+        }
+
+    async def datasets(self, *, after: Key | None, limit: int) -> Page:
+        return _keyset_page(self._dataset_list, after, limit)
+
+    async def dataset(self, dataset_id: str) -> dict[str, Any] | None:
+        for detail in self._datasets:
+            if detail["dataset"]["id"] == dataset_id:
+                return {"dataset": deepcopy(detail["dataset"]), "cases": deepcopy(detail["cases"])}
+        return None
+
+    async def packet(self, dataset_id: str) -> dict[str, Any] | None:
+        if self._packet["dataset_id"] != dataset_id:
+            return None
+        return {k: deepcopy(v) for k, v in self._packet.items() if k != "metadata"}
