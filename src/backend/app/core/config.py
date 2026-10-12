@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +35,44 @@ class Settings(BaseSettings):
     health_policy_path: str | None = None  # defaults to config/wave3/health-policy-v1.json
     session_reader: Literal["fixture", "postgres"] = "fixture"
     fixtures_dir: str | None = None  # defaults to docs/api/fixtures in the repository
+
+    # Wave 4 MR-A, B20 (WAVE-04-ACCEPTANCE §4.5–§4.7): Groq through its OpenAI-compatible API,
+    # strict JSON Schema, no provider-hosted tools. Disabled until D5; see _llm_needs_its_gate.
+    llm_provider: Literal["groq"] = "groq"
+    llm_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_max_concurrency: int = Field(default=1, ge=1)
+    llm_max_tokens: int = Field(default=4096, gt=0)
+    llm_input_margin_tokens: int = Field(default=256, ge=0)
+    llm_price_ref: str | None = None  # an llm_prices row recorded under D5
+    llm_tokenizer_ref: str | None = None
+    llm_daily_calls: int = Field(default=25, ge=0)
+    escalation_band: str | None = None  # reserved for B10; unused until it is approved
+    budget_cents_total: int | None = Field(default=None, ge=0)
+    llm_enabled: bool = False
+    # The one provider secret (B20). No EDGEWISE_ prefix, by the record's decision.
+    groq_api_key: SecretStr | None = Field(default=None, validation_alias="GROQ_API_KEY")
+
+    @model_validator(mode="after")
+    def _llm_needs_its_gate(self) -> Settings:
+        """A-9: enabling the model needs every input of the reservation bound and the key."""
+        if self.llm_enabled:
+            missing = [
+                name
+                for name, value in (
+                    ("EDGEWISE_BUDGET_CENTS_TOTAL", self.budget_cents_total),
+                    ("EDGEWISE_LLM_PRICE_REF", self.llm_price_ref),
+                    ("EDGEWISE_LLM_TOKENIZER_REF", self.llm_tokenizer_ref),
+                    ("GROQ_API_KEY", self.groq_api_key),
+                )
+                if not value
+            ]
+            if missing:
+                raise ValueError(
+                    "EDGEWISE_LLM_ENABLED=true needs the spend cap, price, tokenizer and key "
+                    f"(D5); missing: {', '.join(missing)}"
+                )
+        return self
 
     @model_validator(mode="after")
     def _postgres_reader_needs_a_database(self) -> Settings:
