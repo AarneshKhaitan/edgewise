@@ -64,7 +64,12 @@ def test_kalshi_public_market_and_orderbook_parsing():
         raw(b'{"orderbook_fp":{"yes_dollars":[["0.42","10.0"]],"no_dollars":[["0.51","4.0"]]}}'),
     )
     assert [o.provider_outcome_key for o in parsed_book[0].outcomes] == ["M1:YES", "M1:NO"]
-    assert [o.price for o in parsed_book[0].outcomes] == ["0.455", "0.545"]
+    # Each outcome comes from its own side's best bid; neither is the complement of the other.
+    assert [(o.bid, o.ask, o.depth) for o in parsed_book[0].outcomes] == [
+        ("0.42", None, "10.0"),
+        ("0.51", None, "4.0"),
+    ]
+    assert parsed_book[0].price_format == "probability"
 
 
 def test_odds_adapter_uses_one_region_and_h2h_and_parses_provider_timestamp():
@@ -321,14 +326,41 @@ def test_kalshi_structurally_invalid_orderbook_remains_malformed(body):
     assert parsed.exclusion_reason == "malformed_payload"
 
 
-def test_kalshi_one_sided_orderbook_still_derives_a_quote():
+def test_kalshi_one_sided_orderbook_quotes_only_the_observed_side():
     adapter = KalshiAdapter()
     book = adapter.request_plan(AdapterContext("", "", event_id="M1"))[0]
     parsed = adapter.parse_response(
         book, raw(b'{"orderbook_fp":{"yes_dollars":null,"no_dollars":[["0.70","5"]]}}')
     )
-    assert parsed[0].outcomes[0].ask == "0.30"
-    assert parsed[0].outcomes[0].bid is None
+    # No YES outcome is synthesised from the NO book.
+    assert [(o.provider_outcome_key, o.bid) for o in parsed[0].outcomes] == [("M1:NO", "0.70")]
+
+
+def test_kalshi_discovery_never_derives_no_from_yes():
+    adapter = KalshiAdapter()
+    request = adapter.request_plan(AdapterContext("", "SERIES"))[0]
+    only_yes = adapter.parse_response(
+        request,
+        raw(
+            b'{"markets":[{"ticker":"M1","event_ticker":"E1","yes_bid_dollars":"0.42","yes_ask_dollars":"0.48"}]}'
+        ),
+    )
+    assert [o.provider_outcome_key for o in only_yes[0].outcomes] == ["M1:YES"]
+    both = adapter.parse_response(
+        request,
+        raw(
+            b'{"markets":[{"ticker":"M1","event_ticker":"E1","yes_bid_dollars":"0.42","yes_ask_dollars":"0.48","no_bid_dollars":"0.52","no_ask_dollars":"0.58"}]}'
+        ),
+    )
+    assert [(o.bid, o.ask) for o in both[0].outcomes] == [("0.42", "0.48"), ("0.52", "0.58")]
+
+
+def test_kalshi_instruments_plan_one_orderbook_read_per_approved_ticker():
+    plan = KalshiAdapter().request_plan(AdapterContext("", "", instruments=(("KX-A",), ("KX-B",))))
+    assert [r.url.rsplit("/", 2)[-2] for r in plan] == ["KX-A", "KX-B"]
+    assert all(r.method == "GET" and r.body is None for r in plan)
+    with pytest.raises(AdapterError):
+        KalshiAdapter().request_plan(AdapterContext("", "", instruments=(("A", "B"),)))
 
 
 def test_polymarket_empty_book_without_last_trade_is_empty_not_malformed():
