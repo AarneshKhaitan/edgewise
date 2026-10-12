@@ -455,7 +455,32 @@ assessment and adjudicator do not exist.
 
 ## D5 — Paid resources: account, caps and keys
 
-**Open. Required before G5a, which is the first thing in this project that spends money.** Owners: Kelvin and Aditi.
+**13 Oct 2026 — the explanation-model part of D5 is APPROVED** (reported by Aarnesh on 13 Oct 2026;
+the approval itself is to be linked from MR-A's merge request). The email-provider and hosting parts
+below remain **open**. Owners: Kelvin and Aditi.
+
+| Item | Decision |
+| --- | --- |
+| Account | Groq, on the **free tier**: no payment method and no billing, so no money can be spent |
+| Provider limits for `openai/gpt-oss-120b` (as stated by the team) | **30 requests/minute, 1,000 requests/day, 8,000 tokens/minute, 200,000 tokens/day** |
+| Provider-side hard cap | not applicable: the free tier is unbilled; the limits above are enforced by the provider |
+| Application guard | the B20 reservation ledger, unchanged, as a **usage** guard: `EDGEWISE_BUDGET_CENTS_TOTAL=1000` notional cents, `EDGEWISE_LLM_DAILY_CALLS=25`, concurrency 1 |
+| Price row | **notional**, at Groq's published paid rate, because the schema requires a positive bound: `input 15`, `output 60` cents per million tokens, source `https://console.groq.com/docs/model/openai/gpt-oss-120b`, read 13 Oct 2026. The record's 15/75 were placeholders; 60 is the published output rate |
+| Key | `GROQ_API_KEY`, only in the ignored local `src/backend/.env`; never in CI, a log, a report or the repository |
+| G5a | `python -m app.explain.g5a --execute …`: at most 3 episode revisions, 12 calls, one call every 65 s, synthetic development evidence marked not held out, figures-only report |
+
+**How the free-tier limits sit against the configuration.** 25 calls a day is well inside 1,000; one
+call at a time is inside 30 a minute. The binding limits are tokens: a request of up to ~3,900 input
+tokens plus 4,096 output tokens fits 8,000 a minute only at about one call per minute, which is why G5a
+paces at 65 s; and 25 full-size calls (~8,000 tokens each) would reach 200,000 a day. A limit the
+provider enforces surfaces as an HTTP 429, which the pipeline records as `provider_error` and retries
+within its bound — an operational outcome, never a result and never a cost. Lowering
+`EDGEWISE_LLM_MAX_TOKENS` is the lever if that proves noisy.
+
+**Moving to a paid tier later** is a data change, not a code change: record a new `llm_prices` row
+(the rates become real) and set a provider-side cap with evidence, as conditions 1–2 below require.
+
+**History — the paid-provider plan, before the free tier was chosen:**
 
 **Yes, an Anthropic API key is needed** — by **Phase 9** (UC7, the explanation pipeline), first used at **G5a**, the configuration spike. Nothing before that can consume one: there is no `anthropic` dependency, no prompt and no call site, so a key issued today would sit unused on six machines with no cap behind it. That is the whole of D-02.
 

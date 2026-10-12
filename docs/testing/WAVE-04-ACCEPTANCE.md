@@ -4861,4 +4861,3 @@ GRANT EXECUTE ON FUNCTION settle_attempt(bigint, int, text, text, bytea, int, te
 GRANT EXECUTE ON FUNCTION reclaim_expired_reservations(timestamptz) TO edgewise_worker;
 GRANT EXECUTE ON FUNCTION commit_explanation(bigint, text, int, text, numeric, text, jsonb) TO edgewise_worker;
 ```
-
