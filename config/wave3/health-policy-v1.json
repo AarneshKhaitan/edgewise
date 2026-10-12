@@ -1,0 +1,26 @@
+{
+  "policy_id": "wave3-health-policy-v1",
+  "status": "provisional: freshness and deadline are B2-approved values; the rejection window is a provisional proposal pending the Quality Plan (MON-01)",
+  "values": {
+    "freshness_seconds": 70,
+    "health_deadline_seconds": 140,
+    "rejection_window_seconds": 300
+  },
+  "derivation": {
+    "freshness_seconds": "carried unchanged from config/wave2/live-policy-v1.json (B2, threshold_ref wave2-live-policy-v1@b08569f62242)",
+    "health_deadline_seconds": "carried unchanged from the same artefact: ceil5(2 x max p95 poll gap + max p95 latency), i.e. two consecutive missed polls",
+    "rejection_window_seconds": "provisional: 10 measured poll cycles at the 30 s cadence, so each venue contributes about 10 responses (Polymarket ~30 market accountings, Kalshi ~30) to one window; long enough that one excluded market moves the rate by about 3 points, short enough to reflect the current session"
+  },
+  "boundaries": {
+    "up": "age <= freshness_seconds",
+    "degraded": "freshness_seconds < age <= health_deadline_seconds",
+    "down": "age > health_deadline_seconds",
+    "unknown": "no bound session, the bound session is not live, or no same-session success yet"
+  },
+  "definitions": {
+    "rejection_rate": "market-level: markets excluded at derivation / markets parsed from responses received in the window (time basis: poll_responses.received_at). Diverges from Build Plan section 10's quote-level wording; recorded in DECISIONS.md",
+    "attempts_in_window": "live: terminal results plus in-flight attempts older than health_deadline_seconds; after seal: terminal results plus attempts with no result at seal",
+    "failures_in_window": "non-ok results plus no_result_at_seal plus overdue in-flight attempts"
+  },
+  "source": "docs/testing/WAVE-03-ACCEPTANCE.md sections 4.3, 4.6 and 4.6a"
+}

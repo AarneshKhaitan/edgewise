@@ -59,6 +59,9 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "episodes": frozenset({"SELECT"}),  # Wave 3: written by the detector, read by the API
     "episode_revisions": frozenset({"SELECT"}),
     "detector_scope_finalizations": frozenset({"SELECT"}),
+    # Wave 3 §4: written only through evaluate_feed_health (SECURITY DEFINER), read by the API
+    "feed_health_events": frozenset({"SELECT"}),
+    "feed_health_state": frozenset({"SELECT"}),
 }
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 
@@ -391,6 +394,38 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         "UPDATE": (Guard(Mechanism.TRIGGER, "finalization is append-only", ("65",)),),
         "DELETE": (Guard(Mechanism.TRIGGER, "finalization is append-only", ("65",)),),
     },
+    # --- Wave 3 feed health (WAVE-03-ACCEPTANCE §4) ---
+    "feed_health_events": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "real transitions only, except a same-state policy_change; policy_ref is id@hash",
+                ("58",),
+            ),
+            Guard(Mechanism.PRIVILEGE, "written only through the evaluator"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "the health history is append-only", ("57",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "the health history is append-only", ("57",)),),
+    },
+    "feed_health_state": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "bound to its exact event; unknown without a session; rate equals its counts",
+                ("59", "60", "68", "69", "71", "72"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "written only through the evaluator"),
+        ),
+        "UPDATE": (
+            Guard(
+                Mechanism.PRIVILEGE,
+                "the application role cannot update the projection; the evaluator can",
+                ("56",),
+            ),
+            Guard(Mechanism.CONSTRAINT, "the same CHECKs and four-column FK on every update"),
+        ),
+        "DELETE": (Guard(Mechanism.PRIVILEGE, "the application role holds no DELETE"),),
+    },
 }
 
 # Relations that are deliberately outside the guard registry, each with the reason.
@@ -563,6 +598,39 @@ PATHS: dict[str, PathSpec] = {
             "create a detector scope or process a batch while the backfill holds the lock",
             (Mechanism.LOCK,),
         ),
+        # --- Wave 3 feed health (WAVE-03-ACCEPTANCE §9) ---
+        PathSpec("56", "UPDATE feed_health_state as the application role", (Mechanism.PRIVILEGE,)),
+        PathSpec("57", "UPDATE/DELETE feed_health_events", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "58",
+            "a same-state health event whose reason is not policy_change",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "59",
+            "a projection with no session and a state other than unknown",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "60", "a projection with nothing parsed and a non-null rate", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec(
+            "63", "concurrent evaluators writing two transitions for one venue", (Mechanism.LOCK,)
+        ),
+        PathSpec(
+            "68",
+            "a projection naming another venue's event, or one disagreeing on state or policy",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "69", "a projection remembering a success with no session", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec(
+            "71",
+            "a rejection_rate unequal to its own numerator / denominator",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("72", "markets parsed with a null rejection_rate", (Mechanism.CONSTRAINT,)),
     )
 }
 

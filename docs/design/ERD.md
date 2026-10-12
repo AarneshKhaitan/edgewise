@@ -143,6 +143,32 @@ erDiagram
         timestamptz created_at
         timestamptz retired_at
     }
+    feed_health_events {
+        bigint id PK,UK
+        bigint venue_id FK,UK
+        bigint session_id FK
+        text from_state
+        text to_state UK
+        timestamptz occurred_at
+        text reason
+        text policy_ref UK
+    }
+    feed_health_state {
+        bigint venue_id PK,FK
+        bigint session_id FK
+        text state FK
+        timestamptz since
+        timestamptz evaluated_at
+        timestamptz last_success_at
+        text policy_ref FK
+        integer attempts_in_window
+        integer failures_in_window
+        integer markets_parsed_in_window
+        integer markets_rejected_in_window
+        integer rejection_window_seconds
+        numeric_6,5 rejection_rate
+        bigint last_event_id FK
+    }
     market_derivations {
         bigint derivation_id PK,FK,UK
         bigint poll_response_id PK,FK,UK
@@ -338,6 +364,11 @@ erDiagram
     detector_scopes ||--o{ episodes : "scope_id"
     detector_scopes ||--o{ episodes : "scope_id, is_live"
     events ||--o{ episodes : "event_id"
+    collection_sessions ||--o{ feed_health_events : "session_id"
+    venues ||--o{ feed_health_events : "venue_id"
+    collection_sessions ||--o{ feed_health_state : "session_id"
+    feed_health_events ||--o{ feed_health_state : "last_event_id, venue_id, state, policy_ref"
+    venues ||--o{ feed_health_state : "venue_id"
     poll_responses ||--o{ market_derivations : "poll_response_id, venue_id"
     provider_markets ||--o{ market_derivations : "provider_market_id, venue_id"
     provider_markets ||--o{ market_derivations : "provider_market_id, venue_id, provider_market_key"

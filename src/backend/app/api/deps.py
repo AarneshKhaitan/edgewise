@@ -25,7 +25,11 @@ from app.api.fixture_readers import (
     FixtureFeedHealthReader,
     FixtureSessionReader,
 )
-from app.api.postgres_readers import PostgresDiscrepancyReader, PostgresSessionReader
+from app.api.postgres_readers import (
+    PostgresDiscrepancyReader,
+    PostgresFeedHealthReader,
+    PostgresSessionReader,
+)
 from app.api.readers import DiscrepancyReader, FeedHealthReader, SessionReader
 from app.core.config import Settings
 
@@ -62,9 +66,12 @@ def build_dependencies(
         else:
             discrepancies = FixtureDiscrepancyReader.from_directory(directory)
     if feed_health is None:
-        feed_health = {"fixture": FixtureFeedHealthReader.from_directory}[
-            settings.feed_health_reader
-        ](directory)
+        if settings.feed_health_reader == "postgres":
+            feed_health = PostgresFeedHealthReader(
+                settings.database_url or "", settings.health_policy_path
+            )
+        else:
+            feed_health = FixtureFeedHealthReader.from_directory(directory)
     if sessions is None:
         if settings.session_reader == "postgres":
             sessions = PostgresSessionReader(settings.database_url or "")

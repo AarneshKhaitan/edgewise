@@ -10,6 +10,7 @@ import httpx
 import psycopg
 
 from app.core.config import Settings
+from app.health.evaluator import evaluate_all, load_health_policy
 from app.ingest.capture_config import (
     CaptureConfig,
     CaptureConfigError,
@@ -117,6 +118,15 @@ def run_live_session(
     runtimes = _provider_runtimes(settings.database_url, config)
     odds_key = settings.odds_api_key.get_secret_value() if settings.odds_api_key else None
     transport = _OneRequestTransport(odds_key)
+    health_hook = None
+    if config.health_policy_artefact:
+        policy = load_health_policy(config.health_policy_artefact)
+        database_url = settings.database_url
+
+        def health_hook(point: str, at) -> None:
+            with psycopg.connect(database_url, autocommit=True) as conn:
+                evaluate_all(conn, at, policy)
+
     run_concurrent_live_session(
         settings.database_url,
         PayloadStore.from_uri(settings.blob_uri),
@@ -125,4 +135,5 @@ def run_live_session(
         transport=transport,
         environ=_credential_environment(settings),
         stop_requested=stop_requested or (lambda: False),
+        health_hook=health_hook,
     )

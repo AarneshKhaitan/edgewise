@@ -31,7 +31,8 @@ class Settings(BaseSettings):
     # Readers are chosen by configuration, never by environment: an environment check is how a
     # stub reaches production. Wave 2 adds the Postgres discrepancy reader.
     discrepancy_reader: Literal["fixture", "postgres"] = "fixture"
-    feed_health_reader: Literal["fixture"] = "fixture"
+    feed_health_reader: Literal["fixture", "postgres"] = "fixture"  # Wave 3 §4.8
+    health_policy_path: str | None = None  # defaults to config/wave3/health-policy-v1.json
     session_reader: Literal["fixture", "postgres"] = "fixture"
     fixtures_dir: str | None = None  # defaults to docs/api/fixtures in the repository
 
@@ -45,6 +46,12 @@ class Settings(BaseSettings):
     def _postgres_discrepancy_reader_needs_a_database(self) -> Settings:
         if self.discrepancy_reader == "postgres" and not self.database_url:
             raise ValueError("EDGEWISE_DISCREPANCY_READER=postgres needs EDGEWISE_DATABASE_URL")
+        return self
+
+    @model_validator(mode="after")
+    def _postgres_health_reader_needs_a_database(self) -> Settings:
+        if self.feed_health_reader == "postgres" and not self.database_url:
+            raise ValueError("EDGEWISE_FEED_HEALTH_READER=postgres needs EDGEWISE_DATABASE_URL")
         return self
 
     @model_validator(mode="after")

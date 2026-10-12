@@ -101,3 +101,4 @@ def test_run_live_session_without_a_stop_hook_passes_a_callable(monkeypatch, tmp
 
 class _FakeConfig:
     active_session_id = 1
+    health_policy_artefact = None

@@ -52,6 +52,11 @@ export function FeedHealthView() {
           </tbody>
         </table>
       )}
+      <p className="muted" data-testid="rejection-rate-meaning">
+        Rejection rate is market-level: the share of markets excluded at derivation among the markets
+        parsed from responses received in the health policy's rolling window. It is not a per-quote
+        rate, and it is shown as unavailable when no market was parsed, never as 0%.
+      </p>
       <ApiStatus />
     </section>
   );

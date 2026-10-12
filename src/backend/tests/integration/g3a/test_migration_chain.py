@@ -23,6 +23,7 @@ CHAIN = [
     "0013_empty_order_book_exclusion",
     "0014_b1_venues_fomc_mapping_v1",
     "0015_episodes_and_finalization",
+    "0016_feed_health",
 ]
 APP_TABLES = {
     "collection_sessions",

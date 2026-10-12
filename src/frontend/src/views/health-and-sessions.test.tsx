@@ -114,5 +114,43 @@ describe("demonstration label scope (BR-08)", () => {
     expect(showsDemoBanner("/", false)).toBe(false);
     expect(showsDemoBanner("/sessions/2", false)).toBe(false);
     expect(showsDemoBanner("/sessions", true)).toBe(true);
+    // With the Postgres health reader the health page is live data too.
+    expect(showsDemoBanner("/health", false, false)).toBe(false);
+  });
+});
+
+describe("persisted feed health (Wave 3 H-14, R-2)", () => {
+  it("states the rejection rate's market-level meaning", async () => {
+    mockApi({ "/api/feeds/health": ok(feeds) });
+    renderAt("/health");
+    const note = await screen.findByTestId("rejection-rate-meaning");
+    expect(note).toHaveTextContent("market-level");
+    expect(note).toHaveTextContent("not a per-quote");
+    expect(note).toHaveTextContent("never as 0%");
+  });
+
+  it("shows a dropped feed as down with the transition history", async () => {
+    const data: FeedsHealth = {
+      ...(feeds as FeedsHealth),
+      venues: [
+        {
+          venue: "kalshi",
+          state: "down",
+          last_success_at: "2026-10-12T09:00:05.000000Z",
+          rejection_rate: null,
+          recent_events: [
+            { at: "2026-10-12T09:02:30.000000Z", event: "degraded → down (elapsed_time)" },
+            { at: "2026-10-12T09:01:20.000000Z", event: "up → degraded (elapsed_time)" },
+          ],
+        },
+      ],
+    };
+    mockApi({ "/api/feeds/health": ok(data) });
+    renderAt("/health");
+    const row = await screen.findByTestId("venue");
+    expect(row).toHaveAttribute("data-state", "down");
+    expect(row).toHaveTextContent("Down");
+    expect(row).toHaveTextContent("degraded → down (elapsed_time)");
+    expect(row).toHaveTextContent("Unavailable");
   });
 });
