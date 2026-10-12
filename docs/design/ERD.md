@@ -43,13 +43,24 @@ erDiagram
         numeric_18,12 raw_implied
         numeric_18,12 overround
         numeric_18,12 implied_probability
-        integer transform_version
+        integer transform_version FK
+        bigint derivation_id FK
     }
     detector_checkpoints {
         bigint scope_id PK,FK
         bigint last_seq
         bigint epoch
         timestamptz updated_at
+    }
+    detector_input_quotes {
+        bigint scope_id PK,FK
+        bigint seq PK,FK
+        bigint venue_id PK,FK
+        bigint market_snapshot_id FK
+        bigint canonical_outcome_id PK,FK
+        numeric_18,12 implied_probability
+        timestamptz provider_ts
+        timestamptz received_ts
     }
     detector_inputs {
         bigint scope_id PK,FK,UK
@@ -121,7 +132,7 @@ erDiagram
         text provider_market_key FK,UK
         bigint event_id FK,UK
         integer mapping_version FK
-        integer transform_version
+        integer transform_version FK,UK
         boolean is_derived FK
         timestamptz received_ts
         timestamptz provider_ts
@@ -219,7 +230,7 @@ erDiagram
         integer derivation_version UK
         text mode
         integer mapping_version
-        integer transform_version
+        integer transform_version UK
         integer identity_version
         text state
         timestamptz started_at
@@ -245,6 +256,7 @@ erDiagram
         bytea observation_identity UK
         bigint first_seen_response_id FK
         timestamptz first_seen_at
+        bigint first_seen_session_id FK
     }
     venue_outcome_map {
         bigint id PK
@@ -264,8 +276,12 @@ erDiagram
         timestamptz created_at
     }
     events ||--o{ canonical_outcomes : "event_id"
+    market_snapshots ||--o{ derived_quotes : "market_snapshot_id, derivation_id, transform_version"
     outcome_quotes ||--o{ derived_quotes : "market_snapshot_id, canonical_outcome_id"
     detector_scopes ||--o{ detector_checkpoints : "scope_id"
+    derived_quotes ||--o{ detector_input_quotes : "market_snapshot_id, canonical_outcome_id"
+    detector_inputs ||--o{ detector_input_quotes : "scope_id, seq"
+    market_snapshots ||--o{ detector_input_quotes : "market_snapshot_id, venue_id"
     detector_scopes ||--o{ detector_inputs : "scope_id, derivation_id"
     market_snapshots ||--o{ detector_inputs : "market_snapshot_id, derivation_id"
     session_derivations ||--o{ detector_scopes : "derivation_id"
@@ -288,6 +304,7 @@ erDiagram
     provider_markets ||--o{ market_snapshots : "provider_market_id, mapping_version"
     provider_markets ||--o{ market_snapshots : "provider_market_id, venue_id, provider_market_key"
     session_derivations ||--o{ market_snapshots : "derivation_id, session_id"
+    session_derivations ||--o{ market_snapshots : "derivation_id, transform_version"
     canonical_outcomes ||--o{ outcome_quotes : "canonical_outcome_id, event_id"
     market_snapshots ||--o{ outcome_quotes : "market_snapshot_id, event_id"
     market_snapshots ||--o{ outcome_quotes : "market_snapshot_id, provider_market_id"
@@ -301,6 +318,7 @@ erDiagram
     venues ||--o{ poll_attempts : "venue_id"
     venues ||--o{ poll_attempts : "venue_id, provider_id"
     poll_attempt_results ||--o{ poll_responses : "attempt_id, session_id, is_ok"
+    poll_attempts ||--o{ poll_responses : "attempt_id, session_id, venue_id"
     poll_attempts ||--o{ poll_responses : "attempt_id, venue_id"
     events ||--o{ provider_markets : "event_id"
     venues ||--o{ provider_markets : "venue_id"
@@ -314,7 +332,7 @@ erDiagram
     response_derivations ||--o{ response_markets : "derivation_id, poll_response_id, is_resp_derived"
     collection_sessions ||--o{ session_derivations : "session_id"
     canonical_outcomes ||--o{ venue_observations : "canonical_outcome_id"
-    poll_responses ||--o{ venue_observations : "first_seen_response_id"
+    poll_responses ||--o{ venue_observations : "first_seen_response_id, first_seen_session_id, venue_id"
     venues ||--o{ venue_observations : "venue_id"
     canonical_outcomes ||--o{ venue_outcome_map : "canonical_outcome_id, event_id"
     provider_markets ||--o{ venue_outcome_map : "provider_market_id, event_id"

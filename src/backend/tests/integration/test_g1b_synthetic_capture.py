@@ -144,7 +144,7 @@ def test_g1b_synthetic_capture_does_not_reopen_a_sealed_session(database_at, tmp
             responses=responses,
         )
 
-        with pytest.raises(ValueError, match="planned session"):
+        with pytest.raises(ValueError, match="planned or active session"):
             capture_fixture_session(
                 conn,
                 store,

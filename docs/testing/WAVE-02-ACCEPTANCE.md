@@ -1159,6 +1159,13 @@ statistic is correct — and now fails at the database too (4.3).
 with a **shared-fixture test proving both paths flag identically** (criterion D-7). The Polars path is
 optional acceleration behind that parity test and is not required by Wave 2.
 
+**Implementation discrepancy recorded for B7 review:** the current executable thin detector uses an
+absolute range of de-vigged probabilities as its provisional statistic. Build Plan §13 specifies a
+range of clipped log-odds. These are not interchangeable, and this implementation does not replace or
+approve the Build Plan method. The absolute-range path exists only to exercise deterministic
+synthetic plumbing; no threshold, reported result, or external gate may treat it as approved until B7
+resolves the statistic and clipping policy. D-7 establishes consumer parity, not statistical validity.
+
 ### 4.7 What "thin" is allowed to defer
 
 | Deferred to Wave 3 | Why it is safe to defer |

@@ -57,6 +57,7 @@ TABLES = {
     "detector_checkpoints",
     "discrepancies",
     "discrepancy_quotes",
+    "detector_input_quotes",
     "alembic_version",
 }
 

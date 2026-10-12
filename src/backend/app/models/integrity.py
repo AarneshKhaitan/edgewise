@@ -55,6 +55,7 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "detector_checkpoints": frozenset({"SELECT"}),
     "discrepancies": frozenset({"SELECT"}),
     "discrepancy_quotes": frozenset({"SELECT"}),
+    "detector_input_quotes": frozenset({"SELECT"}),
 }
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 
@@ -328,6 +329,11 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         ),
         "UPDATE": (Guard(Mechanism.TRIGGER, "quote evidence is immutable"),),
         "DELETE": (Guard(Mechanism.TRIGGER, "quote evidence is immutable"),),
+    },
+    "detector_input_quotes": {
+        "INSERT": (Guard(Mechanism.PRIVILEGE, "worker-only writes"),),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "input comparison evidence is immutable"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "input comparison evidence is immutable"),),
     },
 }
 

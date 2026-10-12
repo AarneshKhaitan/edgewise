@@ -1,8 +1,9 @@
 """Fixture-only capture path for G1b-syn.
 
 This module accepts already retained fixture responses and has no HTTP client or provider
-credentials. It writes the Wave 1 raw rows and seals one complete session; parsing is a separate
-operation over the committed payload so a parser failure cannot erase raw evidence.
+credentials. It writes the Wave 1 raw rows; repeated venue calls may append to one active session,
+and the final call seals it. Parsing is a separate operation over committed payloads so a parser
+failure cannot erase raw evidence.
 """
 
 from __future__ import annotations
@@ -41,8 +42,10 @@ def capture_fixture_session(
     adapter: Adapter,
     context: AdapterContext,
     responses: Mapping[str, RawResponse],
+    seal_session: bool = True,
+    session_attempt_ceiling: int | None = None,
 ) -> tuple[CapturedResponse, ...]:
-    """Capture one fixture-only session and transition it planned→sealed.
+    """Capture fixture responses for one venue and optionally seal the shared session.
 
     All response bytes are written to the content-addressed store before their response rows.
     The DB transaction is atomic; if a later write fails, any already written bytes are harmless
@@ -71,14 +74,15 @@ def capture_fixture_session(
         state = conn.execute(
             "SELECT state FROM collection_sessions WHERE id = %s FOR UPDATE", (session_id,)
         ).fetchone()
-        if state is None or state[0] != "planned":
-            raise ValueError("fixture capture requires an existing planned session")
+        if state is None or state[0] not in {"planned", "active"}:
+            raise ValueError("fixture capture requires a planned or active session")
 
         opened_at = datetime.now(UTC)
-        conn.execute(
-            "UPDATE collection_sessions SET state = 'active', opened_at = %s WHERE id = %s",
-            (opened_at, session_id),
-        )
+        if state[0] == "planned":
+            conn.execute(
+                "UPDATE collection_sessions SET state = 'active', opened_at = %s WHERE id = %s",
+                (opened_at, session_id),
+            )
         for request in plan:
             response = responses[request.request_id]
             requested_at = datetime.now(UTC)
@@ -95,7 +99,7 @@ def capture_fixture_session(
                 venue_id=venue_id,
                 requested_at=requested_at,
                 request_digest=request_digest,
-                max_attempts_per_session=len(plan),
+                max_attempts_per_session=session_attempt_ceiling or len(plan),
             )
 
             completed_at = datetime.now(UTC)
@@ -134,19 +138,20 @@ def capture_fixture_session(
                 )
                 captured.append(CapturedResponse(response_id, request, response.status))
 
-        closed_at = datetime.now(UTC)
-        conn.execute(
-            "UPDATE collection_sessions SET state = 'closing', closed_at = %s WHERE id = %s",
-            (closed_at, session_id),
-        )
-        conn.execute(
-            "UPDATE collection_sessions SET state = 'draining' WHERE id = %s", (session_id,)
-        )
-        conn.execute(
-            "UPDATE collection_sessions SET state = 'sealed', sealed_at = %s, "
-            "drain_outcome = 'complete' WHERE id = %s",
-            (datetime.now(UTC), session_id),
-        )
+        if seal_session:
+            closed_at = datetime.now(UTC)
+            conn.execute(
+                "UPDATE collection_sessions SET state = 'closing', closed_at = %s WHERE id = %s",
+                (closed_at, session_id),
+            )
+            conn.execute(
+                "UPDATE collection_sessions SET state = 'draining' WHERE id = %s", (session_id,)
+            )
+            conn.execute(
+                "UPDATE collection_sessions SET state = 'sealed', sealed_at = %s, "
+                "drain_outcome = 'complete' WHERE id = %s",
+                (datetime.now(UTC), session_id),
+            )
     return tuple(captured)
 
 
