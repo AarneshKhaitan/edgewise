@@ -3,7 +3,8 @@
 Asserts, with no route code involved:
   * the spec validates and contains exactly the 22 operations of the acceptance record (A0-0, A0-1)
   * every fixture validates against its schema, none is orphaned, every required state is covered (A0-2, A0-3)
-  * bearerAuth is declared and applied to every /api/* operation with 401, 403 and 501 (A0-4)
+  * bearerAuth on every /api/* operation with 401 and 501, and 403 on all of them
+    except /api/me, where no condition could produce it (A0-4)
   * ResponseMetadata is defined once and reached by exactly the twelve operations of Record 2.2,
     and the CSV export declares the same fields (A0-5)
   * pagination is specified per Record 2.1 (A0-6)
@@ -69,19 +70,39 @@ CSV_OPERATION = ("get", "/api/exports/{run_id}.csv")
 
 # Record 2.3: the closed set.
 ERROR_CODES = {
-    "unauthenticated", "forbidden", "not_found", "conflict", "validation_failed", "unknown_filter",
-    "invalid_cursor", "limit_too_large", "not_implemented", "dependency_unavailable",
+    "unauthenticated",
+    "forbidden",
+    "not_found",
+    "conflict",
+    "validation_failed",
+    "unknown_filter",
+    "invalid_cursor",
+    "limit_too_large",
+    "not_implemented",
+    "dependency_unavailable",
 }
 PAGINATED = {
-    ("get", "/api/discrepancies"), ("get", "/api/sessions"), ("get", "/api/backtests"),
+    ("get", "/api/discrepancies"),
+    ("get", "/api/sessions"),
+    ("get", "/api/backtests"),
     ("get", "/api/eval-datasets"),
 }
-AUTH_STATUSES = {"401", "403", "501"}
+# 401 and 501 can arise on any protected operation. 403 covers BOTH authorisation
+# failures -- a principal whose profile is pending or absent (PROC-04, SEC-08) and a
+# principal lacking privilege (SEC-02, SEC-03) -- so it is producible everywhere except
+# /api/me, which must stay reachable so a pending principal can learn it is pending.
+AUTH_STATUSES = {"401", "501"}
+NO_403 = {"/api/me"}
 METADATA_REF = "#/components/schemas/ResponseMetadata"
 
 
 def operations(spec):
-    return {(m, p): op for p, item in spec["paths"].items() for m, op in item.items() if m in METHODS}
+    return {
+        (m, p): op
+        for p, item in spec["paths"].items()
+        for m, op in item.items()
+        if m in METHODS
+    }
 
 
 def reaches(spec, node, target, seen=None):
@@ -95,7 +116,9 @@ def reaches(spec, node, target, seen=None):
             if ref in seen or not ref.startswith("#/components/schemas/"):
                 return False
             seen.add(ref)
-            return reaches(spec, spec["components"]["schemas"][ref.rsplit("/", 1)[1]], target, seen)
+            return reaches(
+                spec, spec["components"]["schemas"][ref.rsplit("/", 1)[1]], target, seen
+            )
         return any(reaches(spec, v, target, seen) for v in node.values())
     if isinstance(node, list):
         return any(reaches(spec, v, target, seen) for v in node)
@@ -103,17 +126,30 @@ def reaches(spec, node, target, seen=None):
 
 
 def ok_json_schema(op):
-    return (op.get("responses", {}).get("200", {}).get("content", {}).get("application/json", {})
-            .get("schema", {}))
+    return (
+        op.get("responses", {})
+        .get("200", {})
+        .get("content", {})
+        .get("application/json", {})
+        .get("schema", {})
+    )
 
 
 def check_inventory(spec, errors):
     ops = operations(spec)
     got = set(ops)
-    errors += [f"A0-0 missing operation: {m.upper()} {p}" for m, p in sorted(EXPECTED_OPERATIONS - got)]
-    errors += [f"A0-0 unexpected operation: {m.upper()} {p}" for m, p in sorted(got - EXPECTED_OPERATIONS)]
+    errors += [
+        f"A0-0 missing operation: {m.upper()} {p}"
+        for m, p in sorted(EXPECTED_OPERATIONS - got)
+    ]
+    errors += [
+        f"A0-0 unexpected operation: {m.upper()} {p}"
+        for m, p in sorted(got - EXPECTED_OPERATIONS)
+    ]
     if len(spec["paths"]) != EXPECTED_PATH_COUNT:
-        errors.append(f"A0-0 expected {EXPECTED_PATH_COUNT} paths, found {len(spec['paths'])}")
+        errors.append(
+            f"A0-0 expected {EXPECTED_PATH_COUNT} paths, found {len(spec['paths'])}"
+        )
     return ops
 
 
@@ -133,6 +169,14 @@ def check_security(spec, ops, errors):
             missing = AUTH_STATUSES - set(op["responses"])
             if missing:
                 errors.append(f"A0-4 {label} does not document {sorted(missing)}")
+            documents_403 = "403" in op["responses"]
+            if p in NO_403 and documents_403:
+                errors.append(
+                    f"A0-4 {label} documents 403, but a pending principal is answered 200 "
+                    "so that it can learn it is pending: nothing can produce 403 here"
+                )
+            if p not in NO_403 and not documents_403:
+                errors.append(f"A0-4 {label} does not document 403")
 
 
 def check_metadata(spec, ops, errors):
@@ -142,16 +186,30 @@ def check_metadata(spec, ops, errors):
         return
     fields = set(schemas["ResponseMetadata"]["properties"])
     for name, schema in schemas.items():
-        if name != "ResponseMetadata" and "config_version" in schema.get("properties", {}):
-            errors.append(f"A0-5 {name} redefines ResponseMetadata fields instead of referencing it")
-    carriers = {key for key, op in ops.items()
-                if key != CSV_OPERATION and reaches(spec, ok_json_schema(op), METADATA_REF)}
-    errors += [f"A0-5 {m.upper()} {p} must carry ResponseMetadata" for m, p in sorted(METADATA_OPERATIONS - carriers)]
-    errors += [f"A0-5 {m.upper()} {p} must not carry ResponseMetadata"
-               for m, p in sorted(carriers - METADATA_OPERATIONS)]
+        if name != "ResponseMetadata" and "config_version" in schema.get(
+            "properties", {}
+        ):
+            errors.append(
+                f"A0-5 {name} redefines ResponseMetadata fields instead of referencing it"
+            )
+    carriers = {
+        key
+        for key, op in ops.items()
+        if key != CSV_OPERATION and reaches(spec, ok_json_schema(op), METADATA_REF)
+    }
+    errors += [
+        f"A0-5 {m.upper()} {p} must carry ResponseMetadata"
+        for m, p in sorted(METADATA_OPERATIONS - carriers)
+    ]
+    errors += [
+        f"A0-5 {m.upper()} {p} must not carry ResponseMetadata"
+        for m, p in sorted(carriers - METADATA_OPERATIONS)
+    ]
     csv_fields = ops.get(CSV_OPERATION, {}).get("x-csv-metadata-fields")
     if set(csv_fields or []) != fields:
-        errors.append("A0-5 the CSV export must declare the ResponseMetadata fields (x-csv-metadata-fields)")
+        errors.append(
+            "A0-5 the CSV export must declare the ResponseMetadata fields (x-csv-metadata-fields)"
+        )
     csv_fixture = API / "fixtures" / "export.run.csv"
     if not csv_fixture.exists():
         errors.append("A0-5 fixtures/export.run.csv is missing")
@@ -174,11 +232,19 @@ def check_pagination(spec, ops, errors):
         refs = {p.get("$ref") for p in op.get("parameters", [])}
         for need in ("#/components/parameters/Limit", "#/components/parameters/Cursor"):
             if need not in refs:
-                errors.append(f"A0-6 {key[0].upper()} {key[1]} does not take {need.rsplit('/', 1)[1]}")
+                errors.append(
+                    f"A0-6 {key[0].upper()} {key[1]} does not take {need.rsplit('/', 1)[1]}"
+                )
         if "422" not in op.get("responses", {}):
             errors.append(f"A0-6 {key[0].upper()} {key[1]} does not document 422")
     desc = spec["info"]["description"]
-    for phrase in ("limit_too_large", "invalid_cursor", "opaque", "tie-breaker", "never silently clamped"):
+    for phrase in (
+        "limit_too_large",
+        "invalid_cursor",
+        "opaque",
+        "tie-breaker",
+        "never silently clamped",
+    ):
         if phrase not in desc:
             errors.append(f"A0-6 info.description does not state: {phrase}")
 
@@ -186,13 +252,18 @@ def check_pagination(spec, ops, errors):
 def check_errors(spec, ops, errors, fixture_codes):
     enum = set(spec["components"]["schemas"]["ErrorCode"]["enum"])
     if enum != ERROR_CODES:
-        errors.append(f"A0-7 error code set is not the closed set: extra {sorted(enum - ERROR_CODES)}, "
-                      f"missing {sorted(ERROR_CODES - enum)}")
+        errors.append(
+            f"A0-7 error code set is not the closed set: extra {sorted(enum - ERROR_CODES)}, "
+            f"missing {sorted(ERROR_CODES - enum)}"
+        )
     documented = {s for op in ops.values() for s in op["responses"]}
     for status in ("401", "403", "404", "409", "422", "501", "503"):
         if status not in documented:
             errors.append(f"A0-7 no operation documents {status}")
-    errors += [f"A0-7 no fixture carries error code {c}" for c in sorted(ERROR_CODES - fixture_codes)]
+    errors += [
+        f"A0-7 no fixture carries error code {c}"
+        for c in sorted(ERROR_CODES - fixture_codes)
+    ]
 
 
 def main() -> int:
@@ -206,8 +277,12 @@ def main() -> int:
 
     listed = {entry["file"] for entry in spec["x-fixtures"]}
     on_disk = {p.name for p in (API / "fixtures").glob("*.json")}
-    errors += [f"fixture not listed in x-fixtures: {n}" for n in sorted(on_disk - listed)]
-    errors += [f"x-fixtures lists a missing file: {n}" for n in sorted(listed - on_disk)]
+    errors += [
+        f"fixture not listed in x-fixtures: {n}" for n in sorted(on_disk - listed)
+    ]
+    errors += [
+        f"x-fixtures lists a missing file: {n}" for n in sorted(listed - on_disk)
+    ]
 
     covered: set[str] = set()
     fixture_codes: set[str] = set()
@@ -216,25 +291,37 @@ def main() -> int:
         if not path.exists():
             continue
         data = json.loads(path.read_text(encoding="utf-8"))
-        schema = {"$ref": f"#/components/schemas/{entry['schema']}", "components": spec["components"]}
-        for err in Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(data):
+        schema = {
+            "$ref": f"#/components/schemas/{entry['schema']}",
+            "components": spec["components"],
+        }
+        for err in Draft202012Validator(
+            schema, format_checker=FormatChecker()
+        ).iter_errors(data):
             errors.append(f"A0-2 {entry['file']}: {err.message}")
         covered.update(entry["states"])
         if entry["schema"] == "Error":
             code = data["error"]["code"]
             fixture_codes.add(code)
             if f"code_{code}" not in entry["states"]:
-                errors.append(f"A0-7 {entry['file']} carries {code} but is not tagged code_{code}")
+                errors.append(
+                    f"A0-7 {entry['file']} carries {code} but is not tagged code_{code}"
+                )
     check_errors(spec, ops, errors, fixture_codes)
 
-    errors += [f"A0-3 no fixture covers required state: {s}"
-               for s in spec["x-required-states"] if s not in covered]
+    errors += [
+        f"A0-3 no fixture covers required state: {s}"
+        for s in spec["x-required-states"]
+        if s not in covered
+    ]
     for e in errors:
         print(f"CONTRACT FAILURE: {e}", file=sys.stderr)
     if not errors:
-        print(f"contract ok: {len(ops)} operations on {len(spec['paths'])} paths, "
-              f"{len(listed)} fixtures valid, {len(covered)} states covered, "
-              f"{len(METADATA_OPERATIONS)} metadata carriers, {len(ERROR_CODES)} error codes")
+        print(
+            f"contract ok: {len(ops)} operations on {len(spec['paths'])} paths, "
+            f"{len(listed)} fixtures valid, {len(covered)} states covered, "
+            f"{len(METADATA_OPERATIONS)} metadata carriers, {len(ERROR_CODES)} error codes"
+        )
     return 1 if errors else 0
 
 
