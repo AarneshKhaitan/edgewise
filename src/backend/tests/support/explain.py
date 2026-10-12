@@ -278,3 +278,54 @@ def ensure_money(conn) -> str:
     ).fetchone():
         return money_world(conn, system_cap="100000", account_cap="100000", daily=100000)
     return PRICE_REF
+
+
+# --- direct owner writes, for tests about the constraint on that write --------------------------------
+
+
+def refuses(conn, error, name: str, sql: str, params=()) -> None:
+    """Assert `sql` is refused with `error` and that the message names `name` (which one fired)."""
+    import pytest
+
+    with pytest.raises(error, match=name), conn.transaction():
+        conn.execute(sql, params)
+
+
+def direct_job(conn, **over) -> int:
+    """An explanation_jobs row written by the owner, for CHECK/FK/trigger tests on the row itself."""
+    episode_id, revision = over.pop("episode", None) or episode_revision(conn)
+    row = {
+        "episode_id": episode_id,
+        "episode_revision": revision,
+        "requested_by": system_analyst(conn),
+        "run_id": None,
+        "run_cutoff_at": None,
+        "epoch": None,
+        "state": "queued",
+        "retry_count": 0,
+        "cutoff_at": CUTOFF,
+        "system_budget_ref": SYSTEM_REF,
+        "account_budget_ref": ACCOUNT_REF,
+        **REFS,
+        **over,
+    }
+    cols = ", ".join(row)
+    vals = ", ".join(f"%({c})s" for c in row)
+    return conn.execute(
+        f"INSERT INTO explanation_jobs ({cols}, created_at) VALUES ({vals}, now()) RETURNING id",
+        row,
+    ).fetchone()[0]
+
+
+def replay_job(conn, *, run_id: int = 901, **over) -> int:
+    return direct_job(conn, run_id=run_id, run_cutoff_at=CUTOFF, epoch=1, **over)
+
+
+def running_job(conn, *, items: int = 2, tokens: int = 2000) -> dict:
+    built = bound_job(conn, items=items, tokens=tokens)
+    transition(conn, built["job"], "running")
+    return built
+
+
+def count(conn, table: str, where: str = "true", params=()) -> int:
+    return conn.execute(f"SELECT count(*) FROM {table} WHERE {where}", params).fetchone()[0]
