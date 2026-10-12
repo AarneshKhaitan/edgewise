@@ -1,0 +1,22 @@
+{
+  "event_key": "alpha-event-2030-001",
+  "markets": [
+    {
+      "key": "moneyline",
+      "name": "Match winner",
+      "outcomes": [
+        {"key": "home", "name": "Home", "price": "1.91"},
+        {"key": "draw", "name": "Draw", "price": "3.40"},
+        {"key": "away", "name": "Away", "price": "4.20"}
+      ]
+    },
+    {
+      "key": "total-2.5",
+      "name": "Total points 2.5",
+      "outcomes": [
+        {"key": "over", "name": "Over", "price": "1.95"},
+        {"key": "under", "name": "Under", "price": "1.87"}
+      ]
+    }
+  ]
+}
