@@ -300,6 +300,114 @@ It supplies no basis for B1 venue selection, B11 operating values, B13 cadence/c
 
 ---
 
+## B20 — LLM provider, model and request contract (Wave 4 §4.5)
+
+**Recorded 12 Oct 2026, Aarnesh. Status: RECORDED, awaiting approval.** No model call, secret or
+spend-triggering command is enabled by this record. Supersedes the Anthropic-specific material in Build
+Plan §05, §06, §14 and §26, which remains baselined text and is listed below as controlled cleanup.
+
+| Item | Decision |
+| --- | --- |
+| Provider | **Groq** |
+| Interface | **OpenAI-compatible** API |
+| Base URL | `https://api.groq.com/openai/v1` |
+| Default model | `openai/gpt-oss-120b` |
+| Output | **strict JSON Schema**: `json_schema` with strict mode, all fields required, closed objects (`additionalProperties: false`), nullable fields explicit |
+| Max concurrency | **1** |
+| Max tokens per attempt | **4096** initially |
+| Application daily-call guard | **25** |
+| Initial application spend cap (G5a and demo) | **1000 cents** |
+| Secret | **`GROQ_API_KEY` only** |
+| Enabled | **`false` by default** until D5 is recorded and the local secret exists |
+
+**No provider-hosted tools.** No hosted web search, code execution or browser tooling; **Groq Compound,
+provider-hosted tools and autonomous model agents are out of scope.** EDGEWISE retrieves, time-filters,
+freezes and binds evidence itself; the model receives only the immutable evidence packet and returns
+structured attribution JSON.
+
+The reason is BR-07, not caution. A model that can fetch decides what evidence it may see *after* the
+cutoff has been applied, which breaks temporal integrity, reproducibility (a replay would retrieve
+different pages), provenance (it could cite material absent from the stored snapshot), injection
+resistance, and cost control (calls outside the reservation ledger). The pipeline's tools — retrieval,
+cutoff filtering, evidence binding, citation validation, budget reservation — are deterministic
+application stages, not model-controlled ones.
+
+If model tool-calling is ever needed, the only admissible form is an internal read-only
+`get_bound_evidence(id)` restricted to items already in that job's bound snapshot: no network, no database
+search, no provider call. That would be a **new controlled decision**, not an extension of B20.
+
+**Deterministic validation remains mandatory** even with a guaranteed schema shape: citation ids must be in
+the job's bound snapshot, each cited item's `available_at` must be at or before the job's cutoff, the
+category must be one of the three or `unresolved`, and a supported category must carry the configured
+minimum evidence (VAL-05). A schema constrains shape, not truth.
+
+**Removed from the configuration surface:** `EDGEWISE_LLM_API_KEY` and `EDGEWISE_LLM_EFFORT`, together with
+the thinking-effort, prompt-caching, per-MTok pricing, model-lifecycle and retirement material those
+settings existed to serve. The surface becomes exactly: `EDGEWISE_LLM_PROVIDER`, `EDGEWISE_LLM_URL`,
+`EDGEWISE_LLM_MODEL`, `EDGEWISE_LLM_MAX_CONCURRENCY`, `EDGEWISE_LLM_MAX_TOKENS`,
+`EDGEWISE_LLM_DAILY_CALLS`, `EDGEWISE_ESCALATION_BAND`, `EDGEWISE_BUDGET_CENTS_TOTAL`,
+`EDGEWISE_LLM_ENABLED`, `GROQ_API_KEY`. Secrets stay empty in examples.
+
+**Amendment, 12 Oct 2026 (Wave 4 revision 2.3) — lease authority.** Wave 4 revision 2.2 described a
+session-local `edgewise.worker_id`, compared against the run lease's `owner`, as preventing a stale
+worker from spending. **That is retracted.** `SET edgewise.worker_id` is executable by any session holding
+the application role, so the comparison was a consistency check, not a control. Lease authority is now an
+**unguessable capability**: 256 random bits returned once by a `SECURITY DEFINER` lease-acquisition
+function, stored only as a SHA-256 digest in a column the application role has no `SELECT` on, and
+required by the definer procedures through which every spend and every run-scoped write passes. The
+application role holds no INSERT, UPDATE or DELETE on those tables. This extends the privilege model
+already used for `analysts.is_privileged` (SEC-02, SEC-03) and adds a migration step granting the new
+procedures and revoking the direct writes. The residual exposure — process memory, environment, a log
+that echoed the token, a superuser — is recorded in `WAVE-04-ACCEPTANCE.md` §7.1a rather than implied
+away, and the capability must never be logged or formatted into an error message.
+
+**Amendment, 12 Oct 2026 (Wave 4 revision 2.2).** B20 removed the previous provider's per-MTok pricing,
+which left no data from which to compute an attempt's actual cost from returned token usage. Pricing is
+restored not as a constant but as an **append-only `llm_prices` row** carrying `price_ref`, the two
+per-MTok rates, `recorded_at` and the `source` the figures were read from. An attempt stores the
+`price_ref` it is priced with, and a committed cost must be the figure the stored usage and those stored
+rates derive — enforced by foreign key and CHECK, not by the caller. **A price change is a new
+`price_ref`, never an edit**, so a historical attempt keeps the figures it was actually priced with.
+
+The price key is `(price_ref, provider, model_id, input_cents_per_mtok, output_cents_per_mtok)`, not
+`price_ref` alone, so an attempt cannot name one provider and price from another's row. **`output_tokens`
+means the provider's total billable completion tokens, reasoning included** where Groq bills them that
+way; without that definition `EDGEWISE_LLM_MAX_TOKENS` caps nothing and the reservation is not a bound.
+
+The reservation is a **conservative upper bound**, enforced as a CHECK on the attempt row rather than
+applied by the caller:
+
+```
+reserved_cents = round(((input_tokens_counted + input_margin_tokens) × input_rate
+                      +  max_tokens                                  × output_rate) ÷ 10⁶, 4)
+```
+
+`input_tokens_counted` is the count of the **exact canonical request packet**, tied to that packet's
+digest by a foreign key, and `EDGEWISE_LLM_INPUT_MARGIN_TOKENS` covers residual disagreement with the
+provider's tokenizer. A settlement may never exceed the reservation; a derived cost above it settles as
+`capped` with a note and halts further calls on that budget. **Groq's published rates are not yet recorded**: the figures used in the
+Wave 4 record's arithmetic are placeholders, and the real `llm_prices` row with its source is created
+under D5. Until it exists the bound cannot be computed and `EDGEWISE_LLM_ENABLED` stays `false`.
+
+**D5's second condition is weakened deliberately.** Build Plan §14 and the existing D5 entry assume a
+provider whose workspace cap is a hard control. **No provider-side hard cap is claimed unless Groq offers
+one and the team configures it**, with evidence. Where it is unavailable, the application's transactional
+reservation ledger is the only enforcing control, which raises its importance rather than lowering it.
+
+**G5a** benchmarks this one model on **fixture-based development data with no held-out leakage**. No other
+model is introduced unless a later controlled decision requires a fallback.
+
+**Controlled cleanup, not yet applied:** Build Plan §05's `LLM client` row (`anthropic` SDK), §06's
+configuration list (`EDGEWISE_LLM_API_KEY`), §14's model-configuration block (`claude-sonnet-5-5`, effort,
+cache rates, per-MTok pricing, retirement date) and §26's verification note. These are baselined and are
+amended through review, following the B2 cadence-wording precedent. Until then this record governs and the
+divergence is recorded rather than silent.
+
+Affected artefacts: Build Plan §05/§06/§14/§25/§26, `src/backend/.env.example`, `requirements.lock` and
+the `explain` extra, `docs/testing/WAVE-04-ACCEPTANCE.md` §4.5–§4.7, D5.
+
+---
+
 ## D5 — Paid resources: account, caps and keys
 
 **Open. Required before G5a, which is the first thing in this project that spends money.** Owners: Kelvin and Aditi.
