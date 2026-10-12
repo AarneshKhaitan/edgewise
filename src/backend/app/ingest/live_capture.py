@@ -130,7 +130,15 @@ def run_concurrent_live_session(
                             type(exc).__name__,
                         )
                         response = None
-                        outcome, error_class, status = "timeout", "timeout", None
+                        outcome = "timeout"
+                        error_class = (
+                            exc.category
+                            if isinstance(exc, TransportError)
+                            else "timeout"
+                            if isinstance(exc, TimeoutError)
+                            else "transport_failure"
+                        )
+                        status = None
                     else:
                         outcome, error_class = _outcome(response)
                         status = response.status

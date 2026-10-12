@@ -35,3 +35,21 @@ Resume this scope only after the transport path can reach the providers and the 
 and controlled approvals are recorded. Then implement the measured policy and mapping, add service-
 backed live derivation/detector/API tests, and retain the real session's raw and decision evidence
 without publishing provider payloads or credentials.
+
+## Connectivity diagnosis (11 Oct 2026)
+
+The diagnostic implementation now records safe transport categories (without exception text), rejects
+non-allowlisted HTTP endpoints and redirects, and keeps TLS verification enabled. A fresh bounded smoke
+probe consumed exactly three requests—one read each for Polymarket, Kalshi and The Odds API—and all three
+failed as `connect_failure` before an HTTP response. The separate local network diagnosis found DNS
+resolution for all three hosts, a present `certifi` trust bundle, no HTTP(S)/ALL proxy variables, direct
+WinHTTP access, and failed TCP/443 connectivity to all three provider hosts. See
+[`g1-probe-report-20261011T073140Z.json`](g1-probe-report-20261011T073140Z.json) and
+[`g1-connectivity-diagnostic-20261011T073408Z.json`](g1-connectivity-diagnostic-20261011T073408Z.json).
+
+This isolates the current blocker to the local network path rather than a DNS lookup failure or absent
+Python CA bundle; it does **not** identify whether endpoint egress is denied by firewall, VPN, or an
+organization network policy. The local action is to rerun the bounded probe on a network permitting TCP
+443 to the listed hosts, or configure the approved HTTPS proxy. Do not disable TLS verification or bypass
+the proxy. No retries were made after this diagnosis. No provider schema, quota, overlap, timestamp interval,
+settlement equivalence, or live session was measured, so B1/B11/B13 and G2/B2 remain blocked and unapproved.

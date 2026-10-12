@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings, load_settings
+from app.ingest.capture import redact_url
 from app.ingest.http_transport import AsyncHttpTransport, TransportResult
 from app.ingest.protocol import (
     AdapterContext,
@@ -265,7 +266,7 @@ async def run_probe(
             records.append(
                 {
                     "provider": provider,
-                    "endpoint": request.url,
+                    "endpoint": redact_url(request.url),
                     "official_source": terms,
                     "requested_at": requested,
                     "response_at": _utc_now(),
@@ -275,19 +276,35 @@ async def run_probe(
                     "status": None,
                     "headers": {},
                     "outcome": "transport_error",
-                    "error": str(exc),
+                    "error_category": exc.category,
                 }
             )
             return None
         doc = _json(result.response.body)
         parser_error = None
-        try:
-            parsed = adapter.parse_response(request, result.response)
-        except (AdapterError, ValueError) as exc:
-            parsed, parser_error = (), type(exc).__name__
+        if 200 <= result.response.status < 300:
+            try:
+                parsed = adapter.parse_response(request, result.response)
+            except (AdapterError, ValueError) as exc:
+                parsed, parser_error = (), type(exc).__name__
+        else:
+            parsed = ()
+        status = result.response.status
+        if status == 429:
+            outcome, error_category = "http_429", "http_429"
+        elif 400 <= status < 500:
+            outcome, error_category = "http_4xx", "http_4xx"
+        elif 500 <= status < 600:
+            outcome, error_category = "http_5xx", "http_5xx"
+        elif 300 <= status < 400:
+            outcome, error_category = "redirect_rejected", "redirect_rejected"
+        elif parser_error:
+            outcome, error_category = "malformed_response", "malformed_response"
+        else:
+            outcome, error_category = "http_ok", None
         entry = {
             "provider": provider,
-            "endpoint": request.url,
+            "endpoint": redact_url(request.url),
             "official_source": terms,
             "access_mode": "public unauthenticated GET"
             if provider != "the-odds-api"
@@ -302,13 +319,15 @@ async def run_probe(
                 if provider == "the-odds-api"
                 else dict(request.params)
             ),
-            "status": result.response.status,
+            "status": status,
             "headers": dict(result.response.headers),
-            "outcome": "http_ok" if 200 <= result.response.status < 300 else "http_error",
-            "data_shape": _shape(doc),
-            "observed": _evidence_fields(provider, doc, request),
+            "outcome": outcome,
+            "error_category": error_category,
+            "data_shape": _shape(doc) if 200 <= status < 300 else None,
+            "observed": _evidence_fields(provider, doc, request)
+            if 200 <= status < 300 and parser_error is None
+            else {},
             "parsed_market_count": len(parsed),
-            "parser_error": parser_error,
         }
         records.append(entry)
         return result.response
@@ -322,6 +341,16 @@ async def run_probe(
             pm,
             replace(pm_discovery, params={"limit": "5", "closed": "false"}),
         )
+        kalshi = KalshiAdapter()
+        kalshi_discovery = kalshi.request_plan(AdapterContext("", ""))[0]
+        kalshi_discovery = replace(kalshi_discovery, params={"limit": "5", "status": "open"})
+        kalshi_response = await call("kalshi", KALSHI_TERMS, kalshi, kalshi_discovery)
+        odds = OddsApiAdapter(sport=sport, region="us", market="h2h")
+        odds_spec = odds.request_plan(AdapterContext("", ""))[0]
+        await call("the-odds-api", ODDS_TERMS, odds, odds_spec, key=odds_key)
+
+        # The first three attempts are always the three provider discovery/current-odds
+        # reads. Optional depth requests consume only the remaining explicitly supplied cap.
         if pm_response is not None and 200 <= pm_response.status < 300 and calls < ceiling:
             try:
                 markets = pm.parse_response(pm_discovery, pm_response)
@@ -335,10 +364,6 @@ async def run_probe(
                 )
                 await call("polymarket", POLYMARKET_TERMS, pm, book_spec)
 
-        kalshi = KalshiAdapter()
-        kalshi_discovery = kalshi.request_plan(AdapterContext("", ""))[0]
-        kalshi_discovery = replace(kalshi_discovery, params={"limit": "5", "status": "open"})
-        kalshi_response = await call("kalshi", KALSHI_TERMS, kalshi, kalshi_discovery)
         if kalshi_response is not None and 200 <= kalshi_response.status < 300 and calls < ceiling:
             try:
                 parsed_markets = kalshi.parse_response(kalshi_discovery, kalshi_response)
@@ -349,10 +374,6 @@ async def run_probe(
                     AdapterContext("", "", parsed_markets[0].provider_market_key)
                 )[0]
                 await call("kalshi", KALSHI_TERMS, kalshi, book_spec)
-
-        odds = OddsApiAdapter(sport=sport, region="us", market="h2h")
-        odds_spec = odds.request_plan(AdapterContext("", ""))[0]
-        await call("the-odds-api", ODDS_TERMS, odds, odds_spec, key=odds_key)
     finally:
         if owned_client is not None:
             await owned_client.aclose()
@@ -417,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("provider calls refused: pass --execute explicitly")
     if not 1 <= args.max_attempts <= PROBE_HARD_CEILING:
         raise SystemExit(f"--max-attempts must be between 1 and {PROBE_HARD_CEILING}")
+    if args.report.exists():
+        raise SystemExit("report destination already exists; choose a new timestamped report path")
     settings = load_settings()
     if settings.environment != "development":
         raise SystemExit("G1 probe is restricted to EDGEWISE_ENVIRONMENT=development")

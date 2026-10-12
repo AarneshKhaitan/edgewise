@@ -25,6 +25,15 @@ class TransportResult:
 class AsyncHttpTransport:
     """No client is created implicitly: callers inject a client or a test mock transport."""
 
+    APPROVED_HOSTS = frozenset(
+        {
+            "gamma-api.polymarket.com",
+            "clob.polymarket.com",
+            "external-api.kalshi.com",
+            "api.the-odds-api.com",
+        }
+    )
+
     def __init__(
         self, sender: AsyncSender, *, connect_timeout: float = 3.0, read_timeout: float = 5.0
     ):
@@ -38,6 +47,15 @@ class AsyncHttpTransport:
     async def send(
         self, request: RequestSpec, *, odds_api_key: str | None = None
     ) -> TransportResult:
+        from urllib.parse import urlsplit
+
+        endpoint = urlsplit(request.url)
+        if (
+            endpoint.scheme != "https"
+            or endpoint.hostname not in self.APPROVED_HOSTS
+            or endpoint.port not in {None, 443}
+        ):
+            raise TransportError("endpoint_rejected")
         headers = {
             key: value for key, value in request.headers.items() if key.lower() != "accept-encoding"
         }
@@ -45,7 +63,7 @@ class AsyncHttpTransport:
         params = dict(request.params)
         if request.request_id == "odds-current":
             if not odds_api_key:
-                raise TransportError("provider credential is missing")
+                raise TransportError("credential_missing")
             params["apiKey"] = odds_api_key
         started = datetime.now(UTC)
         try:
@@ -56,6 +74,7 @@ class AsyncHttpTransport:
                     params=params,
                     headers=headers,
                     timeout=self._timeout,
+                    follow_redirects=False,
                 )
             else:
                 response = await self._sender.request(
@@ -64,12 +83,29 @@ class AsyncHttpTransport:
                     params=params,
                     headers=headers,
                     timeout=self._timeout,
+                    follow_redirects=False,
                 )
-        except (httpx.TimeoutException, TimeoutError):
-            raise TransportError("provider request timed out") from None
-        except httpx.HTTPError:
-            raise TransportError("provider transport failed") from None
+        except httpx.TimeoutException as exc:
+            category = {
+                httpx.ConnectTimeout: "connection_timeout",
+                httpx.ReadTimeout: "read_timeout",
+                httpx.WriteTimeout: "write_timeout",
+                httpx.PoolTimeout: "pool_timeout",
+            }.get(type(exc), "connection_timeout")
+            raise TransportError(category) from None
+        except TimeoutError:
+            raise TransportError("connection_timeout") from None
+        except httpx.HTTPError as exc:
+            raise TransportError(_transport_category(exc)) from None
         finished = datetime.now(UTC)
+        response_url = redact_url(str(response.url))
+        response_endpoint = urlsplit(response_url)
+        if (
+            response_endpoint.scheme != "https"
+            or response_endpoint.hostname not in self.APPROVED_HOSTS
+            or response_endpoint.port not in {None, 443}
+        ):
+            raise TransportError("redirect_rejected")
         safe_headers = {
             key.lower(): value
             for key, value in response.headers.items()
@@ -90,9 +126,41 @@ class AsyncHttpTransport:
         raw = RawResponse(
             response.status_code,
             finished,
-            redact_url(str(response.url)),
+            response_url,
             safe_headers,
             response.content,
             response.headers.get("content-encoding"),
         )
         return TransportResult(raw, max(0, int((finished - started).total_seconds() * 1000)))
+
+
+def _transport_category(error: httpx.HTTPError) -> str:
+    """Classify from exception types/errno only; never inspect the exception message."""
+    chain: list[BaseException] = []
+    current: BaseException | None = error
+    while current is not None and current not in chain:
+        chain.append(current)
+        current = current.__cause__ or current.__context__
+
+    if isinstance(error, httpx.ProxyError) or any(
+        type(item).__name__ in {"ProxyError", "ProxyConnectionError"} for item in chain
+    ):
+        return "proxy_failure"
+    if any(isinstance(item, httpx.ConnectError) for item in chain):
+        if any(
+            type(item).__name__ in {"SSLCertVerificationError", "CertificateError"}
+            for item in chain
+        ):
+            return "tls_certificate_failure"
+        if any(type(item).__name__ == "gaierror" for item in chain):
+            return "dns_failure"
+        if any(getattr(item, "errno", None) in {61, 111, 10061} for item in chain):
+            return "connection_refused"
+        return "connect_failure"
+    if any(
+        type(item).__name__ in {"SSLCertVerificationError", "CertificateError"} for item in chain
+    ):
+        return "tls_certificate_failure"
+    if any(type(item).__name__ == "gaierror" for item in chain):
+        return "dns_failure"
+    return "transport_failure"
