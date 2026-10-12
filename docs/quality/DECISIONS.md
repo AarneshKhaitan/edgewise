@@ -408,6 +408,51 @@ the `explain` extra, `docs/testing/WAVE-04-ACCEPTANCE.md` §4.5–§4.7, D5.
 
 ---
 
+## B19 — Read-contract re-expansion for explanations (Wave 4 §8)
+
+**Raised 13 Oct 2026, Aarnesh. Status: RAISED in MR-A, awaiting approval.** Nothing here claims the
+change is baselined. B18 narrowed `ExplanationState` to `not_requested` and typed `attribution` as
+literal `null`, which was right while nothing produced explanations; MR-A produces them, so both are
+re-expanded through change control rather than populated silently.
+
+| Field | Before | MR-A |
+| --- | --- | --- |
+| `ExplanationState` | `[not_requested]` | `[not_requested, queued, running, done, failed, deferred]` |
+| `attribution` | `null` | `ExplanationAttribution` or `null`: `classification`, `confidence` (null exactly when unresolved), `narrative`, `evidence[]` of `source_id`, `source_ref`, `available_at` |
+| `Classification` | — | `[information_driven, liquidity_driven, stale_pricing, unresolved]` |
+
+`deferred` and `failed` are operational states and never carry a result; `unresolved` is a committed
+result, not a fourth causal category (FR-16). The evidence list is read from the persisted citations,
+never from model output (A-33). OpenAPI, fixtures, `scripts/check_contract.py`, both readers, the
+frontend types and the report and feed rendering moved in one MR (D-1). The pre-existing `Attribution`
+and `EvidenceItem` schemas used by the dataset routes are unchanged; no `501` route was implemented.
+
+## B10 — The FR-16 pipeline interpretation (Wave 4 §3.2; criterion B10-1)
+
+**Recorded 13 Oct 2026, Aarnesh. Status: DESIGN RECORDED, not approved.** Owners Aarnesh and Aditi.
+Until B10 is approved and baselined, **no FR-16 "multi-agent" compliance is claimed** anywhere — code,
+tests, requirement levels, reports, dashboard strings or demo narrative — and FR-16 stays
+`foundation`. Criterion B10-2 is a lint over the code, frontend and test names.
+
+What MR-A builds is a **single-model, deterministic-stage pipeline**: retrieve evidence → apply the
+cutoff → freeze and bind the snapshot → one strict-schema model call on the bound packet →
+deterministic validation of citations and claims → commit or bounded retry. The stages are application
+code, not agents, and one provider with one model is not an adjudication panel (B20).
+
+The design to be decided under B10:
+
+| Element | Proposal |
+| --- | --- |
+| Stages | the deterministic stages above, plus an optional second, independent assessment of the same bound packet |
+| Adjudication condition | the first assessment's confidence falls inside `EDGEWISE_ESCALATION_BAND`, or two assessments disagree on the category |
+| Adjudicator | a further model call on the same bound packet and both assessments, under the same budget ledger and the same no-tools rule |
+| What "multi-agent" would mean | two or more independently prompted assessments of one frozen packet with a recorded adjudication rule — never a model with tools, never retrieval after the cutoff |
+
+None of this is implemented: `EDGEWISE_ESCALATION_BAND` is reserved and unused, and the second
+assessment and adjudicator do not exist.
+
+---
+
 ## D5 — Paid resources: account, caps and keys
 
 **Open. Required before G5a, which is the first thing in this project that spends money.** Owners: Kelvin and Aditi.
