@@ -427,6 +427,21 @@ never from model output (A-33). OpenAPI, fixtures, `scripts/check_contract.py`, 
 frontend types and the report and feed rendering moved in one MR (D-1). The pre-existing `Attribution`
 and `EvidenceItem` schemas used by the dataset routes are unchanged; no `501` route was implemented.
 
+## B21 — Dataset-case contract and run-input pinning (Wave 4 §2.3)
+
+**Approved 13 Oct 2026** (reported by Aarnesh; linked from MR-C's merge request), before MR-C's code.
+
+| Item | Decision |
+| --- | --- |
+| Dataset case | `EvalDatasetCreate.cases[]` carries IN-04's `reference` (`information_driven`, `liquidity_driven`, `stale_pricing`, `unresolved`, `ambiguous`), `rationale`, `evidence_ref`, `labelled_at` and `case_version`; `discrepancy_id` is the stable case key. The labeller is the requesting analyst, recorded server-side |
+| Dataset digest | `manifest_sha256`, computed at freeze over the cases in discrepancy order and exposed as `sha256:<hex>`; null while draft |
+| Run inputs | derived from the frozen dataset and **pinned at creation**: sessions, complete derivations and their transform versions, detector, threshold and metric method references. Each case is explained at **its own** cutoff (its discrepancy's detection time); the run-level cutoff is the latest case's, for provenance only |
+| Development identities | a development-only command provisions immutable `dev:` human analysts for the disabled-auth principals, one of them privileged; never promoted to Clerk identities. `AUTH_MODE=required` is unchanged |
+| CLV | served **unavailable with its reason**; the contract's `Figure` already carries that state |
+
+OpenAPI, fixtures, `scripts/check_contract.py`, the readers, frontend types and rendering move together
+in MR-C (criterion B21-1).
+
 ## B10 — The FR-16 pipeline interpretation (Wave 4 §3.2; criterion B10-1)
 
 **Recorded 13 Oct 2026, Aarnesh. Status: design APPROVED 13 Oct 2026** (reported by Aarnesh), **not

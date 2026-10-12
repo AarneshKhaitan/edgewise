@@ -3,7 +3,7 @@
 > **Phase 9 explanation pipeline · minimal Phase 10 identity boundary · Phase 11 backtesting,
 > evaluation and analytics.** Gated on **D5** (spend) and the evaluation protocol.
 
-Status: **binding, written before implementation.** Revision **2.11**, 13 Oct 2026.
+Status: **binding, written before implementation.** Revision **2.12**, 13 Oct 2026.
 Owner: Khaitan Aarnesh (Lead Developer).
 Predecessors: `WAVE-01-ACCEPTANCE.md`, `WAVE-02-ACCEPTANCE.md`, `WAVE-03-ACCEPTANCE.md`.
 
@@ -72,6 +72,8 @@ profile provisioning — the former MR-B, now last). The Clerk-first MR-B → MR
 schema, the `edgewise_worker` role only, replay work fail-closed until MR-C, MR-A's own payload sources
 registered in the sweep, and an explicit `analyst_kind` for the system actor — are in §2.2, and MR-A's
 complete executable DDL is §17. Change log is §16.
+
+Revision **2.12** is MR-C's first commit, written after MR-A merged (`main` = `a4eaf73`, head `0017_explanation_layer`). It records five decisions approved on 13 Oct 2026 (§2.3) — **B21** for the dataset-case contract, run inputs **pinned at creation** with **every case explained at its own cutoff**, development-only analyst provisioning, a dataset manifest digest, and CLV served as unavailable — corrects the record's own run-case DDL, which forced every case onto the run's cutoff, and adds MR-C's executable DDL as §18.
 
 The narrative plan at `docs/design/phases/WAVE-04-explanation-identity-and-evaluation.md` is working
 material and is **not committed**. Anything a merge request is judged against is here, before the code.
@@ -207,6 +209,28 @@ have. Each was decided by the team before MR-A's code, and each is binding:
 | 5 | §6's `analysts` required `clerk_user_id NOT NULL`, so a system actor would need a **fake Clerk identifier** | **Internal identity is explicit**: `analyst_kind` is `system` or `human`; `clerk_user_id` is nullable and unique when present; a CHECK requires `system → clerk_user_id IS NULL` and `human → clerk_user_id IS NOT NULL`; exactly one stable system analyst is seeded, identified by `system_key = 'system'`. MR-E provisions human analysts idempotently from Clerk `user_…` identifiers (§6.0) |
 
 ---
+
+### 2.3 The decisions revision 2.12 records
+
+Approved 13 Oct 2026 (reported by Aarnesh), before MR-C's code, after comparing the record with the
+merged contract and auth code:
+
+| # | Conflict | Decision |
+| --- | --- | --- |
+| 1 | The contract's dataset case was `{discrepancy_id, label}`; `eval_cases` requires IN-04's `reference`, `rationale`, `evidence_ref`, `labelled_at`, `labeller_id`, `case_version` | **B21**: the contract's case carries the IN-04 fields; `discrepancy_id` stays the stable case key (`case_key = discrepancy_id`). OpenAPI, fixtures, readers, frontend types, rendering and contract tests move together |
+| 2 | `BacktestRequest` is `{dataset_id, note}`; a run needs inputs, a cutoff and method references | **Derive from the frozen dataset and pin at creation.** Each case keeps **its own historical cutoff** — its discrepancy's `detected_at`. The run-level `cutoff_at` is the latest included case's, **for provenance only**. Every replay explanation uses the **case** cutoff, never the run's, so later evidence cannot reach an earlier case. Detector, threshold and metric method references, and each pinned derivation's transform version, are persisted at creation; nothing resolves "current" methods later. An unfrozen or empty dataset, or a case without a sealed session and a complete derivation, is refused (PROC-06) |
+| 3 | `requested_by`, `created_by` and `labeller_id` reference `analysts`, and no human analyst exists before MR-E | A **development-only** command provisions separate, immutable **`dev:`** human analysts matching the disabled-auth development principals, including a privileged demo identity. The request's principal resolves to `analysts.clerk_user_id`; no row means 403. `AUTH_MODE=required` stays fail-closed (501 with no verifier); no Clerk, JWKS or browser auth. These rows are never promoted to Clerk identities: Clerk users are separate rows in MR-E |
+| 4 | The contract's `EvalDataset.manifest_digest` has no column | **`eval_datasets.manifest_sha256`**, computed when the dataset is frozen over its cases in deterministic order, exposed as `sha256:<hex>` like every other reference in the system |
+| 5 | The contract's analytics carry `clv`, which the record never defines | **`clv` is served unavailable with its reason** — the contract's `Figure` already represents an unavailable figure with a reason, so no shape change is needed. Never zero, never fabricated |
+
+**And one correction the second decision exposed in the record itself.** Through 2.11
+`run_case_inputs` declared `FOREIGN KEY (run_id, cutoff_at) REFERENCES backtest_runs (id, cutoff_at)`
+next to `FOREIGN KEY (evidence_snapshot_id, cutoff_at)` and the binding's job-cutoff agreement — so
+every case's snapshot had to carry the **run's** cutoff, which is exactly the later-evidence leak
+decision 2 forbids. A case input now carries **its own `cutoff_at`** (equal to its snapshot's, and so
+to its job's) and **`run_cutoff_at`** keyed to the run, with `CHECK (cutoff_at <= run_cutoff_at)`.
+Path `102` is restated accordingly. `explanation_jobs` already allowed this: MR-A's
+`CHECK (run_cutoff_at IS NULL OR cutoff_at <= run_cutoff_at)` never required equality.
 
 ## 3 Gates
 
@@ -1900,22 +1924,32 @@ verifier configured.
 CREATE TABLE backtest_runs (
   id              bigserial PRIMARY KEY,
   requested_by    bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
+  dataset_id      bigint NOT NULL,
+  dataset_frozen  boolean NOT NULL DEFAULT true CHECK (dataset_frozen),
   state           text NOT NULL CHECK (state IN
                     ('queued','running','completed','partial','failed','aborted')),
   is_completed    boolean GENERATED ALWAYS AS (state = 'completed') STORED,
   is_terminal     boolean GENERATED ALWAYS AS
                     (state IN ('completed','partial','failed','aborted')) STORED,
-  -- a queued or aborted run may be garbage-collected only if it is EXPLICITLY disposable
   disposable      boolean NOT NULL DEFAULT false,
   requested_at    timestamptz NOT NULL,
+  -- run-level provenance only: the latest included case's detection time. Every case is
+  -- explained at ITS OWN cutoff (run_case_inputs.cutoff_at), never at this one.
   cutoff_at       timestamptz NOT NULL,
   settled_at      timestamptz,
-  detector_method text NOT NULL,
-  threshold_ref   text NOT NULL,
-  metric_method   text NOT NULL,
+  detector_method text NOT NULL CHECK (btrim(detector_method) <> ''),
+  threshold_ref   text NOT NULL CHECK (btrim(threshold_ref) <> ''),
+  metric_method   text NOT NULL CHECK (btrim(metric_method) <> ''),
+  note            text,
+  failure_reason  text,
   UNIQUE (id, cutoff_at),
   UNIQUE (id, is_completed),
-  CHECK (is_terminal = (settled_at IS NOT NULL))
+  UNIQUE (id, dataset_id),
+  FOREIGN KEY (dataset_id, dataset_frozen)
+    REFERENCES eval_datasets (id, is_frozen) ON DELETE RESTRICT,
+  CONSTRAINT backtest_runs_settled_iff_terminal CHECK (is_terminal = (settled_at IS NOT NULL)),
+  CONSTRAINT backtest_runs_failure_reason_only_when_failed
+    CHECK (failure_reason IS NULL OR state IN ('failed','aborted'))
 );
 
 -- the manifest is MUTABLE while a run is queued and FROZEN once final: mechanism class 3,
@@ -1931,20 +1965,20 @@ CREATE TABLE run_input_manifests (
 );
 
 CREATE TABLE run_input_sessions (
-  run_id        bigint NOT NULL REFERENCES run_input_manifests(run_id) ON DELETE RESTRICT,
-  session_id    bigint NOT NULL,
-  derivation_id bigint NOT NULL,
-  is_sealed     boolean NOT NULL CHECK (is_sealed),
-  is_complete   boolean NOT NULL CHECK (is_complete),
+  run_id            bigint NOT NULL REFERENCES run_input_manifests(run_id) ON DELETE RESTRICT,
+  session_id        bigint NOT NULL,
+  derivation_id     bigint NOT NULL,
+  -- the derivation's transform version, pinned into the manifest at creation
+  transform_version int    NOT NULL,
+  is_sealed         boolean NOT NULL CHECK (is_sealed),
+  is_complete       boolean NOT NULL CHECK (is_complete),
   PRIMARY KEY (run_id, session_id, derivation_id),
   FOREIGN KEY (derivation_id, session_id)
     REFERENCES session_derivations (id, session_id) ON DELETE RESTRICT,
-  -- the derivation must be COMPLETE
   FOREIGN KEY (derivation_id, is_complete)
     REFERENCES session_derivations (id, is_complete) ON DELETE RESTRICT,
-  -- and the SESSION must be SEALED. Revision 1.0 omitted this, so a complete derivation of a
-  -- still-active session could be pinned -- and a live derivation of an active session is exactly
-  -- what Wave 2's `mode = 'live'` produces, so the gap was reachable, not theoretical.
+  FOREIGN KEY (derivation_id, transform_version)
+    REFERENCES session_derivations (id, transform_version) ON DELETE RESTRICT,
   FOREIGN KEY (session_id, is_sealed)
     REFERENCES collection_sessions (id, is_sealed) ON DELETE RESTRICT
 );
@@ -1964,21 +1998,27 @@ class 3: a close-gated trigger, not a composite foreign key. A key on `(run_id, 
 that it survive finalisation unchanged.
 
 ```sql
-CREATE FUNCTION membership_frozen() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION membership_frozen() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
 DECLARE r bigint; f boolean;
 BEGIN
   r := CASE WHEN TG_OP = 'DELETE' THEN OLD.run_id ELSE NEW.run_id END;
   SELECT is_final INTO f FROM run_input_manifests WHERE run_id = r FOR SHARE;
   IF f THEN
-    RAISE EXCEPTION 'manifest % is final: membership may not change', r;
+    RAISE EXCEPTION 'manifest % is final: membership may not change', r
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
-  -- a row MOVED between manifests must satisfy both sides
-  IF TG_OP = 'UPDATE' AND OLD.run_id <> NEW.run_id THEN
-    SELECT is_final INTO f FROM run_input_manifests WHERE run_id = OLD.run_id FOR SHARE;
-    IF f THEN RAISE EXCEPTION 'manifest % is final', OLD.run_id; END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.run_id <> NEW.run_id THEN
+      SELECT is_final INTO f FROM run_input_manifests WHERE run_id = OLD.run_id FOR SHARE;
+      IF f THEN
+        RAISE EXCEPTION 'manifest % is final', OLD.run_id
+          USING ERRCODE = 'object_not_in_prerequisite_state';
+      END IF;
+    END IF;
   END IF;
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
-END $$;
+END $fn$;
 CREATE TRIGGER trg_membership_frozen BEFORE INSERT OR UPDATE OR DELETE ON run_input_sessions
   FOR EACH ROW EXECUTE FUNCTION membership_frozen();
 ```
@@ -2059,30 +2099,30 @@ rest of the replay layer resolves against:
 ```sql
 CREATE TABLE run_case_inputs (
   run_id               bigint NOT NULL,
+  dataset_id           bigint NOT NULL,
   case_key             text   NOT NULL,
   evidence_snapshot_id bigint NOT NULL,
+  -- THE CASE'S OWN cutoff: its discrepancy's detection time. Revision 2.12 replaces 2.10's
+  -- key to the RUN's cutoff, which forced every case onto the latest case's cutoff.
   cutoff_at            timestamptz NOT NULL,
+  run_cutoff_at        timestamptz NOT NULL,
   explanation_job_id   bigint NOT NULL,
   epoch                bigint NOT NULL,
   bound_at             timestamptz NOT NULL,
   PRIMARY KEY (run_id, case_key),
-  -- the identity a result must resolve against, in full
   UNIQUE (run_id, case_key, explanation_job_id, evidence_snapshot_id),
-  -- one case per job within a run
   UNIQUE (run_id, explanation_job_id),
-  FOREIGN KEY (run_id, cutoff_at)
-    REFERENCES backtest_runs (id, cutoff_at) ON DELETE RESTRICT,
-  -- the job BELONGS TO THIS RUN
+  FOREIGN KEY (run_id, dataset_id) REFERENCES backtest_runs (id, dataset_id) ON DELETE RESTRICT,
+  FOREIGN KEY (dataset_id, case_key) REFERENCES eval_cases (dataset_id, case_key) ON DELETE RESTRICT,
+  FOREIGN KEY (run_id, run_cutoff_at) REFERENCES backtest_runs (id, cutoff_at) ON DELETE RESTRICT,
   FOREIGN KEY (explanation_job_id, run_id)
     REFERENCES explanation_jobs (id, run_id) ON DELETE RESTRICT,
-  -- the job's BOUND snapshot IS the case snapshot
   FOREIGN KEY (explanation_job_id, evidence_snapshot_id)
     REFERENCES explanation_job_evidence (job_id, evidence_snapshot_id) ON DELETE RESTRICT,
-  -- and that snapshot carries the RUN's cutoff
   FOREIGN KEY (evidence_snapshot_id, cutoff_at)
     REFERENCES evidence_snapshots (id, cutoff_at) ON DELETE RESTRICT,
-  -- which epoch bound this case: provenance, and the column the fence reads
-  FOREIGN KEY (run_id, epoch) REFERENCES run_leases (run_id, epoch) ON DELETE RESTRICT
+  FOREIGN KEY (run_id, epoch) REFERENCES run_leases (run_id, epoch) ON DELETE RESTRICT,
+  CONSTRAINT run_case_inputs_within_run_cutoff CHECK (cutoff_at <= run_cutoff_at)
 );
 
 CREATE TABLE run_case_results (
@@ -2091,10 +2131,11 @@ CREATE TABLE run_case_results (
   explanation_job_id   bigint NOT NULL,
   evidence_snapshot_id bigint NOT NULL,
   epoch                bigint NOT NULL,
-  outcome_class        text NOT NULL,
+  outcome_class        text   NOT NULL CHECK (outcome_class IN
+                         ('information_driven','liquidity_driven','stale_pricing','unresolved',
+                          'deferred','failed')),
   computed_at          timestamptz NOT NULL,
   PRIMARY KEY (run_id, case_key),
-  -- a result exists only for a case/job/snapshot triple that was actually BOUND
   FOREIGN KEY (run_id, case_key, explanation_job_id, evidence_snapshot_id)
     REFERENCES run_case_inputs (run_id, case_key, explanation_job_id, evidence_snapshot_id)
     ON DELETE RESTRICT,
@@ -2135,17 +2176,23 @@ table a run worker writes — `run_case_inputs`, `run_case_results`, `backtest_r
 run-scoped rows of `explanation_jobs`:
 
 ```sql
-CREATE FUNCTION fence_current_lease() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION fence_current_lease() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
 DECLARE cur bigint;
 BEGIN
+  IF NEW.run_id IS NULL THEN RETURN NEW; END IF;      -- a live job is not run-fenced
   SELECT epoch INTO cur FROM run_leases
-    WHERE run_id = NEW.run_id AND superseded_at IS NULL FOR SHARE;   -- under the lease's lock
-  IF cur IS NULL THEN RAISE EXCEPTION 'run % holds no current lease', NEW.run_id; END IF;
+    WHERE run_id = NEW.run_id AND superseded_at IS NULL FOR SHARE;
+  IF cur IS NULL THEN
+    RAISE EXCEPTION 'run % holds no current lease', NEW.run_id
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
   IF NEW.epoch <> cur THEN
-    RAISE EXCEPTION 'stale lease epoch % for run % (current %)', NEW.epoch, NEW.run_id, cur;
+    RAISE EXCEPTION 'stale lease epoch % for run % (current %)', NEW.epoch, NEW.run_id, cur
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   RETURN NEW;
-END $$;
+END $fn$;
 ```
 
 The `FOR SHARE` is the whole mechanism: Build Plan §11 warns that an epoch "does not help at all if the
@@ -2165,24 +2212,27 @@ settlement and the job's own state transition** do not carry a run at all, and a
 lease could still insert an attempt and call Groq. The fence has to reach the lease **through the job**:
 
 ```sql
-CREATE FUNCTION fence_through_job() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION fence_through_job() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
 DECLARE j_run bigint; j_epoch bigint; cur bigint; jid bigint;
 BEGIN
   IF TG_TABLE_NAME = 'budget_reservation_settlements' THEN
     SELECT v.job_id INTO jid FROM budget_reservations v WHERE v.id = NEW.reservation_id;
+  ELSIF TG_TABLE_NAME = 'explanation_jobs' THEN
+    jid := OLD.id;
   ELSE
     jid := NEW.job_id;
   END IF;
   SELECT run_id, epoch INTO j_run, j_epoch FROM explanation_jobs WHERE id = jid;
-  IF j_run IS NULL THEN RETURN NEW; END IF;              -- a live job is not run-fenced
+  IF j_run IS NULL THEN RETURN NEW; END IF;
   SELECT epoch INTO cur FROM run_leases
     WHERE run_id = j_run AND superseded_at IS NULL FOR SHARE;
   IF cur IS NULL OR j_epoch <> cur THEN
     RAISE EXCEPTION 'job % bound to run % epoch %, current lease % (%)',
-      jid, j_run, j_epoch, cur, TG_TABLE_NAME;
+      jid, j_run, j_epoch, cur, TG_TABLE_NAME USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   RETURN NEW;
-END $$;
+END $fn$;
 ```
 
 The trigger is the **epoch** half and runs on every write, including those made by the procedures below.
@@ -2220,29 +2270,27 @@ stored anywhere.
 
 ```sql
 CREATE FUNCTION acquire_run_lease(p_run bigint, p_label text, p_ttl interval)
-RETURNS text LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path = pg_catalog, public AS $$
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
 DECLARE tok bytea; nxt bigint; st text;
 BEGIN
-  SELECT state INTO st FROM backtest_runs WHERE id = p_run FOR UPDATE;
-  IF st IS NULL THEN RAISE EXCEPTION 'no such run %', p_run; END IF;
-  -- A LEASE EXISTS TO DO *RUNNING* WORK. Revision 2.3 locked the run and checked nothing, so a
-  -- completed, failed or aborted run could be leased and then written to -- defeating 7.1's
-  -- terminal freeze by the side door.
+  SELECT state INTO st FROM backtest_runs WHERE id = p_run FOR UPDATE;            -- 1. run
+  IF st IS NULL THEN RAISE EXCEPTION 'no such run %', p_run USING ERRCODE = 'no_data_found'; END IF;
   IF st <> 'running' THEN
-    RAISE EXCEPTION 'run % is %, not running: no lease may be acquired', p_run, st;
+    RAISE EXCEPTION 'run % is %, not running: no lease may be acquired', p_run, st
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
-  UPDATE run_leases SET superseded_at = now()
+  UPDATE run_leases SET superseded_at = now()                                      -- 3. lease
     WHERE run_id = p_run AND superseded_at IS NULL AND expires_at <= now();
   IF EXISTS (SELECT 1 FROM run_leases WHERE run_id = p_run AND superseded_at IS NULL) THEN
-    RAISE EXCEPTION 'run % already has a live lease', p_run;
+    RAISE EXCEPTION 'run % already has a live lease', p_run
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
-  SELECT coalesce(max(epoch),0) + 1 INTO nxt FROM run_leases WHERE run_id = p_run;
+  SELECT coalesce(max(epoch), 0) + 1 INTO nxt FROM run_leases WHERE run_id = p_run;
   tok := gen_random_bytes(32);
   INSERT INTO run_leases (run_id, epoch, owner_label, capability_sha256, acquired_at, expires_at)
   VALUES (p_run, nxt, p_label, sha256(tok), now(), now() + p_ttl);
   RETURN encode(tok, 'hex');      -- the ONLY time the raw token leaves the database
-END $$;
+END $fn$;
 ```
 
 `owner_label` is **operational display only** — a human-readable hostname or process tag. It is not
@@ -2381,49 +2429,49 @@ running -> completed | partial | failed    only with NO current lease
 ```
 
 ```sql
-CREATE FUNCTION run_lifecycle() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION run_lifecycle() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
 DECLARE final_ok boolean; held bigint;
 BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD.is_terminal AND OLD.state <> 'aborted' THEN
-      RAISE EXCEPTION 'terminal run % may not be deleted', OLD.id;
+      RAISE EXCEPTION 'terminal run % may not be deleted', OLD.id
+        USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
-    IF NOT OLD.disposable THEN RAISE EXCEPTION 'run % is not disposable', OLD.id; END IF;
+    IF NOT OLD.disposable THEN
+      RAISE EXCEPTION 'run % is not disposable', OLD.id
+        USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
     RETURN OLD;
   END IF;
   IF OLD.is_terminal THEN
-    RAISE EXCEPTION 'run % is terminal (%) and may not be updated', OLD.id, OLD.state;
+    RAISE EXCEPTION 'run % is terminal (%) and may not be updated', OLD.id, OLD.state
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   IF NEW.state <> OLD.state THEN
     IF NOT ((OLD.state, NEW.state) IN (('queued','running'), ('queued','aborted'),
             ('running','completed'), ('running','partial'), ('running','failed'))) THEN
-      RAISE EXCEPTION 'illegal run transition % -> %', OLD.state, NEW.state;
+      RAISE EXCEPTION 'illegal run transition % -> %', OLD.state, NEW.state
+        USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
     IF NEW.state IN ('running','completed','partial','failed') THEN
       SELECT is_final INTO final_ok FROM run_input_manifests WHERE run_id = NEW.id FOR SHARE;
       IF final_ok IS NOT TRUE THEN
-        RAISE EXCEPTION 'run % cannot enter % without a final input manifest', NEW.id, NEW.state;
+        RAISE EXCEPTION 'run % cannot enter % without a final input manifest', NEW.id, NEW.state
+          USING ERRCODE = 'object_not_in_prerequisite_state';
       END IF;
     END IF;
-    -- A TERMINAL RUN MAY NOT STILL HOLD A LEASE. Revision 2.8 added "a lease not superseded" to
-    -- the sweep's liveness gate (8.2) with nothing superseding it on the terminal path, so a
-    -- completed run blocked artifact cleanup for ever. This makes supersede-then-transition an
-    -- ENFORCED order rather than a convention inside one procedure.
-    --
-    -- The predicate is the PLAIN column. `NEW.is_terminal` would be DEAD CODE: a STORED
-    -- generated column is computed AFTER the BEFORE trigger runs, so NEW holds NULL for it.
-    -- The first draft of this guard used NEW.is_terminal and silently did nothing.
     IF NEW.state IN ('completed','partial','failed','aborted') THEN
       SELECT epoch INTO held FROM run_leases
         WHERE run_id = NEW.id AND superseded_at IS NULL FOR UPDATE;
       IF held IS NOT NULL THEN
         RAISE EXCEPTION 'run % still holds lease epoch %: supersede it before terminalizing',
-          NEW.id, held;
+          NEW.id, held USING ERRCODE = 'object_not_in_prerequisite_state';
       END IF;
     END IF;
   END IF;
   RETURN NEW;
-END $$;
+END $fn$;
 CREATE TRIGGER trg_run_lifecycle BEFORE UPDATE OR DELETE ON backtest_runs
   FOR EACH ROW EXECUTE FUNCTION run_lifecycle();
 ```
@@ -2442,49 +2490,52 @@ supersede it**, under the lease's own lock, in the same transaction as the trans
 `terminalize_run`, and like every other spend-or-state procedure it is capability-guarded (§7.1a):
 
 ```sql
-CREATE FUNCTION terminalize_run(p_run bigint, p_capability text, p_state text)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+CREATE FUNCTION terminalize_run(p_run bigint, p_capability text, p_state text, p_reason text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
 DECLARE cur_epoch bigint; cur_hash bytea; final_ok boolean; unsettled int; st text;
 BEGIN
   IF p_state NOT IN ('completed','partial','failed') THEN
-    RAISE EXCEPTION 'terminalize_run handles completed/partial/failed, not %', p_state;
+    RAISE EXCEPTION 'terminalize_run handles completed/partial/failed, not %', p_state
+      USING ERRCODE = 'invalid_parameter_value';
   END IF;
-  -- THE GLOBAL LOCK ORDER, declared in 7.1b and the same in every procedure and trigger:
-  --     backtest_runs -> run_input_manifests -> run_leases
-  -- Revision 2.9 took the lease first and the run second, which is the reverse of
-  -- acquire_run_lease -- a reproducible deadlock against concurrent recovery.
   SELECT state INTO st FROM backtest_runs WHERE id = p_run FOR UPDATE;              -- 1. run
-  IF st IS NULL THEN RAISE EXCEPTION 'no such run %', p_run; END IF;
-  IF st <> 'running' THEN RAISE EXCEPTION 'run % is %, not running', p_run, st; END IF;
+  IF st IS NULL THEN RAISE EXCEPTION 'no such run %', p_run USING ERRCODE = 'no_data_found'; END IF;
+  IF st <> 'running' THEN
+    RAISE EXCEPTION 'run % is %, not running', p_run, st
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
   SELECT is_final INTO final_ok                                                     -- 2. manifest
     FROM run_input_manifests WHERE run_id = p_run FOR SHARE;
-  IF final_ok IS NOT TRUE THEN RAISE EXCEPTION 'run % has no final input manifest', p_run; END IF;
+  IF final_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'run % has no final input manifest', p_run
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
   SELECT epoch, capability_sha256 INTO cur_epoch, cur_hash FROM run_leases           -- 3. lease
     WHERE run_id = p_run AND superseded_at IS NULL FOR UPDATE;
-  IF cur_epoch IS NULL THEN RAISE EXCEPTION 'run % holds no current lease', p_run; END IF;
-  IF p_capability IS NULL OR sha256(decode(p_capability,'hex')) <> cur_hash THEN
-    RAISE EXCEPTION 'capability does not match the current lease on run %', p_run;
+  IF cur_epoch IS NULL THEN
+    RAISE EXCEPTION 'run % holds no current lease', p_run
+      USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF p_state = 'completed' THEN                              -- PROC-02
-    -- `i.run_id = p_run` is NOT optional. Revision 2.9 omitted it, so the count was taken
-    -- across EVERY run: one unfinished case anywhere refused completion everywhere, and the
-    -- message still interpolated p_run, which is what hid it from the probe.
+  IF p_capability IS NULL OR p_capability !~ '^[0-9a-f]{64}$'
+     OR sha256(decode(p_capability, 'hex')) <> cur_hash THEN
+    RAISE EXCEPTION 'capability does not match the current lease on run %', p_run
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_state = 'completed' THEN                              -- PROC-02, scoped to THIS run
     SELECT count(*) INTO unsettled FROM run_case_inputs i
       WHERE i.run_id = p_run
         AND NOT EXISTS (SELECT 1 FROM run_case_results r
                          WHERE r.run_id = i.run_id AND r.case_key = i.case_key);
     IF unsettled > 0 THEN
       RAISE EXCEPTION 'run % has % unsettled case(s): it may be partial, not completed',
-        p_run, unsettled;
+        p_run, unsettled USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
   END IF;
-  -- 4. SUPERSEDE THE LEASE FIRST. From here the fence refuses every run-worker write, because
-  --    there is no current lease to match -- so the window between the two UPDATEs is closed
-  --    in the safe direction rather than the dangerous one.
-  UPDATE run_leases SET superseded_at = now() WHERE run_id = p_run AND epoch = cur_epoch;
-  -- 5. TRANSITION THE RUN
-  UPDATE backtest_runs SET state = p_state, settled_at = now() WHERE id = p_run;
-END $$;
+  UPDATE run_leases SET superseded_at = now() WHERE run_id = p_run AND epoch = cur_epoch;  -- 4.
+  UPDATE backtest_runs SET state = p_state, settled_at = now(),                             -- 5.
+    failure_reason = CASE WHEN p_state = 'failed' THEN coalesce(p_reason, 'failed') END
+   WHERE id = p_run;
+END $fn$;
 ```
 
 **Step order is deliberate.** Superseding before transitioning means the dangerous interval — a worker
@@ -2591,29 +2642,34 @@ compatibility — is checked **before** the run enters cost-incurring processing
 
 ```sql
 CREATE TABLE eval_datasets (
-  id        bigserial PRIMARY KEY,
-  slug      text NOT NULL UNIQUE,
-  state     text NOT NULL CHECK (state IN ('draft','frozen')),
-  is_frozen boolean GENERATED ALWAYS AS (state = 'frozen') STORED,
-  created_by bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
-  created_at timestamptz NOT NULL,
-  frozen_at  timestamptz,
-  case_method text NOT NULL,
+  id              bigserial PRIMARY KEY,
+  slug            text NOT NULL UNIQUE CHECK (btrim(slug) <> ''),
+  state           text NOT NULL CHECK (state IN ('draft','frozen')),
+  is_frozen       boolean GENERATED ALWAYS AS (state = 'frozen') STORED,
+  created_by      bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
+  created_at      timestamptz NOT NULL,
+  frozen_at       timestamptz,
+  manifest_sha256 bytea CHECK (octet_length(manifest_sha256) = 32),
+  case_method     text NOT NULL CHECK (btrim(case_method) <> ''),
   UNIQUE (id, is_frozen),
-  CHECK ((state = 'frozen') = (frozen_at IS NOT NULL))
+  CONSTRAINT eval_datasets_frozen_fields
+    CHECK ((state = 'frozen') = (frozen_at IS NOT NULL AND manifest_sha256 IS NOT NULL))
 );
 
 CREATE TABLE eval_cases (
-  dataset_id    bigint NOT NULL REFERENCES eval_datasets(id) ON DELETE RESTRICT,
-  case_key      text   NOT NULL,
-  reference     text   NOT NULL CHECK (reference IN
-                  ('information_driven','liquidity_driven','stale_pricing','unresolved','ambiguous')),
-  rationale     text   NOT NULL CHECK (btrim(rationale) <> ''),
-  evidence_ref  text   NOT NULL,
-  labelled_at   timestamptz NOT NULL,
-  labeller_id   bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
-  case_version  text   NOT NULL,
-  PRIMARY KEY (dataset_id, case_key)
+  dataset_id     bigint NOT NULL REFERENCES eval_datasets(id) ON DELETE RESTRICT,
+  case_key       text   NOT NULL,
+  discrepancy_id bigint NOT NULL REFERENCES discrepancies(id) ON DELETE RESTRICT,
+  reference      text   NOT NULL CHECK (reference IN
+                   ('information_driven','liquidity_driven','stale_pricing','unresolved','ambiguous')),
+  rationale      text   NOT NULL CHECK (btrim(rationale) <> ''),
+  evidence_ref   text   NOT NULL CHECK (btrim(evidence_ref) <> ''),
+  labelled_at    timestamptz NOT NULL,
+  labeller_id    bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
+  case_version   text   NOT NULL CHECK (btrim(case_version) <> ''),
+  PRIMARY KEY (dataset_id, case_key),
+  UNIQUE (dataset_id, discrepancy_id),
+  CONSTRAINT eval_cases_key_is_the_discrepancy CHECK (case_key = discrepancy_id::text)
 );
 ```
 
@@ -2844,7 +2900,7 @@ Wave 3 ended at path **73**.
 | `99` | supersede an already superseded lease | TRIGGER | no |
 | `100` | write a `backtest_results` row under an epoch that is **not the current lease** | TRIGGER (fence under the lease lock) | **yes** |
 | `101` | a `backtest_results` row with a zero or absent denominator and a non-null value | CONSTRAINT | no |
-| `102` | a `run_case_inputs` row whose snapshot cutoff differs from its run's | CONSTRAINT (paired composite FK) | no |
+| `102` | a `run_case_inputs` row whose case cutoff is after its run's cutoff, or whose snapshot carries a cutoff other than the case's (revision 2.12: each case keeps its own cutoff) | CONSTRAINT (CHECK and paired composite FK) | no |
 | `103` | an `explanation_attempt_results` row for an attempt that does not exist | CONSTRAINT (composite FK) | no |
 | `104` | a **second** result for one attempt | CONSTRAINT (primary key) | no |
 | `105` | a `budget_reservations` row whose amount disagrees with its attempt's reserved estimate | CONSTRAINT (composite FK) | no |
@@ -2951,9 +3007,12 @@ Wave 3 ended at path **73**.
 | `206` | an `analysts` row whose `analyst_kind` disagrees with its identity: a `system` analyst with a `clerk_user_id` or without a `system_key`, a `human` one without a `clerk_user_id` or with a `system_key` | CONSTRAINT | no |
 | `207` | UPDATE of an analyst's identity (`analyst_kind`, `system_key`, `clerk_user_id`, `created_at`), or DELETE of any analyst | TRIGGER | no |
 | `208` | an `explanation_jobs` row **created** in a state other than `queued`, or with a non-zero `retry_count` | TRIGGER | no |
-| `209` | any binding, transition, attempt, settlement or commit on a **run-scoped** job before MR-C's lease authority exists — whatever capability is offered | PROCEDURE (fail-closed `assert_capability`) | no |
+| `209` | any binding, transition, attempt, settlement or commit on a **run-scoped** job without the current lease's capability — before MR-C, with any capability at all | PROCEDURE (`assert_capability`) | no |
+| `210` | an `eval_cases` row whose `case_key` is not its `discrepancy_id` | CONSTRAINT | no |
+| `211` | a `backtest_runs` row for a dataset that is not frozen | CONSTRAINT (composite FK on `is_frozen`) | no |
+| `212` | freezing a dataset whose case count differs from the count the caller was shown, or freezing twice | PROCEDURE (under the dataset's lock) | **yes** |
 
-Paths `206`–`209` are added by revision 2.11, and `88`–`90` move with `analysts` into MR-A (§2.2).
+Paths `210`–`212` are added by revision 2.12. Paths `206`–`209` are added by revision 2.11, and `88`–`90` move with `analysts` into MR-A (§2.2).
 
 `explanation_jobs`, `backtest_runs` and `eval_datasets` each become a state machine in the registry — so
 **the meta-test driver extended in Wave 3 must gain three more drivers**, and the omission test from
@@ -3064,6 +3123,9 @@ Wave 3 (E-13) is what proves each is really registered. Criterion **D-5**.
 | **C-8** | Every metric reports **numerator, denominator and method version**; an uncomputable metric is **unavailable with its reason**, never zero; with no completed runs, trends still display | OUT-03 tests including the zero-denominator and no-runs cases |
 | **C-9** | `ambiguous` and `unresolved` are distinct reference values, and EVAL-04's rate uses the stated numerator and denominator | metric test |
 | **C-10** | **No claim of calibrated significance, final accuracy or PERF-06 compliance** (§3.3) | a lint over code, tests, reports and dashboard strings |
+| **C-21** | **Every case is explained at its own cutoff**, never the run's: a case input's cutoff equals its snapshot's and its job's, and is at or before the run's provenance cutoff (path `102`, revision 2.12) | an earlier case bound at its own cutoff accepted beside a later case in the same run; a case snapshot at the run cutoff refused; evidence available between the two cutoffs absent from the earlier case |
+| **C-22** | **B21 and the dataset digest**: a case carries the IN-04 fields keyed by its discrepancy; freezing digests the ordered cases into `manifest_sha256`, exposed as `sha256:<hex>`; a stale case count or a second freeze is refused (paths `210`–`212`) | contract fixtures and tests, the digest recomputation, the refusals |
+| **C-23** | **Runs are pinned at creation** from the frozen dataset — sessions, derivations, transform versions and method references — and the development-only `dev:` analysts let the core routes run before Clerk without weakening `AUTH_MODE=required` (path `211`) | the creation test, the unfrozen-dataset refusal, and the 501-with-no-verifier re-assertion |
 
 ### Track D — integration and exit
 
@@ -3074,6 +3136,7 @@ Wave 3 (E-13) is what proves each is really registered. Criterion **D-5**.
 | **D-3** | **Exactly five** operations still answer `501` (§8.1), in both directions | lint |
 | **D-4** | Replay reproducibility: the same manifest, dataset and configuration produce the same classifications and the same metric values | end-to-end test on fixtures |
 | **D-5** | The Wave 3 meta-test driver gains drivers for `explanation_jobs`, `backtest_runs` and `eval_datasets`, and the omission test proves each is registered | meta-test run plus the omission case |
+| **B21-1** | **B21** is recorded in `DECISIONS.md` and the dataset-case contract carries the IN-04 fields in OpenAPI, fixtures, readers, frontend types and rendering in one MR | `check_contract.py` asserts the fields |
 | **D-6** | Every path in §9 has a rejection test **paired with its acceptance case**, each asserting which constraint fired; every lock-guarded path has a race test | the suite |
 | **B20-1** | **B20** is recorded in `DECISIONS.md` with the provider, model, request contract, the no-tools rule and the removed configuration; Build Plan §05/§06/§14/§26 are listed as controlled cleanup, not silently diverged from | `DECISIONS.md` entry plus a Build Plan §25 change-register row |
 | **B10-1** | The **B10** design is recorded: stages, the adjudication condition, and what "multi-agent" will mean when approved | `DECISIONS.md` |
@@ -3431,7 +3494,7 @@ of the gate's contract.
 | MR | Taken | Branch | Contents | Criteria |
 | --- | --- | --- | --- | --- |
 | **MR-A** | **1st** | `feat/wave4-explanation-pipeline` | MR-A's requirement IDs registered (§11); **`0017_explanation_layer`** as written in §17 — the `edgewise_worker` role, **`analysts` with `analyst_kind` and the one seeded system analyst** (§6.0), `budget_ledger`, jobs with `run_id` **unconstrained**, the transition matrix, attempts, the evidence layer, `explanation_job_evidence`, `explanations`, `explanation_evidence`, `llm_prices`, `explanation_request_packets`, `llm_response_artifacts`, `explanation_attempt_results`, `budget_daily_usage`, `budget_reservations`, `budget_reservation_settlements`; the `bind_job_evidence`, `begin_attempt`, `settle_attempt`, `commit_explanation`, transition and reclaim procedures with **replay work fail-closed**; MR-A's three payload sources registered in the existing sweep (§8.2); the Groq client behind `EDGEWISE_LLM_ENABLED=false`; the strict-schema request and validator; the two-ledger reservation and the reclaimer; `.env.example`; **B19** and **B20** records; **B10** record; **G5a** after D5; paths `74`–`83`, `88`–`90`, `92`–`96`, `103`–`111`, `124`–`130`, `138`–`143`, `150`–`155`, `160`–`192`, `206`–`209` | **A-1 to A-27** (including **A-8b**, **A-8c**), **A-31 to A-42**, **A-49**, **A-50**, **B-7**, **B10-1**, **B10-2**, **B20-1**, **D-1** |
-| **MR-C** | **2nd** | `feat/wave4-evaluation-and-analytics` | the **evaluation migration** (runs, leases, manifests, run inputs, case inputs, **`run_case_results`**, results, datasets, cases) **plus the four additions of §2.1**, the **shared lease fence**, the **fence-through-job spend guard** under **capability authority** (replacing MR-A's fail-closed `assert_capability` body), and the **run-lifecycle, manifest-freeze and membership-freeze triggers**; the runner; the 9 implemented operations; analytics; paths `84`–`87`, `97`–`102`, `112`–`123`, `131`–`137`, `144`–`149`, `156`–`159`, `199`–`205`; the **lease-capability procedures**, the **`edgewise_owner` role and three-role grants** and the **definer hardening** | **C-1 to C-20**, **C-1b**, **A-24b**, **A-28**, **A-29**, **A-30**, **A-47**, **A-48** |
+| **MR-C** | **2nd** | `feat/wave4-evaluation-and-analytics` | the **evaluation migration** (runs, leases, manifests, run inputs, case inputs, **`run_case_results`**, results, datasets, cases) **plus the four additions of §2.1**, the **shared lease fence**, the **fence-through-job spend guard** under **capability authority** (replacing MR-A's fail-closed `assert_capability` body), and the **run-lifecycle, manifest-freeze and membership-freeze triggers**; the runner; the 9 implemented operations; analytics; paths `84`–`87`, `97`–`102`, `112`–`123`, `131`–`137`, `144`–`149`, `156`–`159`, `199`–`205`; the **lease-capability procedures**, the **`edgewise_owner` role and three-role grants** and the **definer hardening** | **C-1 to C-23**, **C-1b**, **A-24b**, **A-28**, **A-29**, **A-30**, **A-47**, **A-48**, **B21-1** |
 | **MR-D** | **3rd** | `chore/wave4-integration-exit` | **cross-worker enforcement of one in-flight explanation (B20 concurrency 1), deferred from MR-A**; replay reproducibility, the `501` boundary lint, the three meta-test drivers, **the payload-store lifecycle (§8.2) beyond MR-A's three sources: the five-source restore inventory, the widened liveness gate, the reference-column meta-test and the extended restore drill — including the `poll_attempt_results.response_payload_ref` repair, which is a Wave 2 defect**, paths `193`–`198`; exit evidence, level promotions, lessons | **D-2 to D-8**, **A-43 to A-46**, **G-1** |
 | **MR-E** | **4th** | `feat/wave4-identity-boundary` | Clerk JWKS verifier, algorithm/issuer/audience allowlists, idempotent **human**-analyst provisioning from Clerk `user_…` identifiers into §6.0's table, frontend integration, privileged checks; no change to MR-A's system actor | **B-1 to B-6**, **B-8** |
 
@@ -3495,8 +3558,8 @@ Wave 4 is complete when, on the merge commit of MR-D:
     tables, columns, constraints, indexes, triggers, function bodies and settings, grants and the seeded
     rows — is compared with a database migrated to `0017_explanation_layer`. Every `CREATE TABLE` and
     complete `CREATE FUNCTION` for an MR-A object that appears in §4–§6 must equal its §17 text, so the
-    narrative and the executable form cannot drift apart. MR-C and MR-D extend §17 with their own
-    sections when they are branched.
+    narrative and the executable form cannot drift apart. **For MR-C (revision 2.12)** the same holds
+    for §18 against the branch-point head `0017_explanation_layer` and `0018_evaluation_layer`.
 12. **The key-resolution check passes**: every composite `REFERENCES tbl (cols)` in this record resolves
     to a `PRIMARY KEY` or `UNIQUE` declared on that table, or to a prior-wave key named in §2.1. Added
     after it found a four-column foreign key with no matching unique constraint.
@@ -3535,6 +3598,22 @@ A gate is not claimed without its evidence.
 ---
 
 ## 16 Change log
+
+**2.12 — 13 Oct 2026.** MR-C's first commit, after MR-A merged. Five decisions (§2.3), one DDL
+correction, and MR-C's executable DDL.
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | **B21**: dataset cases carry the IN-04 fields, keyed by their discrepancy | §2.3 (1), §7.3, §18.2, path `210`, C-22, B21-1 |
+| 2 | **Runs pinned at creation from the frozen dataset**, every case explained at **its own cutoff**; methods and transform versions persisted; PROC-06 refusals in the creation procedure | §2.3 (2), §7.1, §18.3, §18.9, C-21, C-23 |
+| 3 | **`run_case_inputs` corrected**: the case's own `cutoff_at` plus `run_cutoff_at` keyed to the run, `cutoff_at <= run_cutoff_at`; the 2.11 key forced every case onto the run's cutoff | §2.3, §7.1a, §18.5, path `102` |
+| 4 | **Development-only `dev:` analysts** for the disabled-auth principals; principal → `clerk_user_id`; `AUTH_MODE=required` unchanged | §2.3 (3), C-23 |
+| 5 | **`eval_datasets.manifest_sha256`**, digested at freeze over the ordered cases, exposed as `sha256:<hex>` | §2.3 (4), §18.2, path `212`, C-22 |
+| 6 | **`clv` unavailable with its reason** — the contract's `Figure` already allows it | §2.3 (5), §7.4 |
+| 7 | **`terminalize_run` takes a reason** for `failed`, recorded in `backtest_runs.failure_reason` (the contract's `BacktestDetail.failure_reason`); trigger functions that lock rows the worker cannot lock are `SECURITY DEFINER` with a pinned search path; `fence_current_lease` short-circuits a live job; `fence_through_job` also serves the `explanation_jobs` UPDATE sibling; `pgcrypto` supplies the 256 random bits | §18 |
+| 8 | **The three-role model lands**: `edgewise_owner` (NOLOGIN) owns every application table, view, sequence and function; `evaluate_feed_health` gains `pg_catalog` in its search path | §7.1a, §18.10 |
+
+---
 
 **2.11 — 13 Oct 2026.** A **delivery re-sequencing** decided by the team — core first, Clerk last — and
 the five decisions it forced, recorded before any MR-A code.
@@ -4864,4 +4943,863 @@ GRANT EXECUTE ON FUNCTION begin_attempt(bigint, text, text, text, bytea, text, i
 GRANT EXECUTE ON FUNCTION settle_attempt(bigint, int, text, text, bytea, int, text, int, int, int) TO edgewise_worker;
 GRANT EXECUTE ON FUNCTION reclaim_expired_reservations(timestamptz) TO edgewise_worker;
 GRANT EXECUTE ON FUNCTION commit_explanation(bigint, text, int, text, numeric, text, jsonb) TO edgewise_worker;
+```
+
+---
+
+## 18 MR-C — the executable DDL
+
+**Applied, not read**, as §17 is: the DDL-as-written gate applies every `sql` block below, in order, in
+one transaction, to a database migrated to `0017_explanation_layer`, and compares the catalog with
+`0018_evaluation_layer`'s. Probed against PostgreSQL 16 before this revision was committed: applied in
+one transaction, adding nine tables, and leaving every application table and non-extension function
+owned by `edgewise_owner`.
+
+### 18.1 Roles, the capability source, and the derivation completeness key
+
+```sql
+DO $do$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'edgewise_owner') THEN
+    CREATE ROLE edgewise_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+  END IF;
+END $do$;
+REVOKE CREATE ON SCHEMA public FROM PUBLIC, edgewise_app, edgewise_worker;
+CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA public;
+
+ALTER TABLE session_derivations
+  ADD COLUMN is_complete boolean GENERATED ALWAYS AS (state = 'complete') STORED;
+ALTER TABLE session_derivations
+  ADD CONSTRAINT session_derivations_id_is_complete_key UNIQUE (id, is_complete);
+```
+
+### 18.2 Evaluation datasets and their cases (B21: IN-04 fields; the discrepancy is the key)
+
+```sql
+CREATE TABLE eval_datasets (
+  id              bigserial PRIMARY KEY,
+  slug            text NOT NULL UNIQUE CHECK (btrim(slug) <> ''),
+  state           text NOT NULL CHECK (state IN ('draft','frozen')),
+  is_frozen       boolean GENERATED ALWAYS AS (state = 'frozen') STORED,
+  created_by      bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
+  created_at      timestamptz NOT NULL,
+  frozen_at       timestamptz,
+  manifest_sha256 bytea CHECK (octet_length(manifest_sha256) = 32),
+  case_method     text NOT NULL CHECK (btrim(case_method) <> ''),
+  UNIQUE (id, is_frozen),
+  CONSTRAINT eval_datasets_frozen_fields
+    CHECK ((state = 'frozen') = (frozen_at IS NOT NULL AND manifest_sha256 IS NOT NULL))
+);
+
+CREATE TABLE eval_cases (
+  dataset_id     bigint NOT NULL REFERENCES eval_datasets(id) ON DELETE RESTRICT,
+  case_key       text   NOT NULL,
+  discrepancy_id bigint NOT NULL REFERENCES discrepancies(id) ON DELETE RESTRICT,
+  reference      text   NOT NULL CHECK (reference IN
+                   ('information_driven','liquidity_driven','stale_pricing','unresolved','ambiguous')),
+  rationale      text   NOT NULL CHECK (btrim(rationale) <> ''),
+  evidence_ref   text   NOT NULL CHECK (btrim(evidence_ref) <> ''),
+  labelled_at    timestamptz NOT NULL,
+  labeller_id    bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
+  case_version   text   NOT NULL CHECK (btrim(case_version) <> ''),
+  PRIMARY KEY (dataset_id, case_key),
+  UNIQUE (dataset_id, discrepancy_id),
+  CONSTRAINT eval_cases_key_is_the_discrepancy CHECK (case_key = discrepancy_id::text)
+);
+
+-- draft -> frozen is one-way; a frozen dataset is immutable; only a draft may be deleted
+CREATE FUNCTION eval_dataset_lifecycle() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.state = 'frozen' THEN
+      RAISE EXCEPTION 'frozen dataset % may not be deleted', OLD.id
+        USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF OLD.state = 'frozen' THEN
+    RAISE EXCEPTION 'dataset % is frozen and may not be updated', OLD.id
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF NEW.state <> OLD.state AND NOT (OLD.state = 'draft' AND NEW.state = 'frozen') THEN
+    RAISE EXCEPTION 'illegal dataset transition % -> %', OLD.state, NEW.state
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF NEW.id <> OLD.id OR NEW.slug <> OLD.slug OR NEW.created_by <> OLD.created_by
+     OR NEW.created_at <> OLD.created_at OR NEW.case_method <> OLD.case_method THEN
+    RAISE EXCEPTION 'dataset % identity is immutable', OLD.id
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER trg_eval_dataset_lifecycle BEFORE UPDATE OR DELETE ON eval_datasets
+  FOR EACH ROW EXECUTE FUNCTION eval_dataset_lifecycle();
+
+-- the cases of a frozen dataset reject INSERT, UPDATE and DELETE, under the dataset's lock
+CREATE FUNCTION eval_cases_of_a_draft() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE did bigint; st text;
+BEGIN
+  IF TG_OP = 'DELETE' THEN did := OLD.dataset_id; ELSE did := NEW.dataset_id; END IF;
+  SELECT state INTO st FROM eval_datasets WHERE id = did FOR SHARE;
+  IF st = 'frozen' THEN
+    RAISE EXCEPTION 'dataset % is frozen: its cases may not change', did
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.dataset_id <> NEW.dataset_id THEN
+      SELECT state INTO st FROM eval_datasets WHERE id = OLD.dataset_id FOR SHARE;
+      IF st = 'frozen' THEN
+        RAISE EXCEPTION 'dataset % is frozen: its cases may not change', OLD.dataset_id
+          USING ERRCODE = 'object_not_in_prerequisite_state';
+      END IF;
+    END IF;
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER trg_eval_cases_of_a_draft BEFORE INSERT OR UPDATE OR DELETE ON eval_cases
+  FOR EACH ROW EXECUTE FUNCTION eval_cases_of_a_draft();
+```
+
+### 18.3 Runs: pinned at creation, with a final manifest and frozen membership
+
+```sql
+CREATE TABLE backtest_runs (
+  id              bigserial PRIMARY KEY,
+  requested_by    bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
+  dataset_id      bigint NOT NULL,
+  dataset_frozen  boolean NOT NULL DEFAULT true CHECK (dataset_frozen),
+  state           text NOT NULL CHECK (state IN
+                    ('queued','running','completed','partial','failed','aborted')),
+  is_completed    boolean GENERATED ALWAYS AS (state = 'completed') STORED,
+  is_terminal     boolean GENERATED ALWAYS AS
+                    (state IN ('completed','partial','failed','aborted')) STORED,
+  disposable      boolean NOT NULL DEFAULT false,
+  requested_at    timestamptz NOT NULL,
+  -- run-level provenance only: the latest included case's detection time. Every case is
+  -- explained at ITS OWN cutoff (run_case_inputs.cutoff_at), never at this one.
+  cutoff_at       timestamptz NOT NULL,
+  settled_at      timestamptz,
+  detector_method text NOT NULL CHECK (btrim(detector_method) <> ''),
+  threshold_ref   text NOT NULL CHECK (btrim(threshold_ref) <> ''),
+  metric_method   text NOT NULL CHECK (btrim(metric_method) <> ''),
+  note            text,
+  failure_reason  text,
+  UNIQUE (id, cutoff_at),
+  UNIQUE (id, is_completed),
+  UNIQUE (id, dataset_id),
+  FOREIGN KEY (dataset_id, dataset_frozen)
+    REFERENCES eval_datasets (id, is_frozen) ON DELETE RESTRICT,
+  CONSTRAINT backtest_runs_settled_iff_terminal CHECK (is_terminal = (settled_at IS NOT NULL)),
+  CONSTRAINT backtest_runs_failure_reason_only_when_failed
+    CHECK (failure_reason IS NULL OR state IN ('failed','aborted'))
+);
+
+CREATE TABLE run_input_manifests (
+  run_id          bigint PRIMARY KEY REFERENCES backtest_runs(id) ON DELETE RESTRICT,
+  is_final        boolean NOT NULL DEFAULT false,
+  frozen_at       timestamptz,
+  manifest_sha256 bytea CHECK (octet_length(manifest_sha256) = 32),
+  UNIQUE (run_id, is_final),
+  CONSTRAINT run_input_manifests_final_fields
+    CHECK (is_final = (frozen_at IS NOT NULL AND manifest_sha256 IS NOT NULL))
+);
+
+CREATE TABLE run_input_sessions (
+  run_id            bigint NOT NULL REFERENCES run_input_manifests(run_id) ON DELETE RESTRICT,
+  session_id        bigint NOT NULL,
+  derivation_id     bigint NOT NULL,
+  -- the derivation's transform version, pinned into the manifest at creation
+  transform_version int    NOT NULL,
+  is_sealed         boolean NOT NULL CHECK (is_sealed),
+  is_complete       boolean NOT NULL CHECK (is_complete),
+  PRIMARY KEY (run_id, session_id, derivation_id),
+  FOREIGN KEY (derivation_id, session_id)
+    REFERENCES session_derivations (id, session_id) ON DELETE RESTRICT,
+  FOREIGN KEY (derivation_id, is_complete)
+    REFERENCES session_derivations (id, is_complete) ON DELETE RESTRICT,
+  FOREIGN KEY (derivation_id, transform_version)
+    REFERENCES session_derivations (id, transform_version) ON DELETE RESTRICT,
+  FOREIGN KEY (session_id, is_sealed)
+    REFERENCES collection_sessions (id, is_sealed) ON DELETE RESTRICT
+);
+
+CREATE FUNCTION membership_frozen() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE r bigint; f boolean;
+BEGIN
+  r := CASE WHEN TG_OP = 'DELETE' THEN OLD.run_id ELSE NEW.run_id END;
+  SELECT is_final INTO f FROM run_input_manifests WHERE run_id = r FOR SHARE;
+  IF f THEN
+    RAISE EXCEPTION 'manifest % is final: membership may not change', r
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.run_id <> NEW.run_id THEN
+      SELECT is_final INTO f FROM run_input_manifests WHERE run_id = OLD.run_id FOR SHARE;
+      IF f THEN
+        RAISE EXCEPTION 'manifest % is final', OLD.run_id
+          USING ERRCODE = 'object_not_in_prerequisite_state';
+      END IF;
+    END IF;
+  END IF;
+  RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END $fn$;
+CREATE TRIGGER trg_membership_frozen BEFORE INSERT OR UPDATE OR DELETE ON run_input_sessions
+  FOR EACH ROW EXECUTE FUNCTION membership_frozen();
+
+-- once final: the hash, the freeze time and the run identity are immutable; never unfinalized
+CREATE FUNCTION manifest_frozen() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.is_final THEN
+      RAISE EXCEPTION 'manifest % is final and may not be deleted', OLD.run_id
+        USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF OLD.is_final THEN
+    RAISE EXCEPTION 'manifest % is final and may not be changed', OLD.run_id
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER trg_manifest_frozen BEFORE UPDATE OR DELETE ON run_input_manifests
+  FOR EACH ROW EXECUTE FUNCTION manifest_frozen();
+```
+
+### 18.4 Leases: append-only, one current per run
+
+```sql
+CREATE TABLE run_leases (
+  run_id        bigint NOT NULL REFERENCES backtest_runs(id) ON DELETE RESTRICT,
+  epoch         bigint NOT NULL CHECK (epoch >= 1),
+  owner_label   text   NOT NULL,
+  capability_sha256 bytea NOT NULL CHECK (octet_length(capability_sha256) = 32),
+  acquired_at   timestamptz NOT NULL,
+  expires_at    timestamptz NOT NULL,
+  superseded_at timestamptz,
+  PRIMARY KEY (run_id, epoch),
+  CHECK (expires_at > acquired_at),
+  CHECK (superseded_at IS NULL OR superseded_at >= acquired_at)
+);
+CREATE UNIQUE INDEX uq_current_run_lease ON run_leases (run_id) WHERE superseded_at IS NULL;
+
+CREATE FUNCTION run_lease_append_only() RETURNS trigger LANGUAGE plpgsql AS $fn$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'run_leases is append-only: DELETE is not permitted'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  IF OLD.superseded_at IS NOT NULL THEN
+    RAISE EXCEPTION 'lease %/% is already superseded', OLD.run_id, OLD.epoch
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  IF NEW.superseded_at IS NULL
+     OR (NEW.run_id, NEW.epoch, NEW.owner_label, NEW.capability_sha256, NEW.acquired_at,
+         NEW.expires_at)
+        IS DISTINCT FROM
+        (OLD.run_id, OLD.epoch, OLD.owner_label, OLD.capability_sha256, OLD.acquired_at,
+         OLD.expires_at) THEN
+    RAISE EXCEPTION 'a lease may only be superseded; its identity is immutable'
+      USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER trg_run_lease_append_only BEFORE UPDATE OR DELETE ON run_leases
+  FOR EACH ROW EXECUTE FUNCTION run_lease_append_only();
+
+CREATE FUNCTION run_lifecycle() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE final_ok boolean; held bigint;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF OLD.is_terminal AND OLD.state <> 'aborted' THEN
+      RAISE EXCEPTION 'terminal run % may not be deleted', OLD.id
+        USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
+    IF NOT OLD.disposable THEN
+      RAISE EXCEPTION 'run % is not disposable', OLD.id
+        USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF OLD.is_terminal THEN
+    RAISE EXCEPTION 'run % is terminal (%) and may not be updated', OLD.id, OLD.state
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF NEW.state <> OLD.state THEN
+    IF NOT ((OLD.state, NEW.state) IN (('queued','running'), ('queued','aborted'),
+            ('running','completed'), ('running','partial'), ('running','failed'))) THEN
+      RAISE EXCEPTION 'illegal run transition % -> %', OLD.state, NEW.state
+        USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
+    IF NEW.state IN ('running','completed','partial','failed') THEN
+      SELECT is_final INTO final_ok FROM run_input_manifests WHERE run_id = NEW.id FOR SHARE;
+      IF final_ok IS NOT TRUE THEN
+        RAISE EXCEPTION 'run % cannot enter % without a final input manifest', NEW.id, NEW.state
+          USING ERRCODE = 'object_not_in_prerequisite_state';
+      END IF;
+    END IF;
+    IF NEW.state IN ('completed','partial','failed','aborted') THEN
+      SELECT epoch INTO held FROM run_leases
+        WHERE run_id = NEW.id AND superseded_at IS NULL FOR UPDATE;
+      IF held IS NOT NULL THEN
+        RAISE EXCEPTION 'run % still holds lease epoch %: supersede it before terminalizing',
+          NEW.id, held USING ERRCODE = 'object_not_in_prerequisite_state';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER trg_run_lifecycle BEFORE UPDATE OR DELETE ON backtest_runs
+  FOR EACH ROW EXECUTE FUNCTION run_lifecycle();
+```
+
+### 18.5 Case inputs, case results and aggregate results
+
+```sql
+CREATE TABLE run_case_inputs (
+  run_id               bigint NOT NULL,
+  dataset_id           bigint NOT NULL,
+  case_key             text   NOT NULL,
+  evidence_snapshot_id bigint NOT NULL,
+  -- THE CASE'S OWN cutoff: its discrepancy's detection time. Revision 2.12 replaces 2.10's
+  -- key to the RUN's cutoff, which forced every case onto the latest case's cutoff.
+  cutoff_at            timestamptz NOT NULL,
+  run_cutoff_at        timestamptz NOT NULL,
+  explanation_job_id   bigint NOT NULL,
+  epoch                bigint NOT NULL,
+  bound_at             timestamptz NOT NULL,
+  PRIMARY KEY (run_id, case_key),
+  UNIQUE (run_id, case_key, explanation_job_id, evidence_snapshot_id),
+  UNIQUE (run_id, explanation_job_id),
+  FOREIGN KEY (run_id, dataset_id) REFERENCES backtest_runs (id, dataset_id) ON DELETE RESTRICT,
+  FOREIGN KEY (dataset_id, case_key) REFERENCES eval_cases (dataset_id, case_key) ON DELETE RESTRICT,
+  FOREIGN KEY (run_id, run_cutoff_at) REFERENCES backtest_runs (id, cutoff_at) ON DELETE RESTRICT,
+  FOREIGN KEY (explanation_job_id, run_id)
+    REFERENCES explanation_jobs (id, run_id) ON DELETE RESTRICT,
+  FOREIGN KEY (explanation_job_id, evidence_snapshot_id)
+    REFERENCES explanation_job_evidence (job_id, evidence_snapshot_id) ON DELETE RESTRICT,
+  FOREIGN KEY (evidence_snapshot_id, cutoff_at)
+    REFERENCES evidence_snapshots (id, cutoff_at) ON DELETE RESTRICT,
+  FOREIGN KEY (run_id, epoch) REFERENCES run_leases (run_id, epoch) ON DELETE RESTRICT,
+  CONSTRAINT run_case_inputs_within_run_cutoff CHECK (cutoff_at <= run_cutoff_at)
+);
+
+CREATE TABLE run_case_results (
+  run_id               bigint NOT NULL,
+  case_key             text   NOT NULL,
+  explanation_job_id   bigint NOT NULL,
+  evidence_snapshot_id bigint NOT NULL,
+  epoch                bigint NOT NULL,
+  outcome_class        text   NOT NULL CHECK (outcome_class IN
+                         ('information_driven','liquidity_driven','stale_pricing','unresolved',
+                          'deferred','failed')),
+  computed_at          timestamptz NOT NULL,
+  PRIMARY KEY (run_id, case_key),
+  FOREIGN KEY (run_id, case_key, explanation_job_id, evidence_snapshot_id)
+    REFERENCES run_case_inputs (run_id, case_key, explanation_job_id, evidence_snapshot_id)
+    ON DELETE RESTRICT,
+  FOREIGN KEY (run_id, epoch) REFERENCES run_leases (run_id, epoch) ON DELETE RESTRICT
+);
+
+CREATE TABLE backtest_results (
+  run_id         bigint NOT NULL,
+  metric         text   NOT NULL,
+  epoch          bigint NOT NULL,
+  numerator      numeric(18,6),
+  denominator    numeric(18,6),
+  value          numeric(18,6),
+  method_version text NOT NULL CHECK (btrim(method_version) <> ''),
+  computed_at    timestamptz NOT NULL,
+  PRIMARY KEY (run_id, metric),
+  FOREIGN KEY (run_id, epoch) REFERENCES run_leases (run_id, epoch) ON DELETE RESTRICT,
+  CONSTRAINT backtest_results_unavailable_when_no_denominator
+    CHECK ((coalesce(denominator, 0) = 0) = (value IS NULL))
+);
+
+CREATE TRIGGER trg_case_inputs_append_only BEFORE UPDATE OR DELETE ON run_case_inputs
+  FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER trg_case_results_append_only BEFORE UPDATE OR DELETE ON run_case_results
+  FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER trg_backtest_results_append_only BEFORE UPDATE OR DELETE ON backtest_results
+  FOR EACH ROW EXECUTE FUNCTION forbid_change();
+```
+
+### 18.6 The explanation layer joins the run layer: the two composite keys
+
+```sql
+ALTER TABLE explanation_jobs ADD CONSTRAINT explanation_jobs_run_cutoff_fkey
+  FOREIGN KEY (run_id, run_cutoff_at) REFERENCES backtest_runs (id, cutoff_at) ON DELETE RESTRICT;
+ALTER TABLE explanation_jobs ADD CONSTRAINT explanation_jobs_run_epoch_fkey
+  FOREIGN KEY (run_id, epoch) REFERENCES run_leases (run_id, epoch) ON DELETE RESTRICT;
+```
+
+### 18.7 The fences: every run-worker write, under the lease's lock
+
+```sql
+CREATE FUNCTION fence_current_lease() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE cur bigint;
+BEGIN
+  IF NEW.run_id IS NULL THEN RETURN NEW; END IF;      -- a live job is not run-fenced
+  SELECT epoch INTO cur FROM run_leases
+    WHERE run_id = NEW.run_id AND superseded_at IS NULL FOR SHARE;
+  IF cur IS NULL THEN
+    RAISE EXCEPTION 'run % holds no current lease', NEW.run_id
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF NEW.epoch <> cur THEN
+    RAISE EXCEPTION 'stale lease epoch % for run % (current %)', NEW.epoch, NEW.run_id, cur
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER trg_fence_case_inputs BEFORE INSERT ON run_case_inputs
+  FOR EACH ROW EXECUTE FUNCTION fence_current_lease();
+CREATE TRIGGER trg_fence_case_results BEFORE INSERT ON run_case_results
+  FOR EACH ROW EXECUTE FUNCTION fence_current_lease();
+CREATE TRIGGER trg_fence_backtest_results BEFORE INSERT ON backtest_results
+  FOR EACH ROW EXECUTE FUNCTION fence_current_lease();
+CREATE TRIGGER trg_fence_run_jobs BEFORE INSERT ON explanation_jobs
+  FOR EACH ROW EXECUTE FUNCTION fence_current_lease();
+
+CREATE FUNCTION fence_through_job() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE j_run bigint; j_epoch bigint; cur bigint; jid bigint;
+BEGIN
+  IF TG_TABLE_NAME = 'budget_reservation_settlements' THEN
+    SELECT v.job_id INTO jid FROM budget_reservations v WHERE v.id = NEW.reservation_id;
+  ELSIF TG_TABLE_NAME = 'explanation_jobs' THEN
+    jid := OLD.id;
+  ELSE
+    jid := NEW.job_id;
+  END IF;
+  SELECT run_id, epoch INTO j_run, j_epoch FROM explanation_jobs WHERE id = jid;
+  IF j_run IS NULL THEN RETURN NEW; END IF;
+  SELECT epoch INTO cur FROM run_leases
+    WHERE run_id = j_run AND superseded_at IS NULL FOR SHARE;
+  IF cur IS NULL OR j_epoch <> cur THEN
+    RAISE EXCEPTION 'job % bound to run % epoch %, current lease % (%)',
+      jid, j_run, j_epoch, cur, TG_TABLE_NAME USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER trg_fence_attempts BEFORE INSERT ON explanation_attempts
+  FOR EACH ROW EXECUTE FUNCTION fence_through_job();
+CREATE TRIGGER trg_fence_reservations BEFORE INSERT ON budget_reservations
+  FOR EACH ROW EXECUTE FUNCTION fence_through_job();
+CREATE TRIGGER trg_fence_attempt_results BEFORE INSERT ON explanation_attempt_results
+  FOR EACH ROW EXECUTE FUNCTION fence_through_job();
+CREATE TRIGGER trg_fence_settlements BEFORE INSERT ON budget_reservation_settlements
+  FOR EACH ROW EXECUTE FUNCTION fence_through_job();
+CREATE TRIGGER trg_fence_job_transition BEFORE UPDATE ON explanation_jobs
+  FOR EACH ROW EXECUTE FUNCTION fence_through_job();
+```
+
+### 18.8 Capability authority: 256 random bits, stored only as a digest
+
+```sql
+CREATE FUNCTION assert_run_capability(p_run bigint, p_capability text) RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE cur bigint; h bytea;
+BEGIN
+  SELECT epoch, capability_sha256 INTO cur, h FROM run_leases
+    WHERE run_id = p_run AND superseded_at IS NULL FOR SHARE;
+  IF cur IS NULL THEN
+    RAISE EXCEPTION 'run % holds no current lease', p_run
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_capability IS NULL OR p_capability !~ '^[0-9a-f]{64}$'
+     OR sha256(decode(p_capability, 'hex')) <> h THEN
+    RAISE EXCEPTION 'capability does not match the current lease on run %', p_run
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN cur;
+END $fn$;
+
+-- replaces MR-A's fail-closed body: a run-scoped job now needs the current lease's capability
+CREATE OR REPLACE FUNCTION assert_capability(p_job bigint, p_capability text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE r bigint; e bigint; present boolean; cur bigint;
+BEGIN
+  SELECT run_id, epoch, true INTO r, e, present FROM explanation_jobs WHERE id = p_job;
+  IF present IS NULL THEN
+    RAISE EXCEPTION 'no such job %', p_job USING ERRCODE = 'no_data_found';
+  END IF;
+  IF r IS NULL THEN RETURN; END IF;                 -- a live job is not run-fenced
+  cur := assert_run_capability(r, p_capability);
+  IF e <> cur THEN
+    RAISE EXCEPTION 'job % is bound to stale epoch % of run % (current %)', p_job, e, r, cur
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+END $fn$;
+
+CREATE FUNCTION acquire_run_lease(p_run bigint, p_label text, p_ttl interval)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE tok bytea; nxt bigint; st text;
+BEGIN
+  SELECT state INTO st FROM backtest_runs WHERE id = p_run FOR UPDATE;            -- 1. run
+  IF st IS NULL THEN RAISE EXCEPTION 'no such run %', p_run USING ERRCODE = 'no_data_found'; END IF;
+  IF st <> 'running' THEN
+    RAISE EXCEPTION 'run % is %, not running: no lease may be acquired', p_run, st
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  UPDATE run_leases SET superseded_at = now()                                      -- 3. lease
+    WHERE run_id = p_run AND superseded_at IS NULL AND expires_at <= now();
+  IF EXISTS (SELECT 1 FROM run_leases WHERE run_id = p_run AND superseded_at IS NULL) THEN
+    RAISE EXCEPTION 'run % already has a live lease', p_run
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  SELECT coalesce(max(epoch), 0) + 1 INTO nxt FROM run_leases WHERE run_id = p_run;
+  tok := gen_random_bytes(32);
+  INSERT INTO run_leases (run_id, epoch, owner_label, capability_sha256, acquired_at, expires_at)
+  VALUES (p_run, nxt, p_label, sha256(tok), now(), now() + p_ttl);
+  RETURN encode(tok, 'hex');      -- the ONLY time the raw token leaves the database
+END $fn$;
+
+CREATE FUNCTION terminalize_run(p_run bigint, p_capability text, p_state text, p_reason text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE cur_epoch bigint; cur_hash bytea; final_ok boolean; unsettled int; st text;
+BEGIN
+  IF p_state NOT IN ('completed','partial','failed') THEN
+    RAISE EXCEPTION 'terminalize_run handles completed/partial/failed, not %', p_state
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
+  SELECT state INTO st FROM backtest_runs WHERE id = p_run FOR UPDATE;              -- 1. run
+  IF st IS NULL THEN RAISE EXCEPTION 'no such run %', p_run USING ERRCODE = 'no_data_found'; END IF;
+  IF st <> 'running' THEN
+    RAISE EXCEPTION 'run % is %, not running', p_run, st
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  SELECT is_final INTO final_ok                                                     -- 2. manifest
+    FROM run_input_manifests WHERE run_id = p_run FOR SHARE;
+  IF final_ok IS NOT TRUE THEN
+    RAISE EXCEPTION 'run % has no final input manifest', p_run
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  SELECT epoch, capability_sha256 INTO cur_epoch, cur_hash FROM run_leases           -- 3. lease
+    WHERE run_id = p_run AND superseded_at IS NULL FOR UPDATE;
+  IF cur_epoch IS NULL THEN
+    RAISE EXCEPTION 'run % holds no current lease', p_run
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_capability IS NULL OR p_capability !~ '^[0-9a-f]{64}$'
+     OR sha256(decode(p_capability, 'hex')) <> cur_hash THEN
+    RAISE EXCEPTION 'capability does not match the current lease on run %', p_run
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_state = 'completed' THEN                              -- PROC-02, scoped to THIS run
+    SELECT count(*) INTO unsettled FROM run_case_inputs i
+      WHERE i.run_id = p_run
+        AND NOT EXISTS (SELECT 1 FROM run_case_results r
+                         WHERE r.run_id = i.run_id AND r.case_key = i.case_key);
+    IF unsettled > 0 THEN
+      RAISE EXCEPTION 'run % has % unsettled case(s): it may be partial, not completed',
+        p_run, unsettled USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
+  END IF;
+  UPDATE run_leases SET superseded_at = now() WHERE run_id = p_run AND epoch = cur_epoch;  -- 4.
+  UPDATE backtest_runs SET state = p_state, settled_at = now(),                             -- 5.
+    failure_reason = CASE WHEN p_state = 'failed' THEN coalesce(p_reason, 'failed') END
+   WHERE id = p_run;
+END $fn$;
+```
+
+### 18.9 Run, dataset and case procedures
+
+```sql
+-- PROC-06: validated and pinned at creation, before any cost-incurring work (decision 2.12/2)
+CREATE FUNCTION create_backtest_run(p_requested_by bigint, p_dataset bigint, p_note text,
+                                    p_detector_method text, p_threshold_ref text,
+                                    p_metric_method text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE st text; n int; bad text; cutoff timestamptz; rid bigint;
+BEGIN
+  SELECT state INTO st FROM eval_datasets WHERE id = p_dataset FOR SHARE;
+  IF st IS NULL THEN
+    RAISE EXCEPTION 'no such dataset %', p_dataset USING ERRCODE = 'no_data_found';
+  END IF;
+  IF st <> 'frozen' THEN
+    RAISE EXCEPTION 'dataset % is not frozen: a run needs a frozen dataset', p_dataset
+      USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT count(*) INTO n FROM eval_cases c WHERE c.dataset_id = p_dataset;
+  IF n = 0 THEN
+    RAISE EXCEPTION 'dataset % has no cases', p_dataset USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT c.case_key INTO bad FROM eval_cases c
+    JOIN discrepancies d ON d.id = c.discrepancy_id
+    JOIN detector_scopes s ON s.id = d.scope_id
+    JOIN session_derivations sd ON sd.id = s.derivation_id
+    JOIN collection_sessions cs ON cs.id = sd.session_id
+   WHERE c.dataset_id = p_dataset AND NOT (sd.state = 'complete' AND cs.is_sealed)
+   ORDER BY c.case_key LIMIT 1;
+  IF bad IS NOT NULL THEN
+    RAISE EXCEPTION 'case % has no sealed session with a complete derivation', bad
+      USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT max(d.detected_at) INTO cutoff FROM eval_cases c
+    JOIN discrepancies d ON d.id = c.discrepancy_id WHERE c.dataset_id = p_dataset;
+  INSERT INTO backtest_runs (requested_by, dataset_id, state, requested_at, cutoff_at,
+    detector_method, threshold_ref, metric_method, note)
+  VALUES (p_requested_by, p_dataset, 'queued', now(), cutoff, p_detector_method,
+    p_threshold_ref, p_metric_method, p_note)
+  RETURNING id INTO rid;
+  INSERT INTO run_input_manifests (run_id) VALUES (rid);
+  INSERT INTO run_input_sessions (run_id, session_id, derivation_id, transform_version,
+    is_sealed, is_complete)
+  SELECT DISTINCT rid, sd.session_id, sd.id, sd.transform_version, true, true
+    FROM eval_cases c JOIN discrepancies d ON d.id = c.discrepancy_id
+    JOIN detector_scopes s ON s.id = d.scope_id
+    JOIN session_derivations sd ON sd.id = s.derivation_id
+   WHERE c.dataset_id = p_dataset;
+  UPDATE run_input_manifests m SET is_final = true, frozen_at = now(),
+    manifest_sha256 = (SELECT sha256(convert_to(string_agg(
+        s.session_id::text || ':' || s.derivation_id::text || ':' || s.transform_version::text,
+        ',' ORDER BY s.session_id, s.derivation_id), 'UTF8'))
+      FROM run_input_sessions s WHERE s.run_id = m.run_id)
+  WHERE m.run_id = rid;
+  RETURN rid;
+END $fn$;
+
+CREATE FUNCTION start_backtest_run(p_run bigint) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+BEGIN
+  UPDATE backtest_runs SET state = 'running' WHERE id = p_run;
+  IF NOT FOUND THEN RAISE EXCEPTION 'no such run %', p_run USING ERRCODE = 'no_data_found'; END IF;
+END $fn$;
+
+CREATE FUNCTION create_eval_dataset(p_slug text, p_created_by bigint, p_case_method text,
+                                    p_cases jsonb)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE did bigint;
+BEGIN
+  IF jsonb_typeof(p_cases) IS DISTINCT FROM 'array' OR jsonb_array_length(p_cases) = 0 THEN
+    RAISE EXCEPTION 'a dataset is created with at least one case' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO eval_datasets (slug, state, created_by, created_at, case_method)
+  VALUES (p_slug, 'draft', p_created_by, now(), p_case_method) RETURNING id INTO did;
+  INSERT INTO eval_cases (dataset_id, case_key, discrepancy_id, reference, rationale,
+    evidence_ref, labelled_at, labeller_id, case_version)
+  SELECT did, c->>'discrepancy_id', (c->>'discrepancy_id')::bigint, c->>'reference',
+         c->>'rationale', c->>'evidence_ref', (c->>'labelled_at')::timestamptz, p_created_by,
+         c->>'case_version'
+    FROM jsonb_array_elements(p_cases) AS c;
+  RETURN did;
+END $fn$;
+
+-- freezing digests the deterministically ordered cases, under the dataset's lock
+CREATE FUNCTION freeze_eval_dataset(p_dataset bigint, p_expected_cases int)
+RETURNS bytea LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE st text; n int; digest bytea;
+BEGIN
+  SELECT state INTO st FROM eval_datasets WHERE id = p_dataset FOR UPDATE;
+  IF st IS NULL THEN
+    RAISE EXCEPTION 'no such dataset %', p_dataset USING ERRCODE = 'no_data_found';
+  END IF;
+  IF st = 'frozen' THEN
+    RAISE EXCEPTION 'dataset % is already frozen', p_dataset USING ERRCODE = 'unique_violation';
+  END IF;
+  SELECT count(*) INTO n FROM eval_cases c WHERE c.dataset_id = p_dataset;
+  IF n <> p_expected_cases THEN
+    RAISE EXCEPTION 'dataset % has % cases, not the % that were shown', p_dataset, n,
+      p_expected_cases USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT sha256(convert_to(string_agg(
+           c.case_key || ':' || c.reference || ':' || c.case_version || ':' || c.evidence_ref,
+           ',' ORDER BY c.discrepancy_id), 'UTF8'))
+    INTO digest FROM eval_cases c WHERE c.dataset_id = p_dataset;
+  UPDATE eval_datasets SET state = 'frozen', frozen_at = now(), manifest_sha256 = digest
+   WHERE id = p_dataset;
+  RETURN digest;
+END $fn$;
+
+-- a run-scoped job for one case, at THE CASE'S cutoff, under the current lease
+CREATE FUNCTION create_run_explanation_job(p_run bigint, p_capability text, p_case_key text,
+  p_system_budget text, p_account_budget text, p_prompt_ref text, p_model_ref text,
+  p_schema_ref text)
+RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE r record; c record; cur bigint; owner_of bigint; jid bigint;
+BEGIN
+  SELECT * INTO r FROM backtest_runs WHERE id = p_run;
+  IF r IS NULL THEN RAISE EXCEPTION 'no such run %', p_run USING ERRCODE = 'no_data_found'; END IF;
+  cur := assert_run_capability(p_run, p_capability);
+  SELECT d.episode_id, d.episode_revision, d.detected_at INTO c FROM eval_cases e
+    JOIN discrepancies d ON d.id = e.discrepancy_id
+   WHERE e.dataset_id = r.dataset_id AND e.case_key = p_case_key;
+  IF c IS NULL THEN
+    RAISE EXCEPTION 'case % is not in run %''s dataset', p_case_key, p_run
+      USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  SELECT account_id INTO owner_of FROM budget_ledger
+   WHERE budget_ref = p_account_budget AND scope = 'account';
+  IF owner_of IS DISTINCT FROM r.requested_by THEN
+    RAISE EXCEPTION 'account ledger % does not belong to the requesting analyst', p_account_budget
+      USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  INSERT INTO explanation_jobs (episode_id, episode_revision, requested_by, run_id, run_cutoff_at,
+    epoch, state, cutoff_at, system_budget_ref, account_budget_ref, prompt_ref, model_ref,
+    schema_ref, created_at)
+  VALUES (c.episode_id, c.episode_revision, r.requested_by, p_run, r.cutoff_at, cur, 'queued',
+    c.detected_at, p_system_budget, p_account_budget, p_prompt_ref, p_model_ref, p_schema_ref, now())
+  ON CONFLICT (episode_id, episode_revision, run_id) WHERE run_id IS NOT NULL DO NOTHING
+  RETURNING id INTO jid;
+  IF jid IS NULL THEN
+    SELECT id INTO jid FROM explanation_jobs
+     WHERE episode_id = c.episode_id AND episode_revision = c.episode_revision AND run_id = p_run;
+  END IF;
+  RETURN jid;
+END $fn$;
+
+-- the capability-bearing binding for a run-scoped job (MR-A's three-argument form stays for
+-- live jobs, and still refuses a run-scoped one: it offers no capability)
+CREATE FUNCTION bind_job_evidence(p_job bigint, p_snapshot bigint, p_packet bytea,
+                                  p_capability text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE snap_cutoff timestamptz; j record; pk record;
+BEGIN
+  PERFORM assert_capability(p_job, p_capability);
+  SELECT * INTO j FROM explanation_jobs WHERE id = p_job FOR UPDATE;
+  IF j.state <> 'queued' THEN
+    RAISE EXCEPTION 'job % is %, not queued: evidence binds before inference', p_job, j.state
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  IF EXISTS (SELECT 1 FROM explanation_job_evidence WHERE job_id = p_job) THEN
+    RAISE EXCEPTION 'job % is already bound', p_job
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  SELECT * INTO pk FROM explanation_request_packets WHERE packet_sha256 = p_packet;
+  IF pk IS NULL THEN
+    RAISE EXCEPTION 'packet is not registered' USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  IF (pk.prompt_ref, pk.schema_ref, pk.model_ref) IS DISTINCT FROM
+     (j.prompt_ref, j.schema_ref, j.model_ref) THEN
+    RAISE EXCEPTION 'packet references differ from job % references', p_job
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  SELECT cutoff_at INTO snap_cutoff FROM evidence_snapshots WHERE id = p_snapshot FOR UPDATE;
+  IF snap_cutoff IS NULL THEN RAISE EXCEPTION 'no such snapshot %', p_snapshot; END IF;
+  IF j.cutoff_at <> snap_cutoff THEN
+    RAISE EXCEPTION 'snapshot cutoff % <> job cutoff %', snap_cutoff, j.cutoff_at
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  UPDATE evidence_snapshots SET bound_at = coalesce(bound_at, now()) WHERE id = p_snapshot;
+  INSERT INTO explanation_job_evidence
+    (job_id, evidence_snapshot_id, cutoff_at, bound_at, packet_sha256)
+  VALUES (p_job, p_snapshot, j.cutoff_at, now(), p_packet);
+END $fn$;
+
+CREATE FUNCTION bind_case(p_run bigint, p_capability text, p_case_key text, p_job bigint)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE cur bigint; r record; b record;
+BEGIN
+  SELECT * INTO r FROM backtest_runs WHERE id = p_run;
+  cur := assert_run_capability(p_run, p_capability);
+  SELECT * INTO b FROM explanation_job_evidence WHERE job_id = p_job;
+  IF b IS NULL THEN
+    RAISE EXCEPTION 'job % has no bound evidence', p_job
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+  INSERT INTO run_case_inputs (run_id, dataset_id, case_key, evidence_snapshot_id, cutoff_at,
+    run_cutoff_at, explanation_job_id, epoch, bound_at)
+  VALUES (p_run, r.dataset_id, p_case_key, b.evidence_snapshot_id, b.cutoff_at, r.cutoff_at,
+    p_job, cur, now());
+END $fn$;
+
+CREATE FUNCTION record_case_result(p_run bigint, p_capability text, p_case_key text,
+                                   p_outcome_class text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE cur bigint; i record;
+BEGIN
+  cur := assert_run_capability(p_run, p_capability);
+  SELECT * INTO i FROM run_case_inputs WHERE run_id = p_run AND case_key = p_case_key;
+  IF i IS NULL THEN
+    RAISE EXCEPTION 'case % was never bound in run %', p_case_key, p_run
+      USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  INSERT INTO run_case_results (run_id, case_key, explanation_job_id, evidence_snapshot_id, epoch,
+    outcome_class, computed_at)
+  VALUES (p_run, p_case_key, i.explanation_job_id, i.evidence_snapshot_id, cur, p_outcome_class,
+    now());
+END $fn$;
+
+CREATE FUNCTION record_backtest_result(p_run bigint, p_capability text, p_metric text,
+  p_numerator numeric, p_denominator numeric, p_value numeric, p_method text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $fn$
+DECLARE cur bigint;
+BEGIN
+  cur := assert_run_capability(p_run, p_capability);
+  INSERT INTO backtest_results (run_id, metric, epoch, numerator, denominator, value,
+    method_version, computed_at)
+  VALUES (p_run, p_metric, cur, p_numerator, p_denominator, p_value, p_method, now());
+END $fn$;
+```
+
+### 18.10 Ownership and privileges: the three-role model (A-29)
+
+```sql
+-- Every application object moves to edgewise_owner (NOLOGIN), so no login role owns a table or a
+-- definer function. Alembic's bookkeeping table stays with the migration role.
+DO $do$
+DECLARE o record;
+BEGIN
+  FOR o IN SELECT c.relname, c.relkind FROM pg_class c
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','v','S')
+              AND c.relname <> 'alembic_version'
+              AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = c.oid AND d.deptype = 'a'
+                                AND c.relkind = 'S')
+  LOOP
+    EXECUTE format('ALTER %s public.%I OWNER TO edgewise_owner',
+      CASE o.relkind WHEN 'r' THEN 'TABLE' WHEN 'v' THEN 'VIEW' ELSE 'SEQUENCE' END, o.relname);
+  END LOOP;
+  FOR o IN SELECT p.oid::regprocedure AS sig FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace
+              AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+  LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO edgewise_owner', o.sig);
+  END LOOP;
+END $do$;
+ALTER FUNCTION evaluate_feed_health(bigint, timestamptz, int, int, int, text)
+  SET search_path = pg_catalog, public;
+
+REVOKE ALL ON eval_datasets, eval_cases, backtest_runs, run_input_manifests, run_input_sessions,
+  run_leases, run_case_inputs, run_case_results, backtest_results FROM edgewise_app, edgewise_worker;
+GRANT SELECT ON eval_datasets, eval_cases, backtest_runs, run_input_manifests, run_input_sessions,
+  run_case_inputs, run_case_results, backtest_results TO edgewise_app, edgewise_worker;
+-- the capability digest is unreadable; the rest of the lease is not
+GRANT SELECT (run_id, epoch, owner_label, acquired_at, expires_at, superseded_at)
+  ON run_leases TO edgewise_app, edgewise_worker;
+
+REVOKE ALL ON FUNCTION eval_cases_of_a_draft() FROM PUBLIC;
+REVOKE ALL ON FUNCTION membership_frozen() FROM PUBLIC;
+REVOKE ALL ON FUNCTION run_lifecycle() FROM PUBLIC;
+REVOKE ALL ON FUNCTION fence_current_lease() FROM PUBLIC;
+REVOKE ALL ON FUNCTION fence_through_job() FROM PUBLIC;
+REVOKE ALL ON FUNCTION assert_run_capability(bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION assert_capability(bigint, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION acquire_run_lease(bigint, text, interval) FROM PUBLIC;
+REVOKE ALL ON FUNCTION terminalize_run(bigint, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION create_backtest_run(bigint, bigint, text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION start_backtest_run(bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION create_eval_dataset(text, bigint, text, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION freeze_eval_dataset(bigint, int) FROM PUBLIC;
+REVOKE ALL ON FUNCTION create_run_explanation_job(bigint, text, text, text, text, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION bind_job_evidence(bigint, bigint, bytea, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION bind_case(bigint, text, text, bigint) FROM PUBLIC;
+REVOKE ALL ON FUNCTION record_case_result(bigint, text, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION record_backtest_result(bigint, text, text, numeric, numeric, numeric, text) FROM PUBLIC;
+-- the API creates datasets and runs; the worker runs them
+GRANT EXECUTE ON FUNCTION create_backtest_run(bigint, bigint, text, text, text, text) TO edgewise_app;
+GRANT EXECUTE ON FUNCTION create_eval_dataset(text, bigint, text, jsonb) TO edgewise_app;
+GRANT EXECUTE ON FUNCTION freeze_eval_dataset(bigint, int) TO edgewise_app;
+GRANT EXECUTE ON FUNCTION start_backtest_run(bigint) TO edgewise_worker;
+GRANT EXECUTE ON FUNCTION acquire_run_lease(bigint, text, interval) TO edgewise_worker;
+GRANT EXECUTE ON FUNCTION terminalize_run(bigint, text, text, text) TO edgewise_worker;
+GRANT EXECUTE ON FUNCTION create_run_explanation_job(bigint, text, text, text, text, text, text, text) TO edgewise_worker;
+GRANT EXECUTE ON FUNCTION bind_job_evidence(bigint, bigint, bytea, text) TO edgewise_worker;
+GRANT EXECUTE ON FUNCTION bind_case(bigint, text, text, bigint) TO edgewise_worker;
+GRANT EXECUTE ON FUNCTION record_case_result(bigint, text, text, text) TO edgewise_worker;
+GRANT EXECUTE ON FUNCTION record_backtest_result(bigint, text, text, numeric, numeric, numeric, text) TO edgewise_worker;
 ```
