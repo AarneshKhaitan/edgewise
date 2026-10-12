@@ -473,26 +473,29 @@ commit that creates it. Revision 2.5 had exactly that gap: after that transactio
 citation row could be inserted and the count would be silently wrong.
 
 ```sql
-CREATE FUNCTION reconcile_citations() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION reconcile_citations() RETURNS trigger LANGUAGE plpgsql AS $fn$
 DECLARE jid bigint; declared int; n int; lo int; hi int;
 BEGIN
-  jid := CASE WHEN TG_OP = 'DELETE' THEN OLD.job_id ELSE NEW.job_id END;
+  IF TG_OP = 'DELETE' THEN jid := OLD.job_id; ELSE jid := NEW.job_id; END IF;
   SELECT citation_count INTO declared FROM explanations WHERE job_id = jid;
   IF declared IS NULL THEN
-    RAISE EXCEPTION 'citations exist for job % with no committed explanation', jid;
+    RAISE EXCEPTION 'citations exist for job % with no committed explanation', jid
+      USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   SELECT count(*), coalesce(min(cited_ordinal),0), coalesce(max(cited_ordinal),0)
     INTO n, lo, hi FROM explanation_evidence WHERE job_id = jid;
   IF n <> declared THEN
-    RAISE EXCEPTION 'explanation % declares % citations but % rows exist', jid, declared, n;
+    RAISE EXCEPTION 'explanation % declares % citations but % rows exist', jid, declared, n
+      USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   -- CONTIGUITY. `cited_ordinal >= 1` with uniqueness permits {1, 3} at a count of 2, so the
   -- ordinals must be exactly 1..n, not merely distinct positive numbers.
   IF n > 0 AND (lo <> 1 OR hi <> n) THEN
-    RAISE EXCEPTION 'explanation % citation ordinals are not 1..% (min %, max %)', jid, n, lo, hi;
+    RAISE EXCEPTION 'explanation % citation ordinals are not 1..% (min %, max %)', jid, n, lo, hi
+      USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   RETURN NULL;
-END $$;
+END $fn$;
 
 CREATE CONSTRAINT TRIGGER trg_reconcile_on_explanation AFTER INSERT ON explanations
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reconcile_citations();
@@ -573,46 +576,60 @@ The matrix is **data**, so the meta-test can read it and the worker cannot disag
 the trigger adds on top:
 
 ```sql
-CREATE FUNCTION explanation_job_lifecycle() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION explanation_job_lifecycle() RETURNS trigger LANGUAGE plpgsql AS $fn$
 DECLARE has_ok boolean; is_retry boolean;
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.state <> 'queued' OR NEW.retry_count <> 0 THEN
+      RAISE EXCEPTION 'a job is created queued with retry_count 0 (got %, %)',
+        NEW.state, NEW.retry_count USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'DELETE' THEN
-    IF OLD.is_terminal THEN RAISE EXCEPTION 'terminal job % may not be deleted', OLD.id; END IF;
+    IF OLD.is_terminal THEN
+      RAISE EXCEPTION 'terminal job % may not be deleted', OLD.id
+        USING ERRCODE = 'object_not_in_prerequisite_state';
+    END IF;
     RETURN OLD;
   END IF;
   IF OLD.is_terminal THEN
-    RAISE EXCEPTION 'job % is terminal (%) and may not be updated', OLD.id, OLD.state;
+    RAISE EXCEPTION 'job % is terminal (%) and may not be updated', OLD.id, OLD.state
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   is_retry := (OLD.state = 'running' AND NEW.state = 'queued');
-  -- retry_count changes ONLY on running -> queued, and ONLY by exactly one. Revision 2.5 required
-  -- the increment on that transition but left the column free to move on any OTHER transition,
-  -- so a worker could reset it to zero on running -> failed and the bound would never bite.
+  -- retry_count changes ONLY on running -> queued, and ONLY by exactly one: a worker must not
+  -- reset it on running -> failed, or the bound would never bite.
   IF NEW.retry_count <> OLD.retry_count THEN
     IF NOT is_retry THEN
       RAISE EXCEPTION 'retry_count may change only on running -> queued (attempted % -> %)',
-        OLD.state, NEW.state;
+        OLD.state, NEW.state USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
     IF NEW.retry_count <> OLD.retry_count + 1 THEN
-      RAISE EXCEPTION 'retry_count must increase by exactly one';
+      RAISE EXCEPTION 'retry_count must increase by exactly one'
+        USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
   ELSIF is_retry THEN
-    RAISE EXCEPTION 'a retry must increment retry_count';
+    RAISE EXCEPTION 'a retry must increment retry_count'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   IF NEW.state <> OLD.state THEN
     IF NOT EXISTS (SELECT 1 FROM explanation_job_transitions
                     WHERE from_state = OLD.state AND to_state = NEW.state) THEN
-      RAISE EXCEPTION 'illegal job transition % -> %', OLD.state, NEW.state;
+      RAISE EXCEPTION 'illegal job transition % -> %', OLD.state, NEW.state
+        USING ERRCODE = 'object_not_in_prerequisite_state';
     END IF;
     IF NEW.state = 'done' THEN
       SELECT EXISTS (SELECT 1 FROM explanation_attempt_results
                       WHERE job_id = NEW.id AND is_ok) INTO has_ok;
       IF NOT has_ok THEN
-        RAISE EXCEPTION 'job % cannot be done without an ok attempt result', NEW.id;
+        RAISE EXCEPTION 'job % cannot be done without an ok attempt result', NEW.id
+          USING ERRCODE = 'object_not_in_prerequisite_state';
       END IF;
     END IF;
   END IF;
   RETURN NEW;
-END $$;
+END $fn$;
 ```
 
 **`done` requires both a validated attempt and a committed explanation**, and the two cannot be one
@@ -621,14 +638,15 @@ is `done`. So the BEFORE trigger requires the `ok` result, and a **deferred** co
 the explanation at commit:
 
 ```sql
-CREATE FUNCTION done_job_has_explanation() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION done_job_has_explanation() RETURNS trigger LANGUAGE plpgsql AS $fn$
 BEGIN
   IF NEW.state = 'done'
      AND NOT EXISTS (SELECT 1 FROM explanations WHERE job_id = NEW.id) THEN
-    RAISE EXCEPTION 'job % is done with no committed explanation', NEW.id;
+    RAISE EXCEPTION 'job % is done with no committed explanation', NEW.id
+      USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   RETURN NULL;
-END $$;
+END $fn$;
 
 CREATE CONSTRAINT TRIGGER trg_done_has_explanation AFTER UPDATE ON explanation_jobs
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION done_job_has_explanation();
@@ -1253,10 +1271,9 @@ budget already blown. Verified, on two live connections. The rows must be locked
 the state tested afterwards:
 
 ```sql
-CREATE FUNCTION no_reservation_under_fault() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION no_reservation_under_fault() RETURNS trigger LANGUAGE plpgsql AS $fn$
 DECLARE bad text;
 BEGIN
-  -- lock BOTH ledger rows with no predicate, in budget_ref order
   PERFORM 1 FROM budget_ledger
    WHERE budget_ref IN (NEW.system_budget_ref, NEW.account_budget_ref)
    ORDER BY budget_ref FOR SHARE;
@@ -1264,10 +1281,11 @@ BEGIN
    WHERE budget_ref IN (NEW.system_budget_ref, NEW.account_budget_ref)
      AND fault_state <> 'none' ORDER BY budget_ref LIMIT 1;
   IF bad IS NOT NULL THEN
-    RAISE EXCEPTION 'budget ledger % has an unreconciled fault: no reservation may be made', bad;
+    RAISE EXCEPTION 'budget ledger % has an unreconciled fault: no reservation may be made', bad
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   RETURN NEW;
-END $$;
+END $fn$;
 CREATE TRIGGER trg_no_reservation_under_fault BEFORE INSERT ON budget_reservations
   FOR EACH ROW EXECUTE FUNCTION no_reservation_under_fault();
 ```
@@ -1564,25 +1582,23 @@ CREATE TABLE evidence_snapshots (
 -- count disagrees with its membership is exactly the kind of quiet drift a frozen artifact must
 -- not have. Same device as `explanations.citation_count` (4.2a), and attached to BOTH sides for
 -- the same reason: a trigger on the parent alone guards only the commit that creates it.
-CREATE FUNCTION reconcile_item_count() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE FUNCTION reconcile_item_count() RETURNS trigger LANGUAGE plpgsql AS $fn$
 DECLARE sid bigint; declared int; n int;
 BEGIN
-  -- IF statements, never a CASE expression over TG_TABLE_NAME: PL/pgSQL plans an expression
-  -- whole, so `OLD.snapshot_id` would be resolved against evidence_snapshots, which has no such
-  -- column. That is the 2.4 finding, and the first draft of THIS function repeated it.
   IF TG_TABLE_NAME = 'evidence_snapshots' THEN
     IF TG_OP = 'DELETE' THEN sid := OLD.id; ELSE sid := NEW.id; END IF;
   ELSE
     IF TG_OP = 'DELETE' THEN sid := OLD.snapshot_id; ELSE sid := NEW.snapshot_id; END IF;
   END IF;
   SELECT item_count INTO declared FROM evidence_snapshots WHERE id = sid;
-  IF declared IS NULL THEN RETURN NULL; END IF;      -- the snapshot itself was deleted
+  IF declared IS NULL THEN RETURN NULL; END IF;
   SELECT count(*) INTO n FROM evidence_snapshot_items WHERE snapshot_id = sid;
   IF n <> declared THEN
-    RAISE EXCEPTION 'snapshot % declares % items but % rows exist', sid, declared, n;
+    RAISE EXCEPTION 'snapshot % declares % items but % rows exist', sid, declared, n
+      USING ERRCODE = 'integrity_constraint_violation';
   END IF;
   RETURN NULL;
-END $$;
+END $fn$;
 CREATE CONSTRAINT TRIGGER trg_item_count_snapshot
   AFTER INSERT OR UPDATE ON evidence_snapshots
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reconcile_item_count();
@@ -4445,6 +4461,8 @@ BEGIN
     RAISE EXCEPTION 'explanation % declares % citations but % rows exist', jid, declared, n
       USING ERRCODE = 'integrity_constraint_violation';
   END IF;
+  -- CONTIGUITY. `cited_ordinal >= 1` with uniqueness permits {1, 3} at a count of 2, so the
+  -- ordinals must be exactly 1..n, not merely distinct positive numbers.
   IF n > 0 AND (lo <> 1 OR hi <> n) THEN
     RAISE EXCEPTION 'explanation % citation ordinals are not 1..% (min %, max %)', jid, n, lo, hi
       USING ERRCODE = 'integrity_constraint_violation';
@@ -4483,6 +4501,8 @@ BEGIN
       USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
   is_retry := (OLD.state = 'running' AND NEW.state = 'queued');
+  -- retry_count changes ONLY on running -> queued, and ONLY by exactly one: a worker must not
+  -- reset it on running -> failed, or the bound would never bite.
   IF NEW.retry_count <> OLD.retry_count THEN
     IF NOT is_retry THEN
       RAISE EXCEPTION 'retry_count may change only on running -> queued (attempted % -> %)',

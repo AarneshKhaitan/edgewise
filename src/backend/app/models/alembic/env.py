@@ -15,10 +15,16 @@ def _url() -> str:
 
 def run_migrations_online() -> None:
     engine = create_engine(_url())
-    with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
-        with context.begin_transaction():
-            context.run_migrations()
+    try:
+        with engine.connect() as connection:
+            context.configure(connection=connection, target_metadata=target_metadata)
+            with context.begin_transaction():
+                context.run_migrations()
+    finally:
+        # Alembic's Engine otherwise retains an idle pooled connection.  Tests clone a migrated
+        # disposable database as a PostgreSQL template, which requires that template to have no
+        # active sessions.
+        engine.dispose()
 
 
 run_migrations_online()
