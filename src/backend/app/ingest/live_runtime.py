@@ -17,6 +17,7 @@ from app.ingest.capture_config import (
     validate_live_credentials,
 )
 from app.ingest.capture_worker import VenueRuntime
+from app.ingest.controlled_mapping import load_controlled_mapping
 from app.ingest.http_transport import AsyncHttpTransport
 from app.ingest.live_capture import run_concurrent_live_session
 from app.ingest.payload_store import PayloadStore
@@ -70,6 +71,7 @@ def _credential_environment(settings: Settings) -> Mapping[str, str]:
 
 
 def _provider_runtimes(database_url: str, config: CaptureConfig) -> tuple[VenueRuntime, ...]:
+    mapping = load_controlled_mapping(config.mapping_artefact) if config.mapping_artefact else None
     runtimes: list[VenueRuntime] = []
     with psycopg.connect(database_url, autocommit=True) as conn:
         for schedule in config.schedules:
@@ -83,8 +85,16 @@ def _provider_runtimes(database_url: str, config: CaptureConfig) -> tuple[VenueR
                     "configured provider/venue is not present in controlled DB scope"
                 )
             provider_id, venue_id = row
+            instruments: tuple[tuple[str, ...], ...] = ()
+            if mapping is not None and schedule.provider_slug in {"polymarket", "kalshi"}:
+                instruments = mapping.instruments(schedule.provider_slug)
+                if not instruments:
+                    raise CaptureConfigError("approved mapping lists no instruments for a venue")
             context = AdapterContext(
-                schedule.sport or "", schedule.competition or "", schedule.event_id
+                schedule.sport or "",
+                schedule.competition or "",
+                schedule.event_id,
+                instruments=instruments,
             )
             if schedule.provider_slug == "polymarket":
                 adapter = PolymarketAdapter()
@@ -114,5 +124,5 @@ def run_live_session(
         runtimes=runtimes,
         transport=transport,
         environ=_credential_environment(settings),
-        stop_requested=stop_requested,
+        stop_requested=stop_requested or (lambda: False),
     )

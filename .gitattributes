@@ -1,3 +1,7 @@
 * text=auto
 scripts/* text eol=lf
 *.sh text eol=lf
+# Hash-recorded controlled artefacts and evidence keep exact bytes on every checkout.
+config/wave2/*.json text eol=lf
+docs/testing/g1-measure-*.json text eol=lf
+docs/testing/wave2-live-session-*.json text eol=lf

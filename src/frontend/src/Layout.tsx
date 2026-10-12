@@ -1,15 +1,24 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useCurrentUser } from "./auth/AuthGate";
 
 // Until Wave 3 every discrepancy comes from published fixtures, not live venues (BR-08: demo and
 // cached data are labelled on screen). Switch off with VITE_DEMO_DATA=false when real data lands.
 export const DEMO_DATA = (import.meta.env.VITE_DEMO_DATA as string | undefined) !== "false";
 
+// Feed health stays fixture-backed in Wave 2, so its route keeps the label even when the
+// Postgres-backed feed and sessions run with VITE_DEMO_DATA=false.
+const FIXTURE_ONLY_ROUTES = ["/health"];
+
+export function showsDemoBanner(pathname: string, demoData: boolean = DEMO_DATA): boolean {
+  return demoData || FIXTURE_ONLY_ROUTES.some((route) => pathname.startsWith(route));
+}
+
 export function Layout() {
   const me = useCurrentUser();
+  const { pathname } = useLocation();
   return (
     <div className="app">
-      {DEMO_DATA && (
+      {showsDemoBanner(pathname) && (
         <p className="demo-banner" role="note" data-testid="demo-banner">
           Demonstration data: shown from published fixtures, not from live venues.
         </p>
