@@ -122,6 +122,36 @@ build passed; Linux shutdown 5 passed. Raw output:
 `C:\Users\HP\Desktop\sc3040\wave3-followup-check-20261012T045013.log`. No contract or UI surface
 changed. No live-provider call was made.
 
+## Rebased onto `main` before push (12 Oct 2026)
+
+Wave 2 reached `main` squashed (`d7affaf`, merged as `7622456`), so the Wave 2 commits under these
+branches were not in `main`'s history and every branch conflicted with it. Before the first push the
+Wave 3 commits were replayed onto `origin/main` with unchanged messages; no pushed or reviewed
+history was rewritten. Hashes cited **above** are the pre-rebase commits the earlier gates actually
+ran on. The rebuilt `chore/wave3-demo-exit` tree equals the pre-rebase follow-up tree plus exactly
+`main`'s own additions.
+
+| Branch | Base | Commits (old → new) |
+| --- | --- | --- |
+| MR-A `feat/wave3-episodes-and-contract` | `origin/main` | `e09a2c0`→`0aa95dd` · `a4d8200`→`dd9b6bc` · `0add9af`→`8f926fb` · `47d56ce`→`042b5ec` |
+| `fix/wave3-episode-outcome-closure` | MR-A | `3193b4e`→`6fd3f2a` · `544bfe0`→`a2f7814` |
+| MR-B `feat/wave3-feed-health` | MR-A | `492411f`→`5061a9c` · `460eca5`→`4973f13` · `18dc0f6`→`6e9a29d` · new `6cacc23` chains 0016 after 0015 and adds BR-05 (formerly `929cb91` in the integration branch) |
+| MR-C `feat/wave3-coverage-and-venue-decision` | `origin/main` | `93daffd`→`4011952` · `e2bb43c`→`4213879` |
+| MR-D `chore/wave3-demo-exit` | MR-B | merges MR-C (`89f82d3`) and the follow-up (`4dc9484`); `4ac05a2`→`558589c` · `2edd376`→`8642ed3` · `dbc9a34`→`0fcfed5` · `dfce584`→`83a8a6b` · `72f0730`→`5c0bc16` · `e62de57`→`727961d` · `015f139`→`f9a0b08` · `5cbfa6c`→`7f50645` · `645cebf`→`6e99ac7` |
+
+`main` at `7622456` fails the gate on its own: an unused import in `g1_probe.py` (lint), six
+fixtures missing from `x-fixtures` (contract) and `JobBadge.tsx` importing types that do not
+exist (build). `fix/main-gate-baseline` (`d9563c2`, `50296e0`, `dab01d8`) removes the three and
+merges first.
+
+Gate on the expected final `main` — this branch at `6e99ac7` merged with `fix/main-gate-baseline`
+(local trial merge, not pushed): `bash scripts/check --with-services --with-linux-shutdown` →
+**`ALL CHECKS RAN AND PASSED`**, exit 0 — ruff passed, 181 files formatted; backend **1045 passed**;
+contract ok (34 states); frontend 54 passed; production build passed; Linux shutdown 5 passed. Raw
+output: `C:\Users\HP\Desktop\sc3040\wave3-final-main-check-20261012T135523.log`. Not a CI pipeline.
+After the last merge, `git diff 6e99ac7 origin/main` should show only the three main fixes and
+this note.
+
 ## What remains before Wave 3 can be called complete (§15)
 
 1. Peer review and Kelvin's approval of MR-A, MR-B, MR-C, then MR-D; real merges in the order in
