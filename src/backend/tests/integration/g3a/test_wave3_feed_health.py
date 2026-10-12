@@ -15,7 +15,7 @@ from tests.support.db import connect
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("MON-01", "VAL-02", level="foundation"),
+    pytest.mark.req("MON-01", "BR-05", "VAL-02", level="foundation"),
 ]
 
 POLICY = Path(__file__).resolve().parents[5] / "config" / "wave3" / "health-policy-v1.json"
