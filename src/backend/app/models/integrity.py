@@ -36,6 +36,7 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "poll_attempt_results": frozenset({"SELECT", "INSERT"}),
     "poll_responses": frozenset({"SELECT", "INSERT"}),
     "providers": frozenset({"SELECT"}),  # configuration, not application data
+    "venues": frozenset({"SELECT"}),  # B1-controlled configuration, not application data
 }
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 
@@ -87,6 +88,22 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         "DELETE": (
             Guard(Mechanism.CONSTRAINT, "ON DELETE RESTRICT from poll_attempts"),
             Guard(Mechanism.PRIVILEGE, "the application role has no DELETE", ("22c",)),
+        ),
+    },
+    "venues": {
+        "INSERT": (
+            Guard(Mechanism.PRIVILEGE, "venue scope is seeded only with B1/B13 evidence", ("22d",)),
+        ),
+        "UPDATE": (
+            Guard(
+                Mechanism.PRIVILEGE,
+                "venue identity and failure domain are controlled configuration",
+                ("22d",),
+            ),
+        ),
+        "DELETE": (
+            Guard(Mechanism.CONSTRAINT, "ON DELETE RESTRICT from poll_attempts"),
+            Guard(Mechanism.PRIVILEGE, "venue configuration is not deleted by the app", ("22d",)),
         ),
     },
     "poll_attempts": {
@@ -181,6 +198,9 @@ PATHS: dict[str, PathSpec] = {
         PathSpec("22b", "UPDATE providers.slug", (Mechanism.TRIGGER,)),
         PathSpec(
             "22c", "INSERT/UPDATE/DELETE providers as the application role", (Mechanism.PRIVILEGE,)
+        ),
+        PathSpec(
+            "22d", "INSERT/UPDATE/DELETE venues as the application role", (Mechanism.PRIVILEGE,)
         ),
     )
 }

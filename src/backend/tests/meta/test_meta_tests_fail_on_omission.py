@@ -38,13 +38,17 @@ TABLES = {
     "poll_attempts",
     "poll_attempt_results",
     "poll_responses",
+    "venues",
     "alembic_version",
 }
 
 
 def _live() -> LiveSchema:
     """A schema consistent with the registry, built from the registry's own claims."""
-    live = LiveSchema(tables=set(TABLES), referenced_by_fk={"providers", "collection_sessions"})
+    live = LiveSchema(
+        tables=set(TABLES),
+        referenced_by_fk={"providers", "venues", "collection_sessions"},
+    )
     for table in GUARDED:
         live.own_constraints[table] = {"c", "f", "u"}
         ops = frozenset({"INSERT", "UPDATE", "DELETE"})

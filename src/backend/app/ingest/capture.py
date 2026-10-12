@@ -19,6 +19,10 @@ from app.core.logging import REDACTED, redact
 from app.ingest.payload_store import PayloadStore
 
 
+class AttemptCeilingExceeded(RuntimeError):
+    """A session has exhausted the B13 attempt ceiling."""
+
+
 def redact_url(url: str) -> str:
     """Redact sensitive query parameters, keeping everything else byte-identical.
 
@@ -61,6 +65,40 @@ def digest_request(
     return hashlib.sha256(blob.encode("utf-8")).digest()
 
 
+def create_attempt(
+    conn: psycopg.Connection,
+    *,
+    session_id: int,
+    provider_id: int,
+    venue_id: int,
+    requested_at: datetime,
+    request_digest: bytes,
+    max_attempts_per_session: int,
+) -> int:
+    """Serialize claims on the session row before enforcing its configured attempt ceiling."""
+    if max_attempts_per_session <= 0:
+        raise ValueError("max_attempts_per_session must be positive")
+    with conn.transaction():
+        session = conn.execute(
+            "SELECT state FROM collection_sessions WHERE id = %s FOR UPDATE", (session_id,)
+        ).fetchone()
+        if session is None or session[0] != "active":
+            raise ValueError("attempt creation requires an active session")
+        attempts = conn.execute(
+            "SELECT count(*) FROM poll_attempts WHERE session_id = %s", (session_id,)
+        ).fetchone()[0]
+        if attempts >= max_attempts_per_session:
+            raise AttemptCeilingExceeded(
+                f"session {session_id} reached its {max_attempts_per_session}-attempt ceiling"
+            )
+        return conn.execute(
+            "INSERT INTO poll_attempts "
+            "(session_id, provider_id, venue_id, requested_at, request_digest) "
+            "VALUES (%s, %s, %s, %s, %s) RETURNING id",
+            (session_id, provider_id, venue_id, requested_at, request_digest),
+        ).fetchone()[0]
+
+
 def record_response(
     conn: psycopg.Connection,
     store: PayloadStore,
@@ -80,7 +118,17 @@ def record_response(
     """
     stored = store.put(body)  # 1. bytes, before any database write
     return conn.execute(  # 2. the row, inside the caller's transaction
-        "INSERT INTO poll_responses (attempt_id, session_id, is_ok, received_at, body_sha256, "
-        "payload_ref, content_encoding) VALUES (%s, %s, true, %s, %s, %s, %s) RETURNING id",
-        (attempt_id, session_id, received_at, stored.digest, stored.ref, content_encoding),
+        "INSERT INTO poll_responses "
+        "(attempt_id, session_id, venue_id, is_ok, received_at, body_sha256, payload_ref, "
+        "content_encoding) SELECT %s, %s, venue_id, true, %s, %s, %s, %s "
+        "FROM poll_attempts WHERE id = %s RETURNING id",
+        (
+            attempt_id,
+            session_id,
+            received_at,
+            stored.digest,
+            stored.ref,
+            content_encoding,
+            attempt_id,
+        ),
     ).fetchone()[0]
