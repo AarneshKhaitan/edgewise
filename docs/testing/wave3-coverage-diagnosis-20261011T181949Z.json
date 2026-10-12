@@ -1,0 +1,95 @@
+{
+  "report_type": "Wave 3 coverage diagnosis (C-1, C-2)",
+  "generated_at": "2026-10-11T18:19:50+00:00",
+  "source": {
+    "session_id": 2,
+    "derivation_id": 1,
+    "scope_id": 1
+  },
+  "provider_calls": 0,
+  "tuning_applied": false,
+  "C-H1": {
+    "hypothesis": "Timestamp basis: Kalshi books carry no provider timestamp, Polymarket does",
+    "per_venue": {
+      "kalshi": {
+        "snapshots": 18,
+        "with_provider_ts": 0,
+        "ordering_basis": {
+          "received_ts": 18
+        }
+      },
+      "polymarket": {
+        "snapshots": 30,
+        "with_provider_ts": 30,
+        "ordering_basis": {
+          "provider_ts": 30
+        }
+      }
+    },
+    "insufficient_decisions": 30,
+    "insufficient_decisions_involving_a_mixed_basis_pair": 20
+  },
+  "C-H2": {
+    "hypothesis": "Alignment window: 15 s against a 30 s cadence may rarely admit two venues",
+    "decisions": 48,
+    "decisions_with_no_other_venue_seen_yet": 12,
+    "received_offset_seconds": {
+      "min": 1.582708,
+      "median": 16.024412,
+      "max": 29.042826
+    },
+    "provider_ts_offsets_available": 0,
+    "fraction_inside_approved_window": 0.5,
+    "sensitivity_reported_not_adopted": {
+      "15s": {
+        "comparable_decisions": 18,
+        "of": 36
+      },
+      "20s": {
+        "comparable_decisions": 26,
+        "of": 36
+      },
+      "30s": {
+        "comparable_decisions": 36,
+        "of": 36
+      },
+      "45s": {
+        "comparable_decisions": 36,
+        "of": 36
+      }
+    },
+    "approved_alignment_seconds_unchanged": 15.0
+  },
+  "C-H3": {
+    "hypothesis": "Incomplete books: the incomplete_outcome_set exclusions remove one side",
+    "exclusions": 10,
+    "by_venue": {
+      "kalshi": 10
+    },
+    "by_market": {
+      "KXFEDDECISION-26OCT-C25": 10
+    },
+    "clustered_on_one_venue": true
+  },
+  "C-H4": {
+    "hypothesis": "Snapshot cadence asymmetry: batch shape or lost markets",
+    "per_venue": {
+      "kalshi": {
+        "responses": 28,
+        "markets_accounted": 28,
+        "markets_per_response": 1.0,
+        "snapshots": 18,
+        "snapshots_per_response": 0.643,
+        "markets_excluded": 10
+      },
+      "polymarket": {
+        "responses": 10,
+        "markets_accounted": 30,
+        "markets_per_response": 3.0,
+        "snapshots": 30,
+        "snapshots_per_response": 3.0,
+        "markets_excluded": 0
+      }
+    }
+  }
+}
