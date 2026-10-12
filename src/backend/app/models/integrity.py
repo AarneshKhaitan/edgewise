@@ -89,8 +89,19 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
             "budget_reservation_settlements",
             "explanations",
             "explanation_evidence",
+            # Wave 4 MR-C (record §18.10)
+            "eval_datasets",
+            "eval_cases",
+            "backtest_runs",
+            "run_input_manifests",
+            "run_input_sessions",
+            "run_case_inputs",
+            "run_case_results",
+            "backtest_results",
         )
     },
+    # The lease is readable column by column only: capability_sha256 is never readable (A-28).
+    "run_leases": frozenset(),
 }
 
 # What edgewise_worker may hold, on every relation it holds anything on (record §17.12). Absent
@@ -117,6 +128,14 @@ WORKER_PRIVILEGES: dict[str, frozenset[str]] = {
             "episodes",
             "episode_revisions",
             "discrepancies",
+            "eval_datasets",
+            "eval_cases",
+            "backtest_runs",
+            "run_input_manifests",
+            "run_input_sessions",
+            "run_case_inputs",
+            "run_case_results",
+            "backtest_results",
         }
     },
     **{
@@ -746,6 +765,102 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
             Guard(Mechanism.PRIVILEGE, "written only by commit_explanation", ("180",)),
         ),
     },
+    # --- Wave 4 MR-C (WAVE-04-ACCEPTANCE §7, §18) ---
+    "eval_datasets": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "frozen fields agree; unique slug"),
+            Guard(Mechanism.PRIVILEGE, "created only through create_eval_dataset"),
+        ),
+        "UPDATE": (
+            Guard(
+                Mechanism.TRIGGER, "draft -> frozen only; a frozen dataset is immutable", ("87",)
+            ),
+            Guard(Mechanism.PRIVILEGE, "frozen only through freeze_eval_dataset", ("212",)),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "a frozen dataset is never deleted", ("87",)),
+            Guard(Mechanism.CONSTRAINT, "ON DELETE RESTRICT from cases and runs"),
+        ),
+    },
+    "eval_cases": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "no case joins a frozen dataset", ("86",)),
+            Guard(Mechanism.CONSTRAINT, "IN-04 fields; the key is the discrepancy", ("210",)),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "a frozen dataset's cases are immutable", ("86",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "a frozen dataset's cases are immutable", ("86",)),),
+    },
+    "backtest_runs": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "a frozen dataset; terminal fields agree", ("211",)),
+            Guard(Mechanism.PRIVILEGE, "created only through create_backtest_run"),
+        ),
+        "UPDATE": (
+            Guard(
+                Mechanism.TRIGGER,
+                "the lifecycle, a final manifest, no lease at a terminal state, terminal freeze",
+                ("119", "120", "121", "199"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "moved only by the definer procedures"),
+        ),
+        "DELETE": (
+            Guard(
+                Mechanism.TRIGGER, "only an explicitly disposable queued or aborted run", ("122",)
+            ),
+            Guard(Mechanism.PRIVILEGE, "no application role deletes runs"),
+        ),
+    },
+    "run_input_manifests": {
+        "INSERT": (Guard(Mechanism.CONSTRAINT, "final fields agree"),),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "a final manifest is immutable", ("123",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "a final manifest is never deleted", ("123",)),),
+    },
+    "run_input_sessions": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "membership freezes with the manifest", ("136",)),
+            Guard(Mechanism.CONSTRAINT, "a sealed session and a complete derivation", ("84", "97")),
+        ),
+        "UPDATE": (
+            Guard(Mechanism.TRIGGER, "membership freezes with the manifest", ("136", "137")),
+        ),
+        "DELETE": (Guard(Mechanism.TRIGGER, "membership freezes with the manifest", ("136",)),),
+    },
+    "run_leases": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "one current lease per run", ("98",)),
+            Guard(Mechanism.PRIVILEGE, "acquired only through acquire_run_lease", ("146", "157")),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "supersede once; identity immutable", ("91", "99")),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "leases are append-only", ("91",)),),
+    },
+    "run_case_inputs": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "under the current lease", ("116",)),
+            Guard(
+                Mechanism.CONSTRAINT,
+                "the job is this run's, its bound snapshot, at the case's own cutoff",
+                ("102", "112", "113", "114"),
+            ),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "case inputs are append-only"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "case inputs are append-only"),),
+    },
+    "run_case_results": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "under the current lease", ("116",)),
+            Guard(Mechanism.CONSTRAINT, "only for a bound case identity", ("115",)),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "case results are append-only"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "case results are append-only"),),
+    },
+    "backtest_results": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "under the current lease", ("100",)),
+            Guard(Mechanism.CONSTRAINT, "unavailable, never zero", ("101",)),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "results are append-only"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "results are append-only"),),
+    },
 }
 
 # Relations that are deliberately outside the guard registry, each with the reason.
@@ -1199,7 +1314,181 @@ PATHS: dict[str, PathSpec] = {
             (Mechanism.TRIGGER,),
         ),
         PathSpec(
-            "209", "any procedure on a run-scoped job before MR-C's leases", (Mechanism.PROCEDURE,)
+            "209",
+            "any procedure on a run-scoped job without the current capability",
+            (Mechanism.PROCEDURE,),
+        ),
+        # --- Wave 4 MR-C (WAVE-04-ACCEPTANCE §9; 210-212 added by revision 2.12) ---
+        PathSpec("84", "pin a derivation that is not complete", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "85",
+            "mark a run completed while a case is unsettled",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec(
+            "86", "UPDATE/DELETE cases of a frozen dataset, or INSERT into one", (Mechanism.LOCK,)
+        ),
+        PathSpec("87", "frozen -> draft, or any change to a frozen dataset", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "91",
+            "INSERT/UPDATE/DELETE leases other than appending or superseding",
+            (Mechanism.TRIGGER,),
+        ),
+        PathSpec("97", "pin a complete derivation of an unsealed session", (Mechanism.CONSTRAINT,)),
+        PathSpec("98", "a second current lease for one run", (Mechanism.CONSTRAINT,)),
+        PathSpec("99", "supersede an already superseded lease", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "100", "a backtest result under a non-current epoch", (Mechanism.LOCK,), race=True
+        ),
+        PathSpec("101", "a zero or absent denominator with a value", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "102",
+            "a case cutoff after the run's, or a snapshot at another cutoff",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("112", "a case citing a job of another run", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "113", "a case whose snapshot is not the job's bound snapshot", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("114", "a second case bound to one job within a run", (Mechanism.CONSTRAINT,)),
+        PathSpec("115", "a case result for a never-bound identity", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "116", "a case input or result under a non-current epoch", (Mechanism.LOCK,), race=True
+        ),
+        PathSpec(
+            "117",
+            "a run-scoped job created under a non-current epoch",
+            (Mechanism.LOCK,),
+            race=True,
+        ),
+        PathSpec("118", "a job whose run cutoff disagrees with its run's", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "119",
+            "running or a terminal state without a final manifest",
+            (Mechanism.TRIGGER,),
+            race=True,
+        ),
+        PathSpec("120", "a run transition outside the lifecycle", (Mechanism.TRIGGER,)),
+        PathSpec("121", "UPDATE/DELETE a terminal run", (Mechanism.TRIGGER,)),
+        PathSpec("122", "DELETE a run that is not disposable", (Mechanism.TRIGGER,)),
+        PathSpec("123", "rewrite, unfinalize or delete a final manifest", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "131",
+            "attempt initiation on a run-scoped job under a lost lease",
+            (Mechanism.TRIGGER,),
+            race=True,
+        ),
+        PathSpec(
+            "132",
+            "reservation creation on a run-scoped job under a lost lease",
+            (Mechanism.TRIGGER,),
+            race=True,
+        ),
+        PathSpec(
+            "133",
+            "an attempt result or settlement under a lost lease",
+            (Mechanism.TRIGGER,),
+            race=True,
+        ),
+        PathSpec(
+            "134", "a run-scoped job transition under a lost lease", (Mechanism.TRIGGER,), race=True
+        ),
+        PathSpec(
+            "135",
+            "a fenced write by a worker that is not the current capability holder",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec(
+            "136",
+            "INSERT/UPDATE/DELETE membership of a final manifest",
+            (Mechanism.LOCK,),
+            race=True,
+        ),
+        PathSpec("137", "moving membership out of a final manifest", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "144",
+            "reading run_leases.capability_sha256 as an application role",
+            (Mechanism.PRIVILEGE,),
+        ),
+        PathSpec(
+            "145",
+            "a direct write to a fenced table as the application role",
+            (Mechanism.PRIVILEGE,),
+        ),
+        PathSpec(
+            "146", "executing acquire_run_lease as the application role", (Mechanism.PRIVILEGE,)
+        ),
+        PathSpec(
+            "147",
+            "a fenced procedure with a guessed or absent capability",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec(
+            "148",
+            "a fenced procedure with a superseded epoch's capability",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec("149", "UPDATE explanation_jobs as the application role", (Mechanism.PRIVILEGE,)),
+        PathSpec(
+            "156",
+            "acquiring a lease on a run that is not running",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec("157", "acquire_run_lease as edgewise_app", (Mechanism.PRIVILEGE,)),
+        PathSpec(
+            "158",
+            "CREATE in the application schema as either application role",
+            (Mechanism.PRIVILEGE,),
+        ),
+        PathSpec(
+            "159",
+            "a direct write to ledgers, jobs or fenced tables as edgewise_worker",
+            (Mechanism.PRIVILEGE,),
+        ),
+        PathSpec(
+            "199",
+            "a terminal transition while the run holds a current lease",
+            (Mechanism.TRIGGER,),
+            race=True,
+        ),
+        PathSpec(
+            "200",
+            "terminalize_run with a guessed, absent or superseded capability",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec(
+            "201",
+            "terminalize_run to completed with an unsettled case or no final manifest",
+            (Mechanism.PROCEDURE,),
+        ),
+        PathSpec("202", "terminalize_run on a run that is not running", (Mechanism.PROCEDURE,)),
+        PathSpec(
+            "203", "any run-worker write after terminalization", (Mechanism.TRIGGER,), race=True
+        ),
+        PathSpec(
+            "204",
+            "an unsettled case in another run refusing completion (regression)",
+            (Mechanism.PROCEDURE,),
+        ),
+        PathSpec(
+            "205",
+            "a function locking run_leases before backtest_runs",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec("210", "an eval case whose key is not its discrepancy", (Mechanism.CONSTRAINT,)),
+        PathSpec("211", "a run for a dataset that is not frozen", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "212",
+            "freezing with a stale case count, or freezing twice",
+            (Mechanism.PROCEDURE,),
+            race=True,
         ),
     )
 }
