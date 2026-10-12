@@ -8,39 +8,16 @@ import { fail, mockApi, ok, renderAt } from "../test/harness";
 const page = feedPage as DiscrepancyPage;
 
 describe("feed (UC1)", () => {
-  it("renders every discrepancy with its explanation state, each distinct (D-2)", async () => {
+  it("renders every discrepancy with experimental screening and no explanation job", async () => {
     mockApi({ "/api/discrepancies": ok({ ...page, next_cursor: null }) });
     renderAt("/");
     const rows = await screen.findAllByTestId("discrepancy");
     expect(rows).toHaveLength(6);
 
-    const kinds = rows.map((r) => r.querySelector("[data-kind]")!.getAttribute("data-kind"));
-    // Five job states and both classifications: six distinct presentations, one per item.
-    expect(new Set(kinds)).toEqual(
-      new Set(["queued", "running", "supported", "unresolved", "deferred", "failed"]),
-    );
-  });
-
-  it("does not present unresolved as an error (D-2)", async () => {
-    mockApi({ "/api/discrepancies": ok({ ...page, next_cursor: null }) });
-    renderAt("/");
-    await screen.findAllByTestId("discrepancy");
-    const unresolved = document.querySelector('[data-kind="unresolved"]')!;
-    const failed = document.querySelector('[data-kind="failed"]')!;
-    const deferred = document.querySelector('[data-kind="deferred"]')!;
-    expect(unresolved.getAttribute("data-tone")).toBe("result");
-    expect(failed.getAttribute("data-tone")).toBe("error");
-    expect(deferred.getAttribute("data-tone")).toBe("notice"); // operational, and not "unresolved"
-    expect(unresolved.textContent).not.toMatch(/fail|error/i);
-    expect(deferred.textContent).not.toMatch(/unresolved/i);
-  });
-
-  it("shows in-flight explanations as themselves immediately", async () => {
-    mockApi({ "/api/discrepancies": ok({ ...page, next_cursor: null }) });
-    renderAt("/");
-    await screen.findAllByTestId("discrepancy");
-    expect(screen.getByText("Explanation queued")).toBeInTheDocument();
-    expect(screen.getByText("Explanation in progress")).toBeInTheDocument();
+    expect(rows.every((r) => r.querySelector('[data-kind="not_requested"]'))).toBe(true);
+    expect(rows[0]).toHaveTextContent("Experimental screening");
+    expect(rows[0]).toHaveTextContent("Threshold: synthetic-wave2-v1");
+    expect(rows[0]).toHaveTextContent("Explanation not requested");
   });
 
   it("links each row to its report", async () => {

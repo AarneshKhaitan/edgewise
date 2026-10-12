@@ -17,6 +17,13 @@ makes a rule structural (for example `is_ok` ties a response to a *successful* r
 
 ```mermaid
 erDiagram
+    canonical_outcomes {
+        bigint id PK,UK
+        bigint event_id FK,UK
+        text slug UK
+        integer ordinal UK
+        timestamptz retired_at
+    }
     collection_sessions {
         bigint id PK,UK
         text state
@@ -29,6 +36,15 @@ erDiagram
         timestamptz sealed_at
         text failure_reason
         timestamptz created_at
+    }
+    events {
+        bigint id PK
+        text slug UK
+        text description
+        timestamptz scheduled_start
+        text settlement_basis
+        timestamptz created_at
+        timestamptz retired_at
     }
     poll_attempt_results {
         bigint attempt_id PK,FK,UK
@@ -58,12 +74,29 @@ erDiagram
         text content_encoding
         bigint venue_id FK,UK
     }
+    provider_markets {
+        bigint id PK,UK
+        bigint venue_id FK,UK
+        text provider_market_key UK
+        bigint event_id FK,UK
+        integer mapping_version UK
+        text mapping_state
+        text ambiguity_reason
+    }
     providers {
         bigint id PK
         text slug UK
         text display_name
         text domain
         timestamptz created_at
+    }
+    venue_outcome_map {
+        bigint id PK
+        bigint provider_market_id FK,UK
+        text provider_outcome_key UK
+        bigint canonical_outcome_id FK,UK
+        bigint event_id FK
+        integer mapping_version FK
     }
     venues {
         bigint id PK,UK
@@ -74,6 +107,7 @@ erDiagram
         text b1_reference
         timestamptz created_at
     }
+    events ||--o{ canonical_outcomes : "event_id"
     poll_attempts ||--o{ poll_attempt_results : "attempt_id"
     poll_attempts ||--o{ poll_attempt_results : "attempt_id, session_id"
     collection_sessions ||--o{ poll_attempts : "session_id"
@@ -82,6 +116,11 @@ erDiagram
     venues ||--o{ poll_attempts : "venue_id, provider_id"
     poll_attempt_results ||--o{ poll_responses : "attempt_id, session_id, is_ok"
     poll_attempts ||--o{ poll_responses : "attempt_id, venue_id"
+    events ||--o{ provider_markets : "event_id"
+    venues ||--o{ provider_markets : "venue_id"
+    canonical_outcomes ||--o{ venue_outcome_map : "canonical_outcome_id, event_id"
+    provider_markets ||--o{ venue_outcome_map : "provider_market_id, event_id"
+    provider_markets ||--o{ venue_outcome_map : "provider_market_id, mapping_version"
     providers ||--o{ venues : "provider_id"
 ```
 

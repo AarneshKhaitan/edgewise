@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useFeed } from "../api/queries";
 import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
-import { JobBadge } from "../components/JobBadge";
+import { ScreeningBadge } from "../components/ScreeningBadge";
 import { formatPoints, formatTime } from "../lib/format";
 
 /** UC1: the live discrepancy feed. Live only: replay data never reaches this view (BR-08). */
@@ -70,7 +70,11 @@ export function FeedView() {
               <p>
                 Divergence {formatPoints(d.divergence)} · observed {formatTime(d.observed_at)}
               </p>
-              <JobBadge state={d.explanation_state} classification={d.classification} />
+              <ScreeningBadge
+                label={d.screening_label}
+                thresholdRef={d.threshold_ref}
+                explanationState={d.explanation_state}
+              />
             </li>
           ))}
         </ul>

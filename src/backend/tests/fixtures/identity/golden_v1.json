@@ -1,0 +1,39 @@
+[
+  {
+    "name": "absent timestamp and quote",
+    "venue_id": 1,
+    "provider_market_key": "mkt",
+    "canonical_outcome_id": 2,
+    "provider_ts": null,
+    "quote_fields": null,
+    "preimage": "v1\u001f1\u001fmkt\u001f2\u001f\u001f",
+    "identity_sha256": "091c06caf094b7c0f40f9d7460b17f1b28334c10a9c30cde0a8d68e517c5395d"
+  },
+  {
+    "name": "uppercase percent encoding and timestamp",
+    "venue_id": 42,
+    "provider_market_key": "A/B%market",
+    "canonical_outcome_id": 7,
+    "provider_ts": "2026-10-10T12:34:56.123456Z",
+    "quote_fields": null,
+    "preimage": "v1\u001f42\u001fA%2FB%25market\u001f7\u001f2026-10-10T12:34:56.123456Z\u001f",
+    "identity_sha256": "08e66a25b33c05255b55beb5c2ebefe6d21099de943ec8c4360d65e5b7bda170"
+  },
+  {
+    "name": "canonical decimal quote digest",
+    "venue_id": 9,
+    "provider_market_key": "m|x",
+    "canonical_outcome_id": 81,
+    "provider_ts": null,
+    "quote_fields": {
+      "bid": "0.6200",
+      "ask": "62.0",
+      "last": "-0.5",
+      "volume": "0",
+      "depth": null
+    },
+    "quote_sha256": "a79cca6b4beea63fdac41405dd1114f8e8379ba6f063958a750bba727ec79e4f",
+    "preimage": "v1\u001f9\u001fm%7Cx\u001f81\u001f\u001fa79cca6b4beea63fdac41405dd1114f8e8379ba6f063958a750bba727ec79e4f",
+    "identity_sha256": "9b4ade7b9cf3f400bc97933e2628322ad82eeb48a719f88459cf0db263ad9325"
+  }
+]

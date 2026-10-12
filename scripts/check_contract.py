@@ -266,6 +266,34 @@ def check_errors(spec, ops, errors, fixture_codes):
     ]
 
 
+def check_wave2_discrepancy_contract(spec, errors):
+    """B15/C-5/C-6: discrepancies are experimental and have no fabricated explanation job."""
+    schemas = spec["components"]["schemas"]
+    required = {"screening_label", "threshold_ref", "explanation_state"}
+    for name in ("DiscrepancySummary", "DiscrepancyDetail"):
+        schema = schemas.get(name, {})
+        props = schema.get("properties", {})
+        missing = required - set(schema.get("required", []))
+        if missing:
+            errors.append(f"B15 {name} does not require {sorted(missing)}")
+        if props.get("screening_label", {}).get("enum") != ["experimental"]:
+            errors.append(f"B15 {name}.screening_label must be experimental")
+        if props.get("threshold_ref", {}).get("type") != "string":
+            errors.append(f"B15 {name}.threshold_ref must be a string")
+        if (
+            props.get("explanation_state", {}).get("$ref")
+            != "#/components/schemas/ExplanationState"
+        ):
+            errors.append(f"B15 {name}.explanation_state must use ExplanationState")
+    if schemas.get("ExplanationState", {}).get("enum") != ["not_requested"]:
+        errors.append("B15 ExplanationState must contain only not_requested")
+    attribution = (
+        schemas.get("DiscrepancyDetail", {}).get("properties", {}).get("attribution", {})
+    )
+    if attribution.get("type") != "null":
+        errors.append("B15 DiscrepancyDetail.attribution must be null until explanations are in scope")
+
+
 def main() -> int:
     spec = yaml.safe_load((API / "openapi.yaml").read_text(encoding="utf-8"))
     validate(spec)  # A0-1
@@ -274,6 +302,7 @@ def main() -> int:
     check_security(spec, ops, errors)
     check_metadata(spec, ops, errors)
     check_pagination(spec, ops, errors)
+    check_wave2_discrepancy_contract(spec, errors)
 
     listed = {entry["file"] for entry in spec["x-fixtures"]}
     on_disk = {p.name for p in (API / "fixtures").glob("*.json")}
@@ -300,6 +329,18 @@ def main() -> int:
         ).iter_errors(data):
             errors.append(f"A0-2 {entry['file']}: {err.message}")
         covered.update(entry["states"])
+        if entry["schema"] == "DiscrepancyPage":
+            for item in data.get("items", []):
+                if item.get("explanation_state") != "not_requested":
+                    errors.append(f"B15 {entry['file']} fabricates explanation_state")
+                if (
+                    item.get("screening_label") != "experimental"
+                    or not item.get("threshold_ref")
+                ):
+                    errors.append(f"B15 {entry['file']} omits screening provenance")
+        if entry["schema"] == "DiscrepancyDetail":
+            if data.get("explanation_state") != "not_requested" or data.get("attribution") is not None:
+                errors.append(f"B15 {entry['file']} fabricates explanation output")
         if entry["schema"] == "Error":
             code = data["error"]["code"]
             fixture_codes.add(code)

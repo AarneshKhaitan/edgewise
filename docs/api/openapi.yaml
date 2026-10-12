@@ -103,7 +103,7 @@ paths:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         "200":
-          description: Report. Attribution is present only for a done job with a supported classification
+          description: Report. Wave 2 has no explanation job; attribution is null.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DiscrepancyDetail" }
@@ -610,20 +610,14 @@ components:
         price: { type: number, minimum: 0, maximum: 1, description: Implied probability after de-vig }
         observed_at: { type: string, format: date-time }
         freshness_seconds: { type: integer, minimum: 0 }
-    ExplanationJobState:
+    ExplanationState:
       type: string
-      enum: [queued, running, done, failed, deferred]
-      description: |
-        Lifecycle. queued and running are in flight; deferred is the budget guard firing and is
-        not unresolved; failed is operational. Render all of them immediately.
-    Classification:
-      type: [string, "null"]
-      enum: [supported, unresolved, null]
-      description: Result. Non-null only when the job state is done.
+      enum: [not_requested]
+      description: Wave 2 does not request or produce explanations.
     DiscrepancySummary:
       type: object
       additionalProperties: false
-      required: [id, event, outcome, venues, divergence, observed_at, explanation_state, classification]
+      required: [id, event, outcome, venues, divergence, observed_at, screening_label, threshold_ref, explanation_state]
       properties:
         id: { type: string }
         event: { type: string }
@@ -634,8 +628,9 @@ components:
           items: { $ref: "#/components/schemas/VenuePrice" }
         divergence: { type: number, description: Absolute probability-point difference }
         observed_at: { type: string, format: date-time }
-        explanation_state: { $ref: "#/components/schemas/ExplanationJobState" }
-        classification: { $ref: "#/components/schemas/Classification" }
+        screening_label: { type: string, enum: [experimental] }
+        threshold_ref: { type: string, minLength: 1 }
+        explanation_state: { $ref: "#/components/schemas/ExplanationState" }
     DiscrepancyPage:
       type: object
       additionalProperties: false
@@ -682,7 +677,7 @@ components:
     DiscrepancyDetail:
       type: object
       additionalProperties: false
-      required: [metadata, id, event, outcome, venues, divergence, observed_at, explanation_state, classification, attribution]
+      required: [metadata, id, event, outcome, venues, divergence, observed_at, screening_label, threshold_ref, explanation_state, attribution]
       properties:
         metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         id: { type: string }
@@ -694,12 +689,10 @@ components:
           items: { $ref: "#/components/schemas/VenuePrice" }
         divergence: { type: number }
         observed_at: { type: string, format: date-time }
-        explanation_state: { $ref: "#/components/schemas/ExplanationJobState" }
-        classification: { $ref: "#/components/schemas/Classification" }
-        attribution:
-          oneOf:
-            - { $ref: "#/components/schemas/Attribution" }
-            - { type: "null" }
+        screening_label: { type: string, enum: [experimental] }
+        threshold_ref: { type: string, minLength: 1 }
+        explanation_state: { $ref: "#/components/schemas/ExplanationState" }
+        attribution: { type: "null", description: Wave 2 does not request or produce explanations }
     VenueHealth:
       type: object
       additionalProperties: false
@@ -981,12 +974,8 @@ x-fixtures:
   - { file: ready.degraded.json, schema: Ready, states: [] }
   - { file: ready.unavailable.json, schema: Ready, states: [] }
   - { file: discrepancies.empty.json, schema: DiscrepancyPage, states: [empty] }
-  - { file: discrepancies.page.json, schema: DiscrepancyPage, states: [job_queued, job_running, job_done, job_deferred, job_failed, class_supported, class_unresolved] }
-  - { file: discrepancy.supported.json, schema: DiscrepancyDetail, states: [] }
-  - { file: discrepancy.unresolved.json, schema: DiscrepancyDetail, states: [] }
-  - { file: discrepancy.in_flight.json, schema: DiscrepancyDetail, states: [] }
-  - { file: discrepancy.deferred.json, schema: DiscrepancyDetail, states: [] }
-  - { file: discrepancy.failed.json, schema: DiscrepancyDetail, states: [] }
+  - { file: discrepancies.page.json, schema: DiscrepancyPage, states: [experimental_screening, explanation_not_requested] }
+  - { file: discrepancy.detail.json, schema: DiscrepancyDetail, states: [] }
   - { file: feeds.health.json, schema: FeedsHealth, states: [venue_unavailable] }
   - { file: sessions.list.json, schema: SessionPage, states: [sessions_list] }
   - { file: sessions.sealed.json, schema: SessionDetail, states: [sessions_sealed] }
@@ -1022,13 +1011,8 @@ x-fixtures:
   - { file: error.unavailable.json, schema: Error, states: [code_dependency_unavailable] }
 x-required-states:
   - empty
-  - job_queued
-  - job_running
-  - job_done
-  - job_deferred
-  - job_failed
-  - class_supported
-  - class_unresolved
+  - experimental_screening
+  - explanation_not_requested
   - venue_unavailable
   - sessions_list
   - sessions_sealed

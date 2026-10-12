@@ -39,6 +39,10 @@ TABLES = {
     "poll_attempt_results",
     "poll_responses",
     "venues",
+    "events",
+    "canonical_outcomes",
+    "provider_markets",
+    "venue_outcome_map",
     "alembic_version",
 }
 

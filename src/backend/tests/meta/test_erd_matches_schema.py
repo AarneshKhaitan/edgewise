@@ -43,6 +43,10 @@ def test_the_diagram_describes_every_application_table_and_the_keys_that_matter(
         "poll_attempt_results",
         "poll_responses",
         "venues",
+        "events",
+        "canonical_outcomes",
+        "provider_markets",
+        "venue_outcome_map",
     ):
         assert f"    {table} {{" in generated
     assert "alembic_version" not in generated.split("```mermaid")[1]
