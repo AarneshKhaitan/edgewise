@@ -55,8 +55,16 @@ def test_detector_config_refuses_blank_provisional_threshold_reference(database_
         consume_batch(url, DetectorConfig("blank-ref", derivation, threshold_ref=" "))
 
 
-def _backlog_history(url):
-    """A=.70/B=.50 then both=.50, with all four retained before detector processing."""
+def _backlog_history(url, quotes=None):
+    """A=.70/B=.50 then both=.50, with all four retained before detector processing.
+
+    ``quotes`` overrides the schedule as (venue index, home probability, provider_ts, received_ts).
+    """
+    if quotes is None:
+        quotes = [
+            (venue, Decimal(p), None, rows.T1)
+            for venue, p in ((0, ".70"), (1, ".50"), (0, ".50"), (1, ".50"))
+        ]
     with connect(url, autocommit=True) as conn:
         sid = rows.new_session(conn, "active")
         providers = [rows.new_provider(conn), rows.new_provider(conn)]
@@ -65,11 +73,11 @@ def _backlog_history(url):
             for pid in providers
         ]
         response_rows = []
-        for i, provider_id in enumerate((providers[0], providers[1], providers[0], providers[1])):
-            attempt = rows.new_attempt(conn, sid, provider_id)
+        for i, (venue_index, *_) in enumerate(quotes):
+            attempt = rows.new_attempt(conn, sid, providers[venue_index])
             rows.new_result(conn, attempt, sid, "ok")
             response = rows.new_response(conn, attempt, sid, f"retained-{i}".encode())
-            response_rows.append((response, venues[i % 2], i))
+            response_rows.append((response, venues[venue_index], i))
         rows.advance(conn, sid, "closing")
         rows.advance(conn, sid, "draining")
         rows.advance(conn, sid, "sealed")
@@ -102,7 +110,6 @@ def _backlog_history(url):
                     "VALUES (%s,%s,%s,%s,1)",
                     (market, provider_key, outcomes[key], event),
                 )
-        probabilities = (Decimal(".70"), Decimal(".50"), Decimal(".50"), Decimal(".50"))
         snapshot_ids = []
         for response, venue, index in response_rows:
             market = markets[venue]
@@ -122,11 +129,21 @@ def _backlog_history(url):
             )
             snapshot = conn.execute(
                 "INSERT INTO market_snapshots(derivation_id,session_id,poll_response_id,provider_market_id,venue_id,provider_market_key,event_id,mapping_version,transform_version,is_derived,received_ts,provider_ts,ordering_basis,outcome_set_state,exclusion_reason) "
-                "VALUES (%s,%s,%s,%s,%s,'match-winner',%s,1,1,true,%s,NULL,'received_ts','complete',NULL) RETURNING id",
-                (derivation, sid, response, market, venue, event, rows.T1),
+                "VALUES (%s,%s,%s,%s,%s,'match-winner',%s,1,1,true,%s,%s,%s,'complete',NULL) RETURNING id",
+                (
+                    derivation,
+                    sid,
+                    response,
+                    market,
+                    venue,
+                    event,
+                    quotes[index][3],
+                    quotes[index][2],
+                    "received_ts" if quotes[index][2] is None else "provider_ts",
+                ),
             ).fetchone()[0]
             snapshot_ids.append(snapshot)
-            home_probability = probabilities[index]
+            home_probability = quotes[index][1]
             derived_values = []
             for key, provider_key, probability in (
                 ("home", "H", home_probability),
@@ -139,15 +156,25 @@ def _backlog_history(url):
                     venue_id=venue,
                     provider_market_key="match-winner",
                     canonical_outcome_id=outcome_id,
-                    provider_ts=None,
+                    provider_ts=quotes[index][2],
                     price_format="decimal",
                     decimal_odds=odds,
                 )
                 observation = conn.execute(
-                    "INSERT INTO venue_observations(venue_id,provider_market_key,canonical_outcome_id,provider_outcome_key,price_format,decimal_odds,quote_digest,identity_version,observation_identity,first_seen_response_id,first_seen_at) "
-                    "VALUES (%s,'match-winner',%s,%s,'decimal',%s,%s,2,%s,%s,%s) "
+                    "INSERT INTO venue_observations(venue_id,provider_market_key,canonical_outcome_id,provider_outcome_key,provider_ts,price_format,decimal_odds,quote_digest,identity_version,observation_identity,first_seen_response_id,first_seen_at) "
+                    "VALUES (%s,'match-winner',%s,%s,%s,'decimal',%s,%s,2,%s,%s,%s) "
                     "ON CONFLICT(identity_version,observation_identity) DO NOTHING RETURNING id",
-                    (venue, outcome_id, provider_key, odds, digest, identity, response, rows.T1),
+                    (
+                        venue,
+                        outcome_id,
+                        provider_key,
+                        quotes[index][2],
+                        odds,
+                        digest,
+                        identity,
+                        response,
+                        rows.T1,
+                    ),
                 ).fetchone()
                 observation_id = (
                     observation[0]
@@ -540,3 +567,54 @@ def test_late_old_provider_time_snapshot_is_found_after_prior_pass(database_at):
 def _make_data_with_second_response(url):
     with connect(url, autocommit=True) as conn:
         return _mapped_snapshot(conn, second_response=True)
+
+
+def test_delayed_older_provider_quote_is_processed_but_newer_quote_stays_the_comparison(
+    database_at,
+):
+    """A late-arriving quote with an older provider time is retained and claimed, yet the
+    comparison keeps each venue's newest quote by the approved order key, not by claim order."""
+    from datetime import UTC, datetime
+
+    url = database_at("head")
+    newer, older = (
+        datetime(2026, 10, 9, 9, 0, 10, tzinfo=UTC),
+        datetime(2026, 10, 9, 9, 0, tzinfo=UTC),
+    )
+    derivation, snapshots = _backlog_history(
+        url,
+        [
+            (0, Decimal(".70"), newer, datetime(2026, 10, 9, 9, 0, 11, tzinfo=UTC)),
+            (1, Decimal(".70"), newer, datetime(2026, 10, 9, 9, 0, 11, tzinfo=UTC)),
+            # Venue A again, received last but carrying an older provider timestamp.
+            (0, Decimal(".50"), older, datetime(2026, 10, 9, 9, 0, 30, tzinfo=UTC)),
+        ],
+    )
+    newer_a, _, delayed_a = snapshots
+    assert delayed_a > newer_a  # claimed after the newer quote
+    result = consume_batch(url, DetectorConfig("order-key", derivation, batch_size=10))
+    assert result["claimed"] == 3 and result["last_seq"] == 3
+    with connect(url, autocommit=True) as conn:
+        decision = conn.execute(
+            "SELECT di.seq, di.decision FROM detector_inputs di WHERE di.market_snapshot_id=%s",
+            (delayed_a,),
+        ).fetchone()
+        compared = {
+            row[0]
+            for row in conn.execute(
+                "SELECT q.market_snapshot_id FROM detector_inputs di "
+                "JOIN detector_input_quotes q ON q.scope_id=di.scope_id AND q.seq=di.seq "
+                "WHERE di.market_snapshot_id=%s",
+                (delayed_a,),
+            ).fetchall()
+        }
+        discrepancies = conn.execute(
+            "SELECT count(*) FROM discrepancies d JOIN detector_scopes s ON s.id=d.scope_id "
+            "WHERE s.scope_key='order-key' AND s.derivation_id=%s",
+            (derivation,),
+        ).fetchone()[0]
+    # Retained and processed: the delayed snapshot has its own durable detector input.
+    assert decision == (3, "no_discrepancy")
+    # The comparison used venue A's newer quote (.70), not the delayed older one (.50).
+    assert newer_a in compared and delayed_a not in compared
+    assert discrepancies == 0
