@@ -41,6 +41,79 @@ ALTER TABLE session_derivations
 ALTER TABLE session_derivations
   ADD CONSTRAINT session_derivations_id_is_complete_key UNIQUE (id, is_complete);
 
+-- The Wave 2 transition guard compares to_jsonb(NEW) with to_jsonb(OLD). A STORED generated
+-- column is NULL in NEW inside a BEFORE trigger, so the new is_complete made the two differ on
+-- EVERY completion and refused them all. The comparison now excludes it; nothing else changes.
+CREATE OR REPLACE FUNCTION enforce_derivation_transition() RETURNS trigger LANGUAGE plpgsql AS $fn$
+      DECLARE missing_response bigint; missing_enum bigint; missing_account bigint; missing_snapshot bigint;
+        current_session_state text;
+      BEGIN
+        IF OLD.state <> 'building' OR NEW.state NOT IN ('complete','abandoned') THEN
+          RAISE EXCEPTION 'derivation % is terminal and immutable or transition is invalid', OLD.id
+            USING ERRCODE = 'object_not_in_prerequisite_state';
+        END IF;
+        IF (to_jsonb(NEW) - ARRAY['state','settled_at','abandon_reason','is_complete']) IS DISTINCT FROM
+           (to_jsonb(OLD) - ARRAY['state','settled_at','abandon_reason','is_complete']) THEN
+          RAISE EXCEPTION 'derivation identity and versions are immutable'
+            USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.state = 'abandoned' THEN
+          IF NEW.abandon_reason IS NULL OR btrim(NEW.abandon_reason) = '' OR NEW.settled_at IS NULL THEN
+            RAISE EXCEPTION 'abandonment requires a reason and settled_at'
+              USING ERRCODE = 'check_violation';
+          END IF;
+          RETURN NEW;
+        END IF;
+        SELECT state INTO current_session_state FROM collection_sessions WHERE id = NEW.session_id FOR SHARE;
+        IF current_session_state <> 'sealed' THEN
+          RAISE EXCEPTION 'completion requires sealed session (currently %)', current_session_state
+            USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT p.id INTO missing_response FROM poll_responses p
+          WHERE p.session_id = NEW.session_id
+            AND NOT EXISTS (SELECT 1 FROM response_derivations r
+              WHERE r.derivation_id = NEW.id AND r.poll_response_id = p.id)
+          LIMIT 1;
+        IF missing_response IS NOT NULL THEN
+          RAISE EXCEPTION 'completion clause 2: response % is unaccounted', missing_response
+            USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT r.poll_response_id INTO missing_enum FROM response_derivations r
+          WHERE r.derivation_id = NEW.id AND r.status = 'derived'
+            AND NOT EXISTS (SELECT 1 FROM response_markets m
+              WHERE m.derivation_id = r.derivation_id AND m.poll_response_id = r.poll_response_id)
+          LIMIT 1;
+        IF missing_enum IS NOT NULL THEN
+          RAISE EXCEPTION 'completion clause 3: derived response % has no enumeration', missing_enum
+            USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT m.poll_response_id INTO missing_account FROM response_markets m
+          WHERE m.derivation_id = NEW.id AND NOT EXISTS (
+            SELECT 1 FROM market_derivations md JOIN provider_markets pm
+              ON pm.id = md.provider_market_id AND pm.mapping_version = NEW.mapping_version
+             WHERE md.derivation_id = m.derivation_id AND md.poll_response_id = m.poll_response_id
+               AND md.provider_market_key = m.provider_market_key)
+          LIMIT 1;
+        IF missing_account IS NOT NULL THEN
+          RAISE EXCEPTION 'completion clause 4: enumerated market in response % lacks accounting', missing_account
+            USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT md.poll_response_id INTO missing_snapshot FROM market_derivations md
+          WHERE md.derivation_id = NEW.id AND md.status = 'derived'
+            AND NOT EXISTS (SELECT 1 FROM market_snapshots s
+              WHERE s.derivation_id = md.derivation_id AND s.poll_response_id = md.poll_response_id
+                AND s.provider_market_id = md.provider_market_id)
+          LIMIT 1;
+        IF missing_snapshot IS NOT NULL THEN
+          RAISE EXCEPTION 'completion clause 5: derived market in response % has no snapshot', missing_snapshot
+            USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.settled_at IS NULL OR NEW.settled_at < NEW.started_at THEN
+          RAISE EXCEPTION 'completion requires valid settled_at' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+      END $fn$;
+
 CREATE TABLE eval_datasets (
   id              bigserial PRIMARY KEY,
   slug            text NOT NULL UNIQUE CHECK (btrim(slug) <> ''),
@@ -889,9 +962,7 @@ def upgrade() -> None:
 def _mr_a_assert_capability() -> str:
     mr_a = importlib.import_module("app.models.alembic.versions.0017_explanation_layer")
     return next(
-        s
-        for s in split_statements(mr_a.SCRIPT)
-        if s.startswith("CREATE FUNCTION assert_capability(")
+        s for s in split_statements(mr_a.SCRIPT) if s.startswith("CREATE FUNCTION assert_capability(")
     )
 
 
@@ -905,16 +976,18 @@ def downgrade() -> None:
         op.execute(f"DROP TABLE {table}")
     for function in FUNCTIONS:
         op.execute(f"DROP FUNCTION {function}")
-    op.execute(
-        _mr_a_assert_capability().replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION", 1)
-    )
+    op.execute(_mr_a_assert_capability().replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION", 1))
     op.execute("REVOKE ALL ON FUNCTION assert_capability(bigint, text) FROM PUBLIC")
     op.execute(
         "ALTER FUNCTION evaluate_feed_health(bigint, timestamptz, int, int, int, text) "
         "SET search_path = public"
     )
+    # restore the Wave 2 transition guard's comparison, which no longer needs to exclude is_complete
     op.execute(
-        "ALTER TABLE session_derivations DROP CONSTRAINT session_derivations_id_is_complete_key"
+        "DO $do$ DECLARE d text; BEGIN "
+        "SELECT pg_get_functiondef('enforce_derivation_transition()'::regprocedure) INTO d; "
+        "EXECUTE replace(d, $q$,'is_complete'$q$, $q$$q$); END $do$"
     )
+    op.execute("ALTER TABLE session_derivations DROP CONSTRAINT session_derivations_id_is_complete_key")
     op.execute("ALTER TABLE session_derivations DROP COLUMN is_complete")
     op.execute("DROP EXTENSION IF EXISTS pgcrypto")

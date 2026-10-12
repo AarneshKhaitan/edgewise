@@ -3611,6 +3611,7 @@ correction, and MR-C's executable DDL.
 | 5 | **`eval_datasets.manifest_sha256`**, digested at freeze over the ordered cases, exposed as `sha256:<hex>` | §2.3 (4), §18.2, path `212`, C-22 |
 | 6 | **`clv` unavailable with its reason** — the contract's `Figure` already allows it | §2.3 (5), §7.4 |
 | 7 | **`terminalize_run` takes a reason** for `failed`, recorded in `backtest_runs.failure_reason` (the contract's `BacktestDetail.failure_reason`); trigger functions that lock rows the worker cannot lock are `SECURITY DEFINER` with a pinned search path; `fence_current_lease` short-circuits a live job; `fence_through_job` also serves the `explanation_jobs` UPDATE sibling; `pgcrypto` supplies the 256 random bits | §18 |
+| 9 | **Found while building MR-C's tests: adding the generated `session_derivations.is_complete` broke every derivation completion.** Wave 2's `enforce_derivation_transition()` compares `to_jsonb(NEW)` with `to_jsonb(OLD)`, and a STORED generated column is NULL in `NEW` inside a BEFORE trigger — the record's read-late trap, a third time. `0018` re-creates the function with `is_complete` excluded from that comparison and nothing else changed; its downgrade restores the original | §18.1 |
 | 8 | **The three-role model lands**: `edgewise_owner` (NOLOGIN) owns every application table, view, sequence and function; `evaluate_feed_health` gains `pg_catalog` in its search path | §7.1a, §18.10 |
 
 ---
@@ -4970,6 +4971,79 @@ ALTER TABLE session_derivations
   ADD COLUMN is_complete boolean GENERATED ALWAYS AS (state = 'complete') STORED;
 ALTER TABLE session_derivations
   ADD CONSTRAINT session_derivations_id_is_complete_key UNIQUE (id, is_complete);
+
+-- The Wave 2 transition guard compares to_jsonb(NEW) with to_jsonb(OLD). A STORED generated
+-- column is NULL in NEW inside a BEFORE trigger, so the new is_complete made the two differ on
+-- EVERY completion and refused them all. The comparison now excludes it; nothing else changes.
+CREATE OR REPLACE FUNCTION enforce_derivation_transition() RETURNS trigger LANGUAGE plpgsql AS $fn$
+      DECLARE missing_response bigint; missing_enum bigint; missing_account bigint; missing_snapshot bigint;
+        current_session_state text;
+      BEGIN
+        IF OLD.state <> 'building' OR NEW.state NOT IN ('complete','abandoned') THEN
+          RAISE EXCEPTION 'derivation % is terminal and immutable or transition is invalid', OLD.id
+            USING ERRCODE = 'object_not_in_prerequisite_state';
+        END IF;
+        IF (to_jsonb(NEW) - ARRAY['state','settled_at','abandon_reason','is_complete']) IS DISTINCT FROM
+           (to_jsonb(OLD) - ARRAY['state','settled_at','abandon_reason','is_complete']) THEN
+          RAISE EXCEPTION 'derivation identity and versions are immutable'
+            USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.state = 'abandoned' THEN
+          IF NEW.abandon_reason IS NULL OR btrim(NEW.abandon_reason) = '' OR NEW.settled_at IS NULL THEN
+            RAISE EXCEPTION 'abandonment requires a reason and settled_at'
+              USING ERRCODE = 'check_violation';
+          END IF;
+          RETURN NEW;
+        END IF;
+        SELECT state INTO current_session_state FROM collection_sessions WHERE id = NEW.session_id FOR SHARE;
+        IF current_session_state <> 'sealed' THEN
+          RAISE EXCEPTION 'completion requires sealed session (currently %)', current_session_state
+            USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT p.id INTO missing_response FROM poll_responses p
+          WHERE p.session_id = NEW.session_id
+            AND NOT EXISTS (SELECT 1 FROM response_derivations r
+              WHERE r.derivation_id = NEW.id AND r.poll_response_id = p.id)
+          LIMIT 1;
+        IF missing_response IS NOT NULL THEN
+          RAISE EXCEPTION 'completion clause 2: response % is unaccounted', missing_response
+            USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT r.poll_response_id INTO missing_enum FROM response_derivations r
+          WHERE r.derivation_id = NEW.id AND r.status = 'derived'
+            AND NOT EXISTS (SELECT 1 FROM response_markets m
+              WHERE m.derivation_id = r.derivation_id AND m.poll_response_id = r.poll_response_id)
+          LIMIT 1;
+        IF missing_enum IS NOT NULL THEN
+          RAISE EXCEPTION 'completion clause 3: derived response % has no enumeration', missing_enum
+            USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT m.poll_response_id INTO missing_account FROM response_markets m
+          WHERE m.derivation_id = NEW.id AND NOT EXISTS (
+            SELECT 1 FROM market_derivations md JOIN provider_markets pm
+              ON pm.id = md.provider_market_id AND pm.mapping_version = NEW.mapping_version
+             WHERE md.derivation_id = m.derivation_id AND md.poll_response_id = m.poll_response_id
+               AND md.provider_market_key = m.provider_market_key)
+          LIMIT 1;
+        IF missing_account IS NOT NULL THEN
+          RAISE EXCEPTION 'completion clause 4: enumerated market in response % lacks accounting', missing_account
+            USING ERRCODE = 'check_violation';
+        END IF;
+        SELECT md.poll_response_id INTO missing_snapshot FROM market_derivations md
+          WHERE md.derivation_id = NEW.id AND md.status = 'derived'
+            AND NOT EXISTS (SELECT 1 FROM market_snapshots s
+              WHERE s.derivation_id = md.derivation_id AND s.poll_response_id = md.poll_response_id
+                AND s.provider_market_id = md.provider_market_id)
+          LIMIT 1;
+        IF missing_snapshot IS NOT NULL THEN
+          RAISE EXCEPTION 'completion clause 5: derived market in response % has no snapshot', missing_snapshot
+            USING ERRCODE = 'check_violation';
+        END IF;
+        IF NEW.settled_at IS NULL OR NEW.settled_at < NEW.started_at THEN
+          RAISE EXCEPTION 'completion requires valid settled_at' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+      END $fn$;
 ```
 
 ### 18.2 Evaluation datasets and their cases (B21: IN-04 fields; the discrepancy is the key)
