@@ -75,3 +75,29 @@ def test_odds_key_is_required_only_for_odds_adapter_and_never_exposed(tmp_path):
         _live_config(_settings(), path)
     configured = _settings(odds_api_key="not-a-real-test-secret")
     assert _live_config(configured, path).active_session_id == 7
+
+
+def test_run_live_session_without_a_stop_hook_passes_a_callable(monkeypatch, tmp_path):
+    """Regression: a direct (non-worker) caller omits stop_requested; capture must get a callable."""
+    from app.ingest import live_runtime
+
+    seen = {}
+    monkeypatch.setattr(live_runtime, "_live_config", lambda settings, path: _FakeConfig())
+    monkeypatch.setattr(live_runtime, "_provider_runtimes", lambda url, config: ())
+    monkeypatch.setattr(
+        live_runtime,
+        "run_concurrent_live_session",
+        lambda *args, **kwargs: seen.update(stop=kwargs["stop_requested"]),
+    )
+
+    class _Settings:
+        database_url = "postgresql://unused"
+        blob_uri = str(tmp_path)
+        odds_api_key = None
+
+    live_runtime.run_live_session(_Settings())
+    assert callable(seen["stop"]) and seen["stop"]() is False
+
+
+class _FakeConfig:
+    active_session_id = 1

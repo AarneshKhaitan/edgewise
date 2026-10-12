@@ -106,3 +106,13 @@ describe("sessions", () => {
     expect(detail.counts.no_result_at_seal).toBe(0);
   });
 });
+
+describe("demonstration label scope (BR-08)", () => {
+  it("keeps the label on fixture-backed feed health even when live data is enabled", async () => {
+    const { showsDemoBanner } = await import("../Layout");
+    expect(showsDemoBanner("/health", false)).toBe(true);
+    expect(showsDemoBanner("/", false)).toBe(false);
+    expect(showsDemoBanner("/sessions/2", false)).toBe(false);
+    expect(showsDemoBanner("/sessions", true)).toBe(true);
+  });
+});

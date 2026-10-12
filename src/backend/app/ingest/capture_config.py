@@ -39,6 +39,8 @@ class CaptureConfig:
     max_retries_per_request: int
     gate_references: tuple[tuple[str, str], ...]
     active_session_id: int | None = None
+    # Approved mapping artefact; when set, venues capture only its instruments.
+    mapping_artefact: str | None = None
 
     def due(self, now: datetime, last_attempt_at: dict[str, datetime]) -> tuple[VenueSchedule, ...]:
         """Return venues due according to their own cadence; there is no global poll interval."""
@@ -160,6 +162,11 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         )
     if live_enabled and not required_gates <= set(gates):
         raise CaptureConfigError("live capture requires G1, B1, B11, and B13 evidence references")
+    mapping_artefact = raw.get("mapping_artefact")
+    if mapping_artefact is not None and (
+        not isinstance(mapping_artefact, str) or not mapping_artefact.strip()
+    ):
+        raise CaptureConfigError("mapping_artefact must be a non-empty path")
     return CaptureConfig(
         live_enabled,
         tuple(schedules),
@@ -167,6 +174,7 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         max_retries,
         tuple(sorted(gates.items())),
         active_session_id,
+        mapping_artefact,
     )
 
 

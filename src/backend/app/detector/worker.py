@@ -21,6 +21,30 @@ class DetectorConfig:
     threshold_ref: str = "wave2-configured-v1"
     detector_method: str = "cross-venue-range-v1"
     expected_derivation_mode: str | None = None
+    # Versioned B2 policy (seconds). None keeps the pre-policy behaviour for existing scopes.
+    freshness_seconds: Decimal | None = None
+    alignment_seconds: Decimal | None = None
+
+
+POLICY_EXCLUDED_REASON = "fewer than two venue observations within the freshness/alignment policy"
+
+
+def _apply_policy(conn: psycopg.Connection, config: DetectorConfig, snapshot_id: int, rows):
+    """Keep comparison quotes received within the policy windows of the evaluated snapshot."""
+    if config.freshness_seconds is None and config.alignment_seconds is None:
+        return rows, False
+    reference = conn.execute(
+        "SELECT received_ts FROM market_snapshots WHERE id=%s", (snapshot_id,)
+    ).fetchone()[0]
+    kept = []
+    for row in rows:
+        offset = Decimal(str((reference - row[6]).total_seconds()))
+        if config.freshness_seconds is not None and offset > config.freshness_seconds:
+            continue
+        if config.alignment_seconds is not None and abs(offset) > config.alignment_seconds:
+            continue
+        kept.append(row)
+    return kept, len(kept) != len(rows)
 
 
 def _evidence(conn: psycopg.Connection, scope_id: int, seq: int, snapshot_id: int):
@@ -57,6 +81,10 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
         or not config.threshold.is_finite()
         or config.threshold < 0
         or not config.threshold_ref.strip()
+        or any(
+            value is not None and (not value.is_finite() or value <= 0)
+            for value in (config.freshness_seconds, config.alignment_seconds)
+        )
     ):
         raise ValueError(
             "batch_size and threshold_ref must be valid; threshold must be non-negative"
@@ -103,9 +131,13 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
         ).fetchall()
         for (snapshot_id,) in snapshots:
             seq = checkpoint + 1
-            comparison_rows = _evidence(conn, scope_id, seq, snapshot_id)
+            comparison_rows, filtered = _apply_policy(
+                conn, config, snapshot_id, _evidence(conn, scope_id, seq, snapshot_id)
+            )
             evaluation = evaluate(comparison_rows, config.threshold)
             decision, reason, best = evaluation
+            if filtered and decision == "insufficient_coverage":
+                reason = POLICY_EXCLUDED_REASON
             conn.execute(
                 "INSERT INTO detector_inputs(scope_id,seq,market_snapshot_id,derivation_id,decision,decision_reason,claimed_at) "
                 "VALUES (%s,%s,%s,%s,%s,%s,%s)",

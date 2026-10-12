@@ -178,8 +178,8 @@ def test_one_venue_timeout_does_not_block_another_venue(database_at, tmp_path):
         rows_by_venue = conn.execute(
             "SELECT v.slug, c.attempts, c.responses, c.failed_results "
             "FROM venue_capture_counts c JOIN venues v ON v.id = c.venue_id "
-            "WHERE c.session_id = %s ORDER BY v.slug",
-            (session_id,),
+            "WHERE c.session_id = %s AND v.slug = ANY(%s) ORDER BY v.slug",
+            (session_id, [adapter.venue_slug for adapter in adapters]),
         ).fetchall()
         assert rows_by_venue == [
             (adapters[0].venue_slug, 4, 0, 4),
@@ -188,8 +188,8 @@ def test_one_venue_timeout_does_not_block_another_venue(database_at, tmp_path):
         assert (
             conn.execute(
                 "SELECT count(DISTINCT v.failure_domain) FROM venue_capture_counts c "
-                "JOIN venues v ON v.id = c.venue_id WHERE c.session_id = %s",
-                (session_id,),
+                "JOIN venues v ON v.id = c.venue_id WHERE c.session_id = %s AND v.slug = ANY(%s)",
+                (session_id, [adapter.venue_slug for adapter in adapters]),
             ).fetchone()[0]
             == 2
         )
@@ -344,8 +344,8 @@ def test_concurrent_live_loops_isolate_provider_failure_and_seal(database_at, tm
         rows_by_venue = conn.execute(
             "SELECT v.slug, c.attempts, c.responses, c.failed_results "
             "FROM venue_capture_counts c JOIN venues v ON v.id=c.venue_id "
-            "WHERE c.session_id=%s ORDER BY v.slug",
-            (session_id,),
+            "WHERE c.session_id=%s AND v.slug = ANY(%s) ORDER BY v.slug",
+            (session_id, [adapter.venue_slug for adapter in adapters]),
         ).fetchall()
         assert conn.execute(
             "SELECT state, drain_outcome FROM collection_sessions WHERE id=%s", (session_id,)

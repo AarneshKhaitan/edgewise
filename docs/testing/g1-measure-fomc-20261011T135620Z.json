@@ -1,0 +1,3579 @@
+{
+  "content_change": {
+    "kalshi:KXFEDDECISION-26OCT-H0": {
+      "changes": 9,
+      "intervals_between_changes_seconds": {
+        "max": 503.70841,
+        "mean": 177.491,
+        "min": 62.332959,
+        "n": 8,
+        "p50": 155.818925,
+        "p90": 256.800983,
+        "p95": 503.70841
+      },
+      "observations": 51
+    },
+    "polymarket:110888499829": {
+      "changes": 33,
+      "intervals_between_changes_seconds": {
+        "max": 218.25932,
+        "mean": 52.162,
+        "min": 31.080193,
+        "n": 32,
+        "p50": 31.217347,
+        "p90": 124.592113,
+        "p95": 124.688128
+      },
+      "observations": 51
+    },
+    "polymarket:111061902544": {
+      "changes": 50,
+      "intervals_between_changes_seconds": {
+        "max": 98.324934,
+        "mean": 34.7,
+        "min": 31.080193,
+        "n": 49,
+        "p50": 31.184631,
+        "p90": 31.526956,
+        "p95": 67.372465
+      },
+      "observations": 51
+    },
+    "polymarket:332685103505": {
+      "changes": 33,
+      "intervals_between_changes_seconds": {
+        "max": 218.25932,
+        "mean": 52.162,
+        "min": 31.080193,
+        "n": 32,
+        "p50": 31.217347,
+        "p90": 124.592113,
+        "p95": 124.688128
+      },
+      "observations": 51
+    },
+    "polymarket:420387758661": {
+      "changes": 50,
+      "intervals_between_changes_seconds": {
+        "max": 98.324934,
+        "mean": 34.7,
+        "min": 31.080193,
+        "n": 49,
+        "p50": 31.184631,
+        "p90": 31.526956,
+        "p95": 67.372465
+      },
+      "observations": 51
+    },
+    "polymarket:551597227614": {
+      "changes": 49,
+      "intervals_between_changes_seconds": {
+        "max": 98.324934,
+        "mean": 35.423,
+        "min": 31.080193,
+        "n": 48,
+        "p50": 31.184811,
+        "p90": 31.628334,
+        "p95": 67.372465
+      },
+      "observations": 51
+    },
+    "polymarket:786323950833": {
+      "changes": 49,
+      "intervals_between_changes_seconds": {
+        "max": 98.324934,
+        "mean": 35.423,
+        "min": 31.080193,
+        "n": 48,
+        "p50": 31.184811,
+        "p90": 31.628334,
+        "p95": 67.372465
+      },
+      "observations": 51
+    }
+  },
+  "generated_at": "2026-10-11T14:25:15.824Z",
+  "limitations": [
+    "Content changes are detected only at the polling interval; faster changes are not observable.",
+    "Kalshi order books carry no provider timestamp; Kalshi freshness can use receipt time only.",
+    "Absent rate-limit headers are recorded as not_offered; no quota fact is inferred.",
+    "Order-book levels are hashed in memory; no response body is written."
+  ],
+  "polymarket_provider_timestamp_age_seconds": {
+    "max": 43.269,
+    "mean": 7.066,
+    "min": 0.036,
+    "n": 306,
+    "p50": 2.889,
+    "p90": 19.319,
+    "p95": 24.488
+  },
+  "provider_hash_change": {
+    "polymarket:110888499829": {
+      "changes": 48,
+      "observations": 51
+    },
+    "polymarket:111061902544": {
+      "changes": 50,
+      "observations": 51
+    },
+    "polymarket:332685103505": {
+      "changes": 48,
+      "observations": 51
+    },
+    "polymarket:420387758661": {
+      "changes": 50,
+      "observations": 51
+    },
+    "polymarket:551597227614": {
+      "changes": 50,
+      "observations": 51
+    },
+    "polymarket:786323950833": {
+      "changes": 50,
+      "observations": 51
+    }
+  },
+  "providers": {
+    "kalshi": {
+      "empty_book_responses": 0,
+      "incomplete_market_observations": 0,
+      "latency_ms": {
+        "max": 3158,
+        "mean": 912.824,
+        "min": 771,
+        "n": 51,
+        "p50": 837,
+        "p90": 938,
+        "p95": 1184
+      },
+      "outcomes": {
+        "http_ok": 51,
+        "transport_error": 5
+      },
+      "rate_limit_headers": {
+        "retry-after": [
+          "not_offered"
+        ],
+        "x-ratelimit-limit": [
+          "not_offered"
+        ],
+        "x-ratelimit-remaining": [
+          "not_offered"
+        ],
+        "x-ratelimit-reset": [
+          "not_offered"
+        ]
+      },
+      "requests": 56
+    },
+    "polymarket": {
+      "empty_book_responses": 0,
+      "incomplete_market_observations": 0,
+      "latency_ms": {
+        "max": 825,
+        "mean": 335.235,
+        "min": 270,
+        "n": 51,
+        "p50": 322,
+        "p90": 359,
+        "p95": 424
+      },
+      "outcomes": {
+        "http_ok": 51,
+        "transport_error": 5
+      },
+      "rate_limit_headers": {
+        "retry-after": [
+          "not_offered"
+        ],
+        "x-ratelimit-limit": [
+          "not_offered"
+        ],
+        "x-ratelimit-remaining": [
+          "not_offered"
+        ],
+        "x-ratelimit-reset": [
+          "not_offered"
+        ]
+      },
+      "requests": 56
+    }
+  },
+  "report_type": "G1 bounded cadence measurement (B11)",
+  "requests": [
+    {
+      "cycle": 1,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 440,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T13:55:41.125Z",
+        "polymarket:111061902544": "2026-10-11T13:56:23.445Z",
+        "polymarket:332685103505": "2026-10-11T13:55:41.125Z",
+        "polymarket:420387758661": "2026-10-11T13:56:23.445Z",
+        "polymarket:551597227614": "2026-10-11T13:56:23.458Z",
+        "polymarket:786323950833": "2026-10-11T13:56:23.458Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:56:23.493Z",
+      "requested_at": "2026-10-11T13:56:23.053Z",
+      "status": 200
+    },
+    {
+      "cycle": 1,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 819,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:56:24.317Z",
+      "requested_at": "2026-10-11T13:56:23.498Z",
+      "status": 200
+    },
+    {
+      "cycle": 2,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 324,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T13:56:37.126Z",
+        "polymarket:111061902544": "2026-10-11T13:56:52.000Z",
+        "polymarket:332685103505": "2026-10-11T13:56:37.126Z",
+        "polymarket:420387758661": "2026-10-11T13:56:52.000Z",
+        "polymarket:551597227614": "2026-10-11T13:56:54.140Z",
+        "polymarket:786323950833": "2026-10-11T13:56:54.140Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:56:54.651Z",
+      "requested_at": "2026-10-11T13:56:54.326Z",
+      "status": 200
+    },
+    {
+      "cycle": 2,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 790,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:56:55.460Z",
+      "requested_at": "2026-10-11T13:56:54.669Z",
+      "status": 200
+    },
+    {
+      "cycle": 3,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 316,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T13:57:25.032Z",
+        "polymarket:111061902544": "2026-10-11T13:57:23.467Z",
+        "polymarket:332685103505": "2026-10-11T13:57:25.032Z",
+        "polymarket:420387758661": "2026-10-11T13:57:23.467Z",
+        "polymarket:551597227614": "2026-10-11T13:57:24.900Z",
+        "polymarket:786323950833": "2026-10-11T13:57:24.900Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:57:25.784Z",
+      "requested_at": "2026-10-11T13:57:25.467Z",
+      "status": 200
+    },
+    {
+      "cycle": 3,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 795,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:57:26.588Z",
+      "requested_at": "2026-10-11T13:57:25.792Z",
+      "status": 200
+    },
+    {
+      "cycle": 4,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 352,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T13:57:50.025Z",
+        "polymarket:111061902544": "2026-10-11T13:57:55.840Z",
+        "polymarket:332685103505": "2026-10-11T13:57:50.025Z",
+        "polymarket:420387758661": "2026-10-11T13:57:55.840Z",
+        "polymarket:551597227614": "2026-10-11T13:57:54.697Z",
+        "polymarket:786323950833": "2026-10-11T13:57:54.697Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:57:56.944Z",
+      "requested_at": "2026-10-11T13:57:56.591Z",
+      "status": 200
+    },
+    {
+      "cycle": 4,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 781,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:57:57.732Z",
+      "requested_at": "2026-10-11T13:57:56.951Z",
+      "status": 200
+    },
+    {
+      "cycle": 5,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 284,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T13:58:24.280Z",
+        "polymarket:111061902544": "2026-10-11T13:58:25.135Z",
+        "polymarket:332685103505": "2026-10-11T13:58:24.280Z",
+        "polymarket:420387758661": "2026-10-11T13:58:25.135Z",
+        "polymarket:551597227614": "2026-10-11T13:58:25.279Z",
+        "polymarket:786323950833": "2026-10-11T13:58:25.279Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:58:28.024Z",
+      "requested_at": "2026-10-11T13:58:27.739Z",
+      "status": 200
+    },
+    {
+      "cycle": 5,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 834,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:58:28.864Z",
+      "requested_at": "2026-10-11T13:58:28.029Z",
+      "status": 200
+    },
+    {
+      "cycle": 6,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 325,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T13:58:54.536Z",
+        "polymarket:111061902544": "2026-10-11T13:58:58.000Z",
+        "polymarket:332685103505": "2026-10-11T13:58:54.536Z",
+        "polymarket:420387758661": "2026-10-11T13:58:58.000Z",
+        "polymarket:551597227614": "2026-10-11T13:58:49.711Z",
+        "polymarket:786323950833": "2026-10-11T13:58:49.711Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:58:59.200Z",
+      "requested_at": "2026-10-11T13:58:58.874Z",
+      "status": 200
+    },
+    {
+      "cycle": 6,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 925,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:59:00.137Z",
+      "requested_at": "2026-10-11T13:58:59.211Z",
+      "status": 200
+    },
+    {
+      "cycle": 7,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 315,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T13:59:14.182Z",
+        "polymarket:111061902544": "2026-10-11T13:59:29.955Z",
+        "polymarket:332685103505": "2026-10-11T13:59:14.182Z",
+        "polymarket:420387758661": "2026-10-11T13:59:29.955Z",
+        "polymarket:551597227614": "2026-10-11T13:59:30.082Z",
+        "polymarket:786323950833": "2026-10-11T13:59:30.082Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:59:30.464Z",
+      "requested_at": "2026-10-11T13:59:30.149Z",
+      "status": 200
+    },
+    {
+      "cycle": 7,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 894,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T13:59:31.368Z",
+      "requested_at": "2026-10-11T13:59:30.474Z",
+      "status": 200
+    },
+    {
+      "cycle": 8,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 308,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T13:59:50.151Z",
+        "polymarket:111061902544": "2026-10-11T14:00:00.611Z",
+        "polymarket:332685103505": "2026-10-11T13:59:50.151Z",
+        "polymarket:420387758661": "2026-10-11T14:00:00.611Z",
+        "polymarket:551597227614": "2026-10-11T14:00:01.361Z",
+        "polymarket:786323950833": "2026-10-11T14:00:01.361Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:00:01.685Z",
+      "requested_at": "2026-10-11T14:00:01.376Z",
+      "status": 200
+    },
+    {
+      "cycle": 8,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 795,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:00:02.483Z",
+      "requested_at": "2026-10-11T14:00:01.687Z",
+      "status": 200
+    },
+    {
+      "cycle": 9,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 316,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:00:14.988Z",
+        "polymarket:111061902544": "2026-10-11T14:00:32.534Z",
+        "polymarket:332685103505": "2026-10-11T14:00:14.988Z",
+        "polymarket:420387758661": "2026-10-11T14:00:32.534Z",
+        "polymarket:551597227614": "2026-10-11T14:00:32.249Z",
+        "polymarket:786323950833": "2026-10-11T14:00:32.249Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:00:32.801Z",
+      "requested_at": "2026-10-11T14:00:32.485Z",
+      "status": 200
+    },
+    {
+      "cycle": 9,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 816,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:00:33.620Z",
+      "requested_at": "2026-10-11T14:00:32.804Z",
+      "status": 200
+    },
+    {
+      "cycle": 10,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 270,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:00:39.412Z",
+        "polymarket:111061902544": "2026-10-11T14:00:56.000Z",
+        "polymarket:332685103505": "2026-10-11T14:00:39.412Z",
+        "polymarket:420387758661": "2026-10-11T14:00:56.000Z",
+        "polymarket:551597227614": "2026-10-11T14:01:02.500Z",
+        "polymarket:786323950833": "2026-10-11T14:01:02.500Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:01:03.899Z",
+      "requested_at": "2026-10-11T14:01:03.629Z",
+      "status": 200
+    },
+    {
+      "cycle": 10,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 813,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:01:04.718Z",
+      "requested_at": "2026-10-11T14:01:03.904Z",
+      "status": 200
+    },
+    {
+      "cycle": 11,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 322,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:01:21.427Z",
+        "polymarket:111061902544": "2026-10-11T14:01:34.724Z",
+        "polymarket:332685103505": "2026-10-11T14:01:21.427Z",
+        "polymarket:420387758661": "2026-10-11T14:01:34.724Z",
+        "polymarket:551597227614": "2026-10-11T14:01:34.709Z",
+        "polymarket:786323950833": "2026-10-11T14:01:34.709Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:01:35.048Z",
+      "requested_at": "2026-10-11T14:01:34.726Z",
+      "status": 200
+    },
+    {
+      "cycle": 11,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 847,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:01:35.897Z",
+      "requested_at": "2026-10-11T14:01:35.050Z",
+      "status": 200
+    },
+    {
+      "cycle": 12,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 343,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:02:01.537Z",
+        "polymarket:111061902544": "2026-10-11T14:02:01.540Z",
+        "polymarket:332685103505": "2026-10-11T14:02:01.537Z",
+        "polymarket:420387758661": "2026-10-11T14:02:01.540Z",
+        "polymarket:551597227614": "2026-10-11T14:02:05.881Z",
+        "polymarket:786323950833": "2026-10-11T14:02:05.881Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:02:06.255Z",
+      "requested_at": "2026-10-11T14:02:05.911Z",
+      "status": 200
+    },
+    {
+      "cycle": 12,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 931,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:02:07.197Z",
+      "requested_at": "2026-10-11T14:02:06.266Z",
+      "status": 200
+    },
+    {
+      "cycle": 13,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 359,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:02:21.972Z",
+        "polymarket:111061902544": "2026-10-11T14:02:37.000Z",
+        "polymarket:332685103505": "2026-10-11T14:02:21.972Z",
+        "polymarket:420387758661": "2026-10-11T14:02:37.000Z",
+        "polymarket:551597227614": "2026-10-11T14:02:37.344Z",
+        "polymarket:786323950833": "2026-10-11T14:02:37.344Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:02:37.559Z",
+      "requested_at": "2026-10-11T14:02:37.200Z",
+      "status": 200
+    },
+    {
+      "cycle": 13,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 812,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:02:38.386Z",
+      "requested_at": "2026-10-11T14:02:37.574Z",
+      "status": 200
+    },
+    {
+      "cycle": 14,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 296,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:02:42.352Z",
+        "polymarket:111061902544": "2026-10-11T14:03:07.001Z",
+        "polymarket:332685103505": "2026-10-11T14:02:42.352Z",
+        "polymarket:420387758661": "2026-10-11T14:03:07.001Z",
+        "polymarket:551597227614": "2026-10-11T14:03:08.332Z",
+        "polymarket:786323950833": "2026-10-11T14:03:08.332Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:03:08.690Z",
+      "requested_at": "2026-10-11T14:03:08.393Z",
+      "status": 200
+    },
+    {
+      "cycle": 14,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 788,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:03:09.491Z",
+      "requested_at": "2026-10-11T14:03:08.702Z",
+      "status": 200
+    },
+    {
+      "cycle": 15,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 304,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:03:38.692Z",
+        "polymarket:111061902544": "2026-10-11T14:03:34.385Z",
+        "polymarket:332685103505": "2026-10-11T14:03:38.692Z",
+        "polymarket:420387758661": "2026-10-11T14:03:34.385Z",
+        "polymarket:551597227614": "2026-10-11T14:03:39.000Z",
+        "polymarket:786323950833": "2026-10-11T14:03:39.000Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:03:39.797Z",
+      "requested_at": "2026-10-11T14:03:39.493Z",
+      "status": 200
+    },
+    {
+      "cycle": 15,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 865,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:03:40.669Z",
+      "requested_at": "2026-10-11T14:03:39.803Z",
+      "status": 200
+    },
+    {
+      "cycle": 16,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 350,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:03:38.692Z",
+        "polymarket:111061902544": "2026-10-11T14:04:09.260Z",
+        "polymarket:332685103505": "2026-10-11T14:03:38.692Z",
+        "polymarket:420387758661": "2026-10-11T14:04:09.260Z",
+        "polymarket:551597227614": "2026-10-11T14:04:09.242Z",
+        "polymarket:786323950833": "2026-10-11T14:04:09.242Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:04:11.024Z",
+      "requested_at": "2026-10-11T14:04:10.673Z",
+      "status": 200
+    },
+    {
+      "cycle": 16,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 779,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:04:11.810Z",
+      "requested_at": "2026-10-11T14:04:11.030Z",
+      "status": 200
+    },
+    {
+      "cycle": 17,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 340,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:04:15.707Z",
+        "polymarket:111061902544": "2026-10-11T14:04:37.964Z",
+        "polymarket:332685103505": "2026-10-11T14:04:15.707Z",
+        "polymarket:420387758661": "2026-10-11T14:04:37.964Z",
+        "polymarket:551597227614": "2026-10-11T14:04:40.377Z",
+        "polymarket:786323950833": "2026-10-11T14:04:40.377Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:04:42.159Z",
+      "requested_at": "2026-10-11T14:04:41.818Z",
+      "status": 200
+    },
+    {
+      "cycle": 17,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 848,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:04:43.020Z",
+      "requested_at": "2026-10-11T14:04:42.171Z",
+      "status": 200
+    },
+    {
+      "cycle": 18,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 298,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:04:49.873Z",
+        "polymarket:111061902544": "2026-10-11T14:05:12.667Z",
+        "polymarket:332685103505": "2026-10-11T14:04:49.873Z",
+        "polymarket:420387758661": "2026-10-11T14:05:12.667Z",
+        "polymarket:551597227614": "2026-10-11T14:05:12.228Z",
+        "polymarket:786323950833": "2026-10-11T14:05:12.228Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:05:13.334Z",
+      "requested_at": "2026-10-11T14:05:13.035Z",
+      "status": 200
+    },
+    {
+      "cycle": 18,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 837,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:05:14.180Z",
+      "requested_at": "2026-10-11T14:05:13.342Z",
+      "status": 200
+    },
+    {
+      "cycle": 19,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 385,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:05:33.127Z",
+        "polymarket:111061902544": "2026-10-11T14:05:44.001Z",
+        "polymarket:332685103505": "2026-10-11T14:05:33.127Z",
+        "polymarket:420387758661": "2026-10-11T14:05:44.001Z",
+        "polymarket:551597227614": "2026-10-11T14:05:43.835Z",
+        "polymarket:786323950833": "2026-10-11T14:05:43.835Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:05:44.568Z",
+      "requested_at": "2026-10-11T14:05:44.182Z",
+      "status": 200
+    },
+    {
+      "cycle": 19,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 841,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:05:45.422Z",
+      "requested_at": "2026-10-11T14:05:44.580Z",
+      "status": 200
+    },
+    {
+      "cycle": 20,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 322,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:05:54.692Z",
+        "polymarket:111061902544": "2026-10-11T14:06:12.000Z",
+        "polymarket:332685103505": "2026-10-11T14:05:54.692Z",
+        "polymarket:420387758661": "2026-10-11T14:06:12.000Z",
+        "polymarket:551597227614": "2026-10-11T14:05:54.692Z",
+        "polymarket:786323950833": "2026-10-11T14:05:54.692Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:06:15.756Z",
+      "requested_at": "2026-10-11T14:06:15.433Z",
+      "status": 200
+    },
+    {
+      "cycle": 20,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 1902,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:06:17.669Z",
+      "requested_at": "2026-10-11T14:06:15.767Z",
+      "status": 200
+    },
+    {
+      "cycle": 21,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": "dns_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:06:47.683Z",
+      "status": null
+    },
+    {
+      "cycle": 21,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": "dns_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:06:47.687Z",
+      "status": null
+    },
+    {
+      "cycle": 22,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": "connection_timeout",
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:07:17.712Z",
+      "status": null
+    },
+    {
+      "cycle": 22,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": "connection_timeout",
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:07:20.726Z",
+      "status": null
+    },
+    {
+      "cycle": 23,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 338,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:07:53.775Z",
+        "polymarket:111061902544": "2026-10-11T14:07:47.348Z",
+        "polymarket:332685103505": "2026-10-11T14:07:53.775Z",
+        "polymarket:420387758661": "2026-10-11T14:07:47.348Z",
+        "polymarket:551597227614": "2026-10-11T14:07:53.775Z",
+        "polymarket:786323950833": "2026-10-11T14:07:53.775Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:07:54.081Z",
+      "requested_at": "2026-10-11T14:07:53.742Z",
+      "status": 200
+    },
+    {
+      "cycle": 23,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 849,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:07:54.946Z",
+      "requested_at": "2026-10-11T14:07:54.096Z",
+      "status": 200
+    },
+    {
+      "cycle": 24,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 327,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:08:16.276Z",
+        "polymarket:111061902544": "2026-10-11T14:08:23.432Z",
+        "polymarket:332685103505": "2026-10-11T14:08:16.276Z",
+        "polymarket:420387758661": "2026-10-11T14:08:23.432Z",
+        "polymarket:551597227614": "2026-10-11T14:08:23.834Z",
+        "polymarket:786323950833": "2026-10-11T14:08:23.834Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:08:25.279Z",
+      "requested_at": "2026-10-11T14:08:24.951Z",
+      "status": 200
+    },
+    {
+      "cycle": 24,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 809,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:08:26.097Z",
+      "requested_at": "2026-10-11T14:08:25.287Z",
+      "status": 200
+    },
+    {
+      "cycle": 25,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 350,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:08:53.925Z",
+        "polymarket:111061902544": "2026-10-11T14:08:56.004Z",
+        "polymarket:332685103505": "2026-10-11T14:08:53.925Z",
+        "polymarket:420387758661": "2026-10-11T14:08:56.004Z",
+        "polymarket:551597227614": "2026-10-11T14:08:53.672Z",
+        "polymarket:786323950833": "2026-10-11T14:08:53.672Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:08:56.465Z",
+      "requested_at": "2026-10-11T14:08:56.115Z",
+      "status": 200
+    },
+    {
+      "cycle": 25,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 850,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:08:57.322Z",
+      "requested_at": "2026-10-11T14:08:56.471Z",
+      "status": 200
+    },
+    {
+      "cycle": 26,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 358,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:09:18.481Z",
+        "polymarket:111061902544": "2026-10-11T14:09:23.427Z",
+        "polymarket:332685103505": "2026-10-11T14:09:18.481Z",
+        "polymarket:420387758661": "2026-10-11T14:09:23.427Z",
+        "polymarket:551597227614": "2026-10-11T14:09:23.493Z",
+        "polymarket:786323950833": "2026-10-11T14:09:23.493Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:09:27.682Z",
+      "requested_at": "2026-10-11T14:09:27.324Z",
+      "status": 200
+    },
+    {
+      "cycle": 26,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 800,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:09:28.497Z",
+      "requested_at": "2026-10-11T14:09:27.696Z",
+      "status": 200
+    },
+    {
+      "cycle": 27,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 299,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:09:54.069Z",
+        "polymarket:111061902544": "2026-10-11T14:09:57.236Z",
+        "polymarket:332685103505": "2026-10-11T14:09:54.069Z",
+        "polymarket:420387758661": "2026-10-11T14:09:57.236Z",
+        "polymarket:551597227614": "2026-10-11T14:09:55.422Z",
+        "polymarket:786323950833": "2026-10-11T14:09:55.422Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:09:58.813Z",
+      "requested_at": "2026-10-11T14:09:58.513Z",
+      "status": 200
+    },
+    {
+      "cycle": 27,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 784,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:09:59.605Z",
+      "requested_at": "2026-10-11T14:09:58.821Z",
+      "status": 200
+    },
+    {
+      "cycle": 28,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 825,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:10:29.392Z",
+        "polymarket:111061902544": "2026-10-11T14:10:29.923Z",
+        "polymarket:332685103505": "2026-10-11T14:10:29.392Z",
+        "polymarket:420387758661": "2026-10-11T14:10:29.923Z",
+        "polymarket:551597227614": "2026-10-11T14:10:29.391Z",
+        "polymarket:786323950833": "2026-10-11T14:10:29.391Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:10:30.441Z",
+      "requested_at": "2026-10-11T14:10:29.615Z",
+      "status": 200
+    },
+    {
+      "cycle": 28,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 1184,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:10:31.639Z",
+      "requested_at": "2026-10-11T14:10:30.454Z",
+      "status": 200
+    },
+    {
+      "cycle": 29,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 319,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:10:55.081Z",
+        "polymarket:111061902544": "2026-10-11T14:11:01.913Z",
+        "polymarket:332685103505": "2026-10-11T14:10:55.081Z",
+        "polymarket:420387758661": "2026-10-11T14:11:01.913Z",
+        "polymarket:551597227614": "2026-10-11T14:11:01.676Z",
+        "polymarket:786323950833": "2026-10-11T14:11:01.676Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:11:01.968Z",
+      "requested_at": "2026-10-11T14:11:01.648Z",
+      "status": 200
+    },
+    {
+      "cycle": 29,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 781,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:11:02.754Z",
+      "requested_at": "2026-10-11T14:11:01.972Z",
+      "status": 200
+    },
+    {
+      "cycle": 30,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 306,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:11:16.178Z",
+        "polymarket:111061902544": "2026-10-11T14:11:29.001Z",
+        "polymarket:332685103505": "2026-10-11T14:11:16.178Z",
+        "polymarket:420387758661": "2026-10-11T14:11:29.001Z",
+        "polymarket:551597227614": "2026-10-11T14:11:25.001Z",
+        "polymarket:786323950833": "2026-10-11T14:11:25.001Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:11:33.065Z",
+      "requested_at": "2026-10-11T14:11:32.758Z",
+      "status": 200
+    },
+    {
+      "cycle": 30,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 911,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:11:33.979Z",
+      "requested_at": "2026-10-11T14:11:33.068Z",
+      "status": 200
+    },
+    {
+      "cycle": 31,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 324,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:11:37.932Z",
+        "polymarket:111061902544": "2026-10-11T14:12:03.325Z",
+        "polymarket:332685103505": "2026-10-11T14:11:37.932Z",
+        "polymarket:420387758661": "2026-10-11T14:12:03.325Z",
+        "polymarket:551597227614": "2026-10-11T14:12:02.273Z",
+        "polymarket:786323950833": "2026-10-11T14:12:02.273Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:12:04.314Z",
+      "requested_at": "2026-10-11T14:12:03.989Z",
+      "status": 200
+    },
+    {
+      "cycle": 31,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 844,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:12:05.171Z",
+      "requested_at": "2026-10-11T14:12:04.326Z",
+      "status": 200
+    },
+    {
+      "cycle": 32,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 317,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:12:23.461Z",
+        "polymarket:111061902544": "2026-10-11T14:12:23.462Z",
+        "polymarket:332685103505": "2026-10-11T14:12:23.461Z",
+        "polymarket:420387758661": "2026-10-11T14:12:23.462Z",
+        "polymarket:551597227614": "2026-10-11T14:12:25.402Z",
+        "polymarket:786323950833": "2026-10-11T14:12:25.402Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:12:35.499Z",
+      "requested_at": "2026-10-11T14:12:35.181Z",
+      "status": 200
+    },
+    {
+      "cycle": 32,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 938,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:12:36.441Z",
+      "requested_at": "2026-10-11T14:12:35.503Z",
+      "status": 200
+    },
+    {
+      "cycle": 33,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 296,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:12:23.461Z",
+        "polymarket:111061902544": "2026-10-11T14:12:47.411Z",
+        "polymarket:332685103505": "2026-10-11T14:12:23.461Z",
+        "polymarket:420387758661": "2026-10-11T14:12:47.411Z",
+        "polymarket:551597227614": "2026-10-11T14:13:04.171Z",
+        "polymarket:786323950833": "2026-10-11T14:13:04.171Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:13:06.730Z",
+      "requested_at": "2026-10-11T14:13:06.433Z",
+      "status": 200
+    },
+    {
+      "cycle": 33,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 804,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:13:07.537Z",
+      "requested_at": "2026-10-11T14:13:06.733Z",
+      "status": 200
+    },
+    {
+      "cycle": 34,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 287,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:13:25.147Z",
+        "polymarket:111061902544": "2026-10-11T14:13:35.064Z",
+        "polymarket:332685103505": "2026-10-11T14:13:25.147Z",
+        "polymarket:420387758661": "2026-10-11T14:13:35.064Z",
+        "polymarket:551597227614": "2026-10-11T14:13:36.529Z",
+        "polymarket:786323950833": "2026-10-11T14:13:36.529Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:13:37.836Z",
+      "requested_at": "2026-10-11T14:13:37.548Z",
+      "status": 200
+    },
+    {
+      "cycle": 34,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 837,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:13:38.680Z",
+      "requested_at": "2026-10-11T14:13:37.842Z",
+      "status": 200
+    },
+    {
+      "cycle": 35,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 318,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:13:45.262Z",
+        "polymarket:111061902544": "2026-10-11T14:13:59.000Z",
+        "polymarket:332685103505": "2026-10-11T14:13:45.262Z",
+        "polymarket:420387758661": "2026-10-11T14:13:59.000Z",
+        "polymarket:551597227614": "2026-10-11T14:13:48.975Z",
+        "polymarket:786323950833": "2026-10-11T14:13:48.975Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:14:09.001Z",
+      "requested_at": "2026-10-11T14:14:08.683Z",
+      "status": 200
+    },
+    {
+      "cycle": 35,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 780,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:14:09.798Z",
+      "requested_at": "2026-10-11T14:14:09.017Z",
+      "status": 200
+    },
+    {
+      "cycle": 36,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 283,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:14:37.893Z",
+        "polymarket:111061902544": "2026-10-11T14:14:39.869Z",
+        "polymarket:332685103505": "2026-10-11T14:14:37.893Z",
+        "polymarket:420387758661": "2026-10-11T14:14:39.869Z",
+        "polymarket:551597227614": "2026-10-11T14:14:38.382Z",
+        "polymarket:786323950833": "2026-10-11T14:14:38.382Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:14:40.091Z",
+      "requested_at": "2026-10-11T14:14:39.807Z",
+      "status": 200
+    },
+    {
+      "cycle": 36,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 884,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:14:40.986Z",
+      "requested_at": "2026-10-11T14:14:40.102Z",
+      "status": 200
+    },
+    {
+      "cycle": 37,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 294,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:14:58.245Z",
+        "polymarket:111061902544": "2026-10-11T14:15:10.285Z",
+        "polymarket:332685103505": "2026-10-11T14:14:58.245Z",
+        "polymarket:420387758661": "2026-10-11T14:15:10.285Z",
+        "polymarket:551597227614": "2026-10-11T14:15:10.366Z",
+        "polymarket:786323950833": "2026-10-11T14:15:10.366Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:15:11.288Z",
+      "requested_at": "2026-10-11T14:15:10.994Z",
+      "status": 200
+    },
+    {
+      "cycle": 37,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 841,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:15:12.131Z",
+      "requested_at": "2026-10-11T14:15:11.289Z",
+      "status": 200
+    },
+    {
+      "cycle": 38,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 366,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:15:24.470Z",
+        "polymarket:111061902544": "2026-10-11T14:15:33.419Z",
+        "polymarket:332685103505": "2026-10-11T14:15:24.470Z",
+        "polymarket:420387758661": "2026-10-11T14:15:33.419Z",
+        "polymarket:551597227614": "2026-10-11T14:15:23.494Z",
+        "polymarket:786323950833": "2026-10-11T14:15:23.494Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:15:42.510Z",
+      "requested_at": "2026-10-11T14:15:42.143Z",
+      "status": 200
+    },
+    {
+      "cycle": 38,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 824,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:15:43.351Z",
+      "requested_at": "2026-10-11T14:15:42.524Z",
+      "status": 200
+    },
+    {
+      "cycle": 39,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 331,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:15:53.571Z",
+        "polymarket:111061902544": "2026-10-11T14:16:00.785Z",
+        "polymarket:332685103505": "2026-10-11T14:15:53.571Z",
+        "polymarket:420387758661": "2026-10-11T14:16:00.785Z",
+        "polymarket:551597227614": "2026-10-11T14:16:02.889Z",
+        "polymarket:786323950833": "2026-10-11T14:16:02.889Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:16:13.695Z",
+      "requested_at": "2026-10-11T14:16:13.363Z",
+      "status": 200
+    },
+    {
+      "cycle": 39,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 884,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:16:14.579Z",
+      "requested_at": "2026-10-11T14:16:13.695Z",
+      "status": 200
+    },
+    {
+      "cycle": 40,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 320,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:16:35.604Z",
+        "polymarket:111061902544": "2026-10-11T14:16:23.473Z",
+        "polymarket:332685103505": "2026-10-11T14:16:35.604Z",
+        "polymarket:420387758661": "2026-10-11T14:16:23.473Z",
+        "polymarket:551597227614": "2026-10-11T14:16:36.126Z",
+        "polymarket:786323950833": "2026-10-11T14:16:36.126Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:16:44.919Z",
+      "requested_at": "2026-10-11T14:16:44.599Z",
+      "status": 200
+    },
+    {
+      "cycle": 40,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 850,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:16:45.780Z",
+      "requested_at": "2026-10-11T14:16:44.930Z",
+      "status": 200
+    },
+    {
+      "cycle": 41,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 334,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:17:12.286Z",
+        "polymarket:111061902544": "2026-10-11T14:17:09.523Z",
+        "polymarket:332685103505": "2026-10-11T14:17:12.286Z",
+        "polymarket:420387758661": "2026-10-11T14:17:09.523Z",
+        "polymarket:551597227614": "2026-10-11T14:17:05.987Z",
+        "polymarket:786323950833": "2026-10-11T14:17:05.987Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:17:16.116Z",
+      "requested_at": "2026-10-11T14:17:15.781Z",
+      "status": 200
+    },
+    {
+      "cycle": 41,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 792,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:17:16.922Z",
+      "requested_at": "2026-10-11T14:17:16.129Z",
+      "status": 200
+    },
+    {
+      "cycle": 42,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 328,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:17:47.191Z",
+        "polymarket:111061902544": "2026-10-11T14:17:44.021Z",
+        "polymarket:332685103505": "2026-10-11T14:17:47.191Z",
+        "polymarket:420387758661": "2026-10-11T14:17:44.021Z",
+        "polymarket:551597227614": "2026-10-11T14:17:41.704Z",
+        "polymarket:786323950833": "2026-10-11T14:17:41.704Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:17:47.262Z",
+      "requested_at": "2026-10-11T14:17:46.933Z",
+      "status": 200
+    },
+    {
+      "cycle": 42,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 771,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:17:48.047Z",
+      "requested_at": "2026-10-11T14:17:47.275Z",
+      "status": 200
+    },
+    {
+      "cycle": 43,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 316,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:18:06.453Z",
+        "polymarket:111061902544": "2026-10-11T14:18:15.179Z",
+        "polymarket:332685103505": "2026-10-11T14:18:06.453Z",
+        "polymarket:420387758661": "2026-10-11T14:18:15.179Z",
+        "polymarket:551597227614": "2026-10-11T14:18:16.483Z",
+        "polymarket:786323950833": "2026-10-11T14:18:16.483Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:18:18.392Z",
+      "requested_at": "2026-10-11T14:18:18.075Z",
+      "status": 200
+    },
+    {
+      "cycle": 43,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 898,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:18:19.301Z",
+      "requested_at": "2026-10-11T14:18:18.402Z",
+      "status": 200
+    },
+    {
+      "cycle": 44,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": "connection_timeout",
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:18:49.302Z",
+      "status": null
+    },
+    {
+      "cycle": 44,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": "connection_timeout",
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:18:52.319Z",
+      "status": null
+    },
+    {
+      "cycle": 45,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 424,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:19:10.911Z",
+        "polymarket:111061902544": "2026-10-11T14:19:23.422Z",
+        "polymarket:332685103505": "2026-10-11T14:19:10.911Z",
+        "polymarket:420387758661": "2026-10-11T14:19:23.422Z",
+        "polymarket:551597227614": "2026-10-11T14:19:23.426Z",
+        "polymarket:786323950833": "2026-10-11T14:19:23.426Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:19:25.764Z",
+      "requested_at": "2026-10-11T14:19:25.340Z",
+      "status": 200
+    },
+    {
+      "cycle": 45,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 3158,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:19:28.932Z",
+      "requested_at": "2026-10-11T14:19:25.774Z",
+      "status": 200
+    },
+    {
+      "cycle": 46,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": "dns_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:19:58.946Z",
+      "status": null
+    },
+    {
+      "cycle": 46,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": "dns_failure",
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:19:58.957Z",
+      "status": null
+    },
+    {
+      "cycle": 47,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 302,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:20:27.944Z",
+        "polymarket:111061902544": "2026-10-11T14:20:28.881Z",
+        "polymarket:332685103505": "2026-10-11T14:20:27.944Z",
+        "polymarket:420387758661": "2026-10-11T14:20:28.881Z",
+        "polymarket:551597227614": "2026-10-11T14:20:27.336Z",
+        "polymarket:786323950833": "2026-10-11T14:20:27.336Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:20:29.273Z",
+      "requested_at": "2026-10-11T14:20:28.970Z",
+      "status": 200
+    },
+    {
+      "cycle": 47,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 1171,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:20:30.469Z",
+      "requested_at": "2026-10-11T14:20:29.297Z",
+      "status": 200
+    },
+    {
+      "cycle": 48,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": "connection_timeout",
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:21:00.477Z",
+      "status": null
+    },
+    {
+      "cycle": 48,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": "connection_timeout",
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "rate_limit_headers": "no_response",
+      "requested_at": "2026-10-11T14:21:03.477Z",
+      "status": null
+    },
+    {
+      "cycle": 49,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 311,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:21:22.404Z",
+        "polymarket:111061902544": "2026-10-11T14:21:28.872Z",
+        "polymarket:332685103505": "2026-10-11T14:21:22.404Z",
+        "polymarket:420387758661": "2026-10-11T14:21:28.872Z",
+        "polymarket:551597227614": "2026-10-11T14:21:34.311Z",
+        "polymarket:786323950833": "2026-10-11T14:21:34.311Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:21:36.815Z",
+      "requested_at": "2026-10-11T14:21:36.504Z",
+      "status": 200
+    },
+    {
+      "cycle": 49,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 786,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:21:37.609Z",
+      "requested_at": "2026-10-11T14:21:36.823Z",
+      "status": 200
+    },
+    {
+      "cycle": 50,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 325,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:21:42.725Z",
+        "polymarket:111061902544": "2026-10-11T14:22:07.535Z",
+        "polymarket:332685103505": "2026-10-11T14:21:42.725Z",
+        "polymarket:420387758661": "2026-10-11T14:22:07.535Z",
+        "polymarket:551597227614": "2026-10-11T14:21:57.998Z",
+        "polymarket:786323950833": "2026-10-11T14:21:57.998Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:22:07.941Z",
+      "requested_at": "2026-10-11T14:22:07.616Z",
+      "status": 200
+    },
+    {
+      "cycle": 50,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 842,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:22:08.790Z",
+      "requested_at": "2026-10-11T14:22:07.947Z",
+      "status": 200
+    },
+    {
+      "cycle": 51,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 304,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:22:28.212Z",
+        "polymarket:111061902544": "2026-10-11T14:22:39.007Z",
+        "polymarket:332685103505": "2026-10-11T14:22:28.212Z",
+        "polymarket:420387758661": "2026-10-11T14:22:39.007Z",
+        "polymarket:551597227614": "2026-10-11T14:22:28.212Z",
+        "polymarket:786323950833": "2026-10-11T14:22:28.212Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:22:39.106Z",
+      "requested_at": "2026-10-11T14:22:38.801Z",
+      "status": 200
+    },
+    {
+      "cycle": 51,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 787,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:22:39.905Z",
+      "requested_at": "2026-10-11T14:22:39.118Z",
+      "status": 200
+    },
+    {
+      "cycle": 52,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 354,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:22:55.066Z",
+        "polymarket:111061902544": "2026-10-11T14:23:09.659Z",
+        "polymarket:332685103505": "2026-10-11T14:22:55.066Z",
+        "polymarket:420387758661": "2026-10-11T14:23:09.659Z",
+        "polymarket:551597227614": "2026-10-11T14:23:08.077Z",
+        "polymarket:786323950833": "2026-10-11T14:23:08.077Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:23:10.273Z",
+      "requested_at": "2026-10-11T14:23:09.918Z",
+      "status": 200
+    },
+    {
+      "cycle": 52,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 796,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:23:11.070Z",
+      "requested_at": "2026-10-11T14:23:10.274Z",
+      "status": 200
+    },
+    {
+      "cycle": 53,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 324,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:23:40.692Z",
+        "polymarket:111061902544": "2026-10-11T14:23:31.150Z",
+        "polymarket:332685103505": "2026-10-11T14:23:40.692Z",
+        "polymarket:420387758661": "2026-10-11T14:23:31.150Z",
+        "polymarket:551597227614": "2026-10-11T14:23:40.381Z",
+        "polymarket:786323950833": "2026-10-11T14:23:40.381Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:23:41.409Z",
+      "requested_at": "2026-10-11T14:23:41.084Z",
+      "status": 200
+    },
+    {
+      "cycle": 53,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 953,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:23:42.370Z",
+      "requested_at": "2026-10-11T14:23:41.417Z",
+      "status": 200
+    },
+    {
+      "cycle": 54,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 308,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:24:04.497Z",
+        "polymarket:111061902544": "2026-10-11T14:24:12.645Z",
+        "polymarket:332685103505": "2026-10-11T14:24:04.497Z",
+        "polymarket:420387758661": "2026-10-11T14:24:12.645Z",
+        "polymarket:551597227614": "2026-10-11T14:24:04.523Z",
+        "polymarket:786323950833": "2026-10-11T14:24:04.523Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:24:12.685Z",
+      "requested_at": "2026-10-11T14:24:12.376Z",
+      "status": 200
+    },
+    {
+      "cycle": 54,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 776,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:24:13.468Z",
+      "requested_at": "2026-10-11T14:24:12.688Z",
+      "status": 200
+    },
+    {
+      "cycle": 55,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 322,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:24:26.235Z",
+        "polymarket:111061902544": "2026-10-11T14:24:42.012Z",
+        "polymarket:332685103505": "2026-10-11T14:24:26.235Z",
+        "polymarket:420387758661": "2026-10-11T14:24:42.012Z",
+        "polymarket:551597227614": "2026-10-11T14:24:41.671Z",
+        "polymarket:786323950833": "2026-10-11T14:24:41.671Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:24:43.798Z",
+      "requested_at": "2026-10-11T14:24:43.476Z",
+      "status": 200
+    },
+    {
+      "cycle": 55,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 804,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:24:44.629Z",
+      "requested_at": "2026-10-11T14:24:43.824Z",
+      "status": 200
+    },
+    {
+      "cycle": 56,
+      "endpoint": "https://clob.polymarket.com/books",
+      "error_category": null,
+      "latency_ms": 318,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "http_ok",
+      "provider": "polymarket",
+      "provider_timestamps": {
+        "polymarket:110888499829": "2026-10-11T14:25:10.332Z",
+        "polymarket:111061902544": "2026-10-11T14:25:13.006Z",
+        "polymarket:332685103505": "2026-10-11T14:25:10.332Z",
+        "polymarket:420387758661": "2026-10-11T14:25:13.006Z",
+        "polymarket:551597227614": "2026-10-11T14:25:12.851Z",
+        "polymarket:786323950833": "2026-10-11T14:25:12.851Z"
+      },
+      "quote_availability": {
+        "ask": 6,
+        "bid": 6,
+        "complete_binary_markets": 3,
+        "depth": 6,
+        "last": 6,
+        "markets": 3,
+        "outcomes_quoted": 6
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:25:14.961Z",
+      "requested_at": "2026-10-11T14:25:14.642Z",
+      "status": 200
+    },
+    {
+      "cycle": 56,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets/{ticker}/orderbook",
+      "error_category": null,
+      "latency_ms": 854,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "http_ok",
+      "provider": "kalshi",
+      "provider_timestamps": "not_offered",
+      "quote_availability": {
+        "ask": 0,
+        "bid": 2,
+        "complete_binary_markets": 1,
+        "depth": 2,
+        "last": 0,
+        "markets": 1,
+        "outcomes_quoted": 2
+      },
+      "rate_limit_headers": {
+        "retry-after": "not_offered",
+        "x-ratelimit-limit": "not_offered",
+        "x-ratelimit-remaining": "not_offered",
+        "x-ratelimit-reset": "not_offered"
+      },
+      "received_at": "2026-10-11T14:25:15.824Z",
+      "requested_at": "2026-10-11T14:25:14.970Z",
+      "status": 200
+    }
+  ],
+  "scope": {
+    "cycles_planned": 56,
+    "cycles_run": 56,
+    "interval_seconds": 30.0,
+    "kalshi_ticker": "KXFEDDECISION-26OCT-H0",
+    "mapping_artefact": "C:/Users/HP/Desktop/sc3040/edgewise/config/wave2/fomc-2026-10-mapping-v1.json",
+    "mapping_sha256": "f055e9032c6df11a78fcf5a8fa2447ffc78424df5f01a75aa0c428cbb3db0fcf",
+    "mapping_version": 1,
+    "max_requests": 120,
+    "odds_api_calls": 0,
+    "polymarket_markets": [
+      "0x9cf563d7b55aa9aa876d5d7e55126347eee473f0ae56d799e325fdef2bf25297",
+      "0x12aa13b3da17ceae1b0a59b5d5b77121e91bb79b4bb0b52bf6543ed3f8d0953b",
+      "0xdf9bf27ee5757c55b44b8b9826ddc9ec3a8809aa3278634c45edbb7fc8f1a3e3"
+    ],
+    "requests_made": 112,
+    "stop_reason": null,
+    "tls_verification": "enabled"
+  },
+  "status": "measurement_only",
+  "successful_poll_gaps_seconds": {
+    "kalshi": {
+      "max": 97.277,
+      "mean": 34.63,
+      "min": 31.096,
+      "n": 50,
+      "p50": 31.178,
+      "p90": 32.034,
+      "p95": 67.14
+    },
+    "polymarket": {
+      "max": 98.325,
+      "mean": 34.629,
+      "min": 31.08,
+      "n": 50,
+      "p50": 31.176,
+      "p90": 31.527,
+      "p95": 67.372
+    }
+  }
+}

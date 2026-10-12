@@ -1,0 +1,390 @@
+"""One explicitly bounded Wave 2 real session: capture → seal → derivation → detector → evidence.
+
+Development-only and opt-in (`--execute`). Capture uses only the approved mapping's instruments;
+the sealed session is derived in batch with transform v2 and mapping v1, then the detector
+consumes every snapshot in durable order under the versioned live policy. The evidence report
+holds counts, timings and decisions only — never provider response bodies.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+import tempfile
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from itertools import pairwise
+from pathlib import Path
+from typing import Any
+
+import psycopg
+
+from app.core.config import Settings, load_settings
+from app.detector.worker import DetectorConfig, consume_batch
+from app.ingest.capture import digest_request
+from app.ingest.controlled_mapping import load_controlled_mapping
+from app.ingest.derivation import (
+    derive_enumerated_market,
+    parse_retained_response,
+    record_response_enumeration,
+)
+from app.ingest.live_policy import canonical_sha256
+from app.ingest.live_runtime import run_live_session
+from app.ingest.normalise import PROBABILITY_TRANSFORM_VERSION
+from app.ingest.payload_store import PayloadStore
+from app.ingest.protocol import AdapterContext, RawResponse
+from app.ingest.providers import KalshiAdapter, PolymarketAdapter
+
+MAX_SESSION_MINUTES = 5
+PARSER_VERSION = 1
+SCOPE_KEY = "wave2-live-fomc"
+GATE_REFERENCES = {
+    "G1": "docs/testing/G1-EVIDENCE-FOMC-2026-10.md",
+    "B1": "docs/quality/DECISIONS.md#wave-2-live-decisions",
+    "B11": "docs/quality/DECISIONS.md#wave-2-live-decisions",
+    "B13": "docs/quality/DECISIONS.md#wave-2-live-decisions",
+}
+
+
+def _adapters(mapping) -> dict[str, tuple[Any, AdapterContext]]:
+    return {
+        "polymarket": (
+            PolymarketAdapter(),
+            AdapterContext("", "", instruments=mapping.instruments("polymarket")),
+        ),
+        "kalshi": (
+            KalshiAdapter(),
+            AdapterContext("", "", instruments=mapping.instruments("kalshi")),
+        ),
+    }
+
+
+def capture_config(
+    policy: dict[str, Any], mapping_path: str, session_id: int, minutes: int
+) -> dict:
+    cadence = policy["values"]["poll_cadence_seconds"]
+    cycles = minutes * 60 // cadence + 1
+    per_cycle = 1 + 3  # one Polymarket batch, three Kalshi books (the mapped tickers)
+    return {
+        "live_enabled": True,
+        "active_session_id": session_id,
+        "mapping_artefact": mapping_path,
+        "max_attempts_per_session": cycles * per_cycle * 2,  # room for one retry per request
+        "max_retries_per_request": 1,
+        "gate_references": GATE_REFERENCES,
+        "venues": [
+            {
+                "provider_slug": slug,
+                "venue_slug": slug,
+                "cadence_seconds": cadence,
+                "retry_backoff_seconds": 5,
+            }
+            for slug in ("polymarket", "kalshi")
+        ],
+    }
+
+
+def plan_session(database_url: str, minutes: int, *, lead_seconds: int = 5) -> int:
+    if not 1 <= minutes <= MAX_SESSION_MINUTES:
+        raise ValueError(f"session length must be 1..{MAX_SESSION_MINUTES} minutes")
+    start = datetime.now(UTC) + timedelta(seconds=lead_seconds)
+    with psycopg.connect(database_url) as conn, conn.transaction():
+        return conn.execute(
+            "INSERT INTO collection_sessions (state, planned_start, planned_end) "
+            "VALUES ('planned', %s, %s) RETURNING id",
+            (start, start + timedelta(minutes=minutes)),
+        ).fetchone()[0]
+
+
+def derive_sealed_session(
+    database_url: str, store: PayloadStore, *, session_id: int, mapping, mapping_version: int
+) -> int:
+    """Batch-derive every retained response of a sealed session from its exact stored bytes."""
+    adapters = _adapters(mapping)
+    plans: dict[bytes, tuple[str, Any, Any]] = {}
+    for slug, (adapter, context) in adapters.items():
+        for request in adapter.request_plan(context):
+            digest = digest_request(
+                request.method,
+                request.url,
+                headers=request.headers,
+                params=request.params,
+                body=request.body,
+            )
+            plans[digest] = (slug, adapter, request)
+    with psycopg.connect(database_url, autocommit=True) as conn:
+        derivation_id = conn.execute(
+            "INSERT INTO session_derivations "
+            "(session_id, derivation_version, mode, mapping_version, transform_version, state, started_at) "
+            "VALUES (%s, 1, 'batch', %s, %s, 'building', now()) RETURNING id",
+            (session_id, mapping_version, PROBABILITY_TRANSFORM_VERSION),
+        ).fetchone()[0]
+        responses = conn.execute(
+            "SELECT r.id, r.venue_id, r.received_at, r.payload_ref, r.content_encoding, a.request_digest "
+            "FROM poll_responses r JOIN poll_attempts a ON a.id = r.attempt_id "
+            "WHERE r.session_id = %s ORDER BY r.id",
+            (session_id,),
+        ).fetchall()
+        for response_id, venue_id, received_at, payload_ref, encoding, request_digest in responses:
+            planned = plans.get(bytes(request_digest))
+            if planned is None:
+                raise LookupError(f"response {response_id} does not match an approved request plan")
+            _, adapter, request = planned
+            raw = RawResponse(200, received_at, request.url, {}, store.read(payload_ref), encoding)
+            parsed = parse_retained_response(adapter, request, raw)
+            record_response_enumeration(
+                conn,
+                derivation_id=derivation_id,
+                session_id=session_id,
+                response_id=response_id,
+                venue_id=venue_id,
+                parser_version=PARSER_VERSION,
+                parsed=parsed,
+                processed_at=datetime.now(UTC),
+            )
+            for market in parsed.markets:
+                derive_enumerated_market(
+                    conn,
+                    derivation_id=derivation_id,
+                    session_id=session_id,
+                    response_id=response_id,
+                    venue_id=venue_id,
+                    market=market,
+                    mapping_version=mapping_version,
+                    transform_version=PROBABILITY_TRANSFORM_VERSION,
+                    received_at=received_at,
+                    processed_at=datetime.now(UTC),
+                )
+        conn.execute(
+            "UPDATE session_derivations SET state='complete', settled_at=now() WHERE id=%s",
+            (derivation_id,),
+        )
+    return derivation_id
+
+
+def detector_config(policy: dict[str, Any], derivation_id: int) -> DetectorConfig:
+    values = policy["values"]
+    return DetectorConfig(
+        scope_key=SCOPE_KEY,
+        derivation_id=derivation_id,
+        threshold=Decimal(values["detector_threshold"]),
+        threshold_ref=policy["threshold_ref"],
+        freshness_seconds=Decimal(values["freshness_seconds"]),
+        alignment_seconds=Decimal(values["alignment_seconds"]),
+    )
+
+
+def run_detector(database_url: str, config: DetectorConfig) -> dict[str, Any]:
+    total, last = 0, None
+    while True:
+        result = consume_batch(database_url, config)
+        total += result["claimed"]
+        last = result
+        if result["claimed"] == 0:
+            return {"scope_id": last["scope_id"], "claimed": total, "last_seq": last["last_seq"]}
+
+
+def summarise(
+    database_url: str, *, session_id: int, derivation_id: int, scope_id: int, policy
+) -> dict:
+    deadline = policy["values"]["health_deadline_seconds"]
+    with psycopg.connect(database_url) as conn:
+        session = conn.execute(
+            "SELECT state, drain_outcome, planned_start, planned_end, opened_at, sealed_at "
+            "FROM collection_sessions WHERE id=%s",
+            (session_id,),
+        ).fetchone()
+
+        def grouped(sql: str, *params) -> dict[str, Any]:
+            return {str(k): v for k, v in conn.execute(sql, params).fetchall()}
+
+        venues = {}
+        for venue_id, slug in conn.execute("SELECT id, slug FROM venues ORDER BY slug").fetchall():
+            received = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT received_at FROM poll_responses WHERE session_id=%s AND venue_id=%s ORDER BY received_at",
+                    (session_id, venue_id),
+                ).fetchall()
+            ]
+            gaps = [(b - a).total_seconds() for a, b in pairwise(received)]
+            venues[slug] = {
+                "attempt_outcomes": grouped(
+                    "SELECT r.outcome, count(*) FROM poll_attempts a JOIN poll_attempt_results r "
+                    "ON r.attempt_id=a.id WHERE a.session_id=%s AND a.venue_id=%s GROUP BY 1",
+                    session_id,
+                    venue_id,
+                ),
+                "responses": len(received),
+                "max_gap_between_responses_seconds": max(gaps, default=None),
+                "health": "healthy"
+                if received and max(gaps, default=0) <= deadline
+                else "degraded",
+                "snapshots": conn.execute(
+                    "SELECT count(*) FROM market_snapshots WHERE derivation_id=%s AND venue_id=%s",
+                    (derivation_id, venue_id),
+                ).fetchone()[0],
+            }
+        report = {
+            "session": {
+                "id": session_id,
+                "state": session[0],
+                "drain_outcome": session[1],
+                "planned_start": session[2].isoformat(),
+                "planned_end": session[3].isoformat(),
+                "opened_at": session[4].isoformat() if session[4] else None,
+                "sealed_at": session[5].isoformat() if session[5] else None,
+            },
+            "venues": venues,
+            "derivation": {
+                "id": derivation_id,
+                "state": conn.execute(
+                    "SELECT state FROM session_derivations WHERE id=%s", (derivation_id,)
+                ).fetchone()[0],
+                "mapping_version": 1,
+                "transform_version": PROBABILITY_TRANSFORM_VERSION,
+                "response_status": grouped(
+                    "SELECT coalesce(exclusion_reason, status), count(*) FROM response_derivations "
+                    "WHERE derivation_id=%s GROUP BY 1",
+                    derivation_id,
+                ),
+                "market_status": grouped(
+                    "SELECT coalesce(exclusion_reason, status), count(*) FROM market_derivations "
+                    "WHERE derivation_id=%s GROUP BY 1",
+                    derivation_id,
+                ),
+                "derived_quotes": conn.execute(
+                    "SELECT count(*) FROM derived_quotes dq JOIN market_snapshots ms ON ms.id=dq.market_snapshot_id "
+                    "WHERE ms.derivation_id=%s",
+                    (derivation_id,),
+                ).fetchone()[0],
+            },
+            "detector": {
+                "scope_id": scope_id,
+                "scope_key": SCOPE_KEY,
+                "threshold_ref": policy["threshold_ref"],
+                "screening_label": "experimental",
+                "decisions": grouped(
+                    "SELECT decision, count(*) FROM detector_inputs WHERE scope_id=%s GROUP BY 1",
+                    scope_id,
+                ),
+                "decision_reasons": grouped(
+                    "SELECT coalesce(decision_reason, decision), count(*) FROM detector_inputs "
+                    "WHERE scope_id=%s GROUP BY 1",
+                    scope_id,
+                ),
+                "processing_order_contiguous": conn.execute(
+                    "SELECT count(*) = coalesce(max(seq), 0) AND coalesce(min(seq), 1) = 1 "
+                    "FROM detector_inputs WHERE scope_id=%s",
+                    (scope_id,),
+                ).fetchone()[0],
+                "checkpoint_last_seq": conn.execute(
+                    "SELECT last_seq FROM detector_checkpoints WHERE scope_id=%s", (scope_id,)
+                ).fetchone()[0],
+                "discrepancies": [
+                    {
+                        "id": r[0],
+                        "event": r[1],
+                        "outcome": r[2],
+                        "statistic": str(r[3]),
+                        "screening_label": r[4],
+                        "threshold_ref": r[5],
+                    }
+                    for r in conn.execute(
+                        "SELECT d.id, e.slug, co.slug, d.statistic, d.screening_label, d.threshold_ref "
+                        "FROM discrepancies d JOIN events e ON e.id=d.event_id "
+                        "JOIN canonical_outcomes co ON co.id=d.canonical_outcome_id "
+                        "WHERE d.scope_id=%s ORDER BY d.seq",
+                        (scope_id,),
+                    ).fetchall()
+                ],
+            },
+        }
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="One bounded Wave 2 real FOMC session")
+    parser.add_argument("--wave2-live-session", action="store_true")
+    parser.add_argument("--execute", action="store_true", help="confirm public provider requests")
+    parser.add_argument("--policy", type=Path, required=True)
+    parser.add_argument("--mapping", required=True)
+    parser.add_argument("--minutes", type=int, default=MAX_SESSION_MINUTES)
+    parser.add_argument("--report", type=Path, required=True)
+    args = parser.parse_args(argv)
+    if not args.wave2_live_session:
+        raise SystemExit("select --wave2-live-session")
+    if not args.execute:
+        raise SystemExit("public provider calls refused; pass --execute explicitly")
+    if args.report.exists():
+        raise SystemExit("report destination already exists; choose a new timestamped path")
+    settings: Settings = load_settings()
+    if settings.environment != "development" or not settings.database_url or not settings.blob_uri:
+        raise SystemExit("live session needs development, a database URL and a blob URI")
+    policy_raw = args.policy.read_bytes()
+    policy = json.loads(policy_raw)
+    mapping = load_controlled_mapping(args.mapping)
+    if policy["provenance"]["mapping_canonical_sha256"] != canonical_sha256(mapping.document):
+        raise SystemExit("policy was derived for a different mapping artefact")
+
+    session_id = plan_session(settings.database_url, args.minutes)
+    with tempfile.TemporaryDirectory() as scratch:
+        config_path = Path(scratch) / "capture.json"
+        config_path.write_text(
+            json.dumps(capture_config(policy, args.mapping, session_id, args.minutes))
+        )
+        run_live_session(settings, config_path=config_path)
+    store = PayloadStore.from_uri(settings.blob_uri)
+    derivation_id = derive_sealed_session(
+        settings.database_url,
+        store,
+        session_id=session_id,
+        mapping=mapping,
+        mapping_version=mapping.mapping_version,
+    )
+    detected = run_detector(settings.database_url, detector_config(policy, derivation_id))
+    report = {
+        "report_type": "Wave 2 bounded real session (development)",
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "screening_label": "experimental",
+        "policy": {
+            "path": "config/wave2/live-policy-v1.json",
+            "sha256": hashlib.sha256(policy_raw).hexdigest(),
+            "threshold_ref": policy["threshold_ref"],
+            "values": policy["values"],
+        },
+        "mapping_version": mapping.mapping_version,
+        "minutes": args.minutes,
+        **summarise(
+            settings.database_url,
+            session_id=session_id,
+            derivation_id=derivation_id,
+            scope_id=detected["scope_id"],
+            policy=policy,
+        ),
+        "notes": [
+            "Raw provider bodies are retained only in the local content-addressed store, not in Git.",
+            "Detector output is an experimental screening flag; no statistical validation is claimed.",
+        ],
+    }
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(
+        json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8", newline="\n"
+    )
+    print(
+        json.dumps(
+            {
+                "report": str(args.report),
+                "session_id": session_id,
+                "derivation_id": derivation_id,
+                **detected,
+            }
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
