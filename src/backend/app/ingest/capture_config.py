@@ -26,6 +26,9 @@ class VenueSchedule:
     cadence_seconds: int
     retry_backoff_seconds: int
     credential_env: str | None = None
+    sport: str | None = None
+    competition: str | None = None
+    event_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,7 @@ class CaptureConfig:
     max_attempts_per_session: int
     max_retries_per_request: int
     gate_references: tuple[tuple[str, str], ...]
+    active_session_id: int | None = None
 
     def due(self, now: datetime, last_attempt_at: dict[str, datetime]) -> tuple[VenueSchedule, ...]:
         """Return venues due according to their own cadence; there is no global poll interval."""
@@ -66,6 +70,13 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
     schedules_raw = raw.get("venues")
     if not isinstance(schedules_raw, list) or not schedules_raw:
         raise CaptureConfigError("venues must be a non-empty list")
+    active_session_id = raw.get("active_session_id")
+    if live_enabled and (
+        isinstance(active_session_id, bool)
+        or not isinstance(active_session_id, int)
+        or active_session_id <= 0
+    ):
+        raise CaptureConfigError("live capture requires a positive active_session_id")
 
     schedules: list[VenueSchedule] = []
     identities: set[tuple[str, str]] = set()
@@ -87,6 +98,9 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         cadence = item.get("cadence_seconds")
         retry_backoff = item.get("retry_backoff_seconds", 0)
         credential_env = item.get("credential_env")
+        sport = item.get("sport")
+        competition = item.get("competition")
+        event_id = item.get("event_id")
         if isinstance(cadence, bool) or not isinstance(cadence, int) or cadence <= 0:
             raise CaptureConfigError(f"venues[{index}].cadence_seconds must be a positive integer")
         if (
@@ -97,18 +111,43 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
             raise CaptureConfigError(
                 f"venues[{index}].retry_backoff_seconds must be a non-negative integer"
             )
-        if live_enabled and (
+        if credential_env is not None and (
             not isinstance(credential_env, str)
-            or not credential_env.startswith("EDGEWISE_PROVIDER_")
+            or credential_env not in {"EDGEWISE_ODDS_API_KEY"}
+            and not credential_env.startswith("EDGEWISE_PROVIDER_")
         ):
             raise CaptureConfigError(
-                f"venues[{index}].credential_env must name an EDGEWISE_PROVIDER_* variable"
+                f"venues[{index}].credential_env must name an approved provider variable"
             )
         if live_enabled and retry_backoff <= 0:
             raise CaptureConfigError(
                 f"venues[{index}].retry_backoff_seconds must be positive for live capture"
             )
-        schedules.append(VenueSchedule(provider, venue, cadence, retry_backoff, credential_env))
+        for key, value in (("sport", sport), ("competition", competition), ("event_id", event_id)):
+            if value is not None and (not isinstance(value, str) or not value.strip()):
+                raise CaptureConfigError(f"venues[{index}].{key} must be a non-empty string")
+        if (
+            live_enabled
+            and provider == "the-odds-api"
+            and credential_env != "EDGEWISE_ODDS_API_KEY"
+        ):
+            raise CaptureConfigError("The Odds API requires credential_env=EDGEWISE_ODDS_API_KEY")
+        if live_enabled and provider in {"polymarket", "kalshi"} and credential_env is not None:
+            raise CaptureConfigError("public read-only providers must not configure credentials")
+        if live_enabled and provider == "the-odds-api" and not sport:
+            raise CaptureConfigError("The Odds API live scope requires an explicit sport")
+        schedules.append(
+            VenueSchedule(
+                provider,
+                venue,
+                cadence,
+                retry_backoff,
+                credential_env,
+                sport,
+                competition,
+                event_id,
+            )
+        )
 
     gates = raw.get("gate_references", [])
     required_gates = {"G1", "B1", "B11", "B13"}
@@ -127,6 +166,7 @@ def parse_capture_config(raw: dict[str, Any]) -> CaptureConfig:
         session_ceiling,
         max_retries,
         tuple(sorted(gates.items())),
+        active_session_id,
     )
 
 

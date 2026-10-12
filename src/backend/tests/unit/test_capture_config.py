@@ -38,6 +38,7 @@ def test_feed_config_path_is_explicit_and_defaults_to_no_live_config(monkeypatch
 def test_live_schedule_requires_all_pending_gate_evidence_references():
     raw = {
         "live_enabled": True,
+        "active_session_id": 1,
         "max_attempts_per_session": 5,
         "gate_references": {"G1": "g1-record"},
         "venues": [
@@ -57,6 +58,7 @@ def test_live_schedule_requires_all_pending_gate_evidence_references():
 def test_live_schedule_requires_credentials_without_exposing_them():
     raw = {
         "live_enabled": True,
+        "active_session_id": 1,
         "max_attempts_per_session": 5,
         "gate_references": {
             "G1": "evidence/g1",
