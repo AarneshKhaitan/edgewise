@@ -962,7 +962,9 @@ def upgrade() -> None:
 def _mr_a_assert_capability() -> str:
     mr_a = importlib.import_module("app.models.alembic.versions.0017_explanation_layer")
     return next(
-        s for s in split_statements(mr_a.SCRIPT) if s.startswith("CREATE FUNCTION assert_capability(")
+        s
+        for s in split_statements(mr_a.SCRIPT)
+        if s.startswith("CREATE FUNCTION assert_capability(")
     )
 
 
@@ -976,7 +978,9 @@ def downgrade() -> None:
         op.execute(f"DROP TABLE {table}")
     for function in FUNCTIONS:
         op.execute(f"DROP FUNCTION {function}")
-    op.execute(_mr_a_assert_capability().replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION", 1))
+    op.execute(
+        _mr_a_assert_capability().replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION", 1)
+    )
     op.execute("REVOKE ALL ON FUNCTION assert_capability(bigint, text) FROM PUBLIC")
     op.execute(
         "ALTER FUNCTION evaluate_feed_health(bigint, timestamptz, int, int, int, text) "
@@ -988,6 +992,8 @@ def downgrade() -> None:
         "SELECT pg_get_functiondef('enforce_derivation_transition()'::regprocedure) INTO d; "
         "EXECUTE replace(d, $q$,'is_complete'$q$, $q$$q$); END $do$"
     )
-    op.execute("ALTER TABLE session_derivations DROP CONSTRAINT session_derivations_id_is_complete_key")
+    op.execute(
+        "ALTER TABLE session_derivations DROP CONSTRAINT session_derivations_id_is_complete_key"
+    )
     op.execute("ALTER TABLE session_derivations DROP COLUMN is_complete")
     op.execute("DROP EXTENSION IF EXISTS pgcrypto")

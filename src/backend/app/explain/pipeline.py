@@ -10,8 +10,9 @@ Order, which is the specification:
 4. retain the response bytes before parsing (A-41), then in one transaction record the artifact,
    settle the attempt, and either commit the explanation or take the bounded retry.
 
-A retry re-sends the stored packet and never queries evidence again (A-6). Replay (run-scoped) jobs
-are refused by the database until MR-C (path 209). Nothing here formats a capability or a key.
+A retry re-sends the stored packet and never queries evidence again (A-6). A replay (run-scoped) job
+is driven by a pipeline holding its run's lease capability (MR-C); the database refuses every step
+without the current one (paths 131–135, 209). Nothing here formats a capability or a key.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 import psycopg
 
@@ -28,6 +30,9 @@ from app.explain.evidence import EvidenceSource, record_snapshot
 from app.explain.schema import SCHEMA_REF
 from app.explain.validator import Attribution, Rejected, Usage, parse_envelope, validate
 from app.ingest.payload_store import PayloadStore
+
+if TYPE_CHECKING:
+    from app.evaluation.lease import Capability
 
 MAX_RETRIES = 3  # the explanation_jobs_retry_bound CHECK
 
@@ -68,12 +73,18 @@ class ExplanationPipeline:
         evidence_source: EvidenceSource,
         client: ExplanationClient,
         config: PipelineConfig | None = None,
+        capability: Capability | None = None,
     ):
         self.conn = conn
         self.store = payload_store
         self.evidence = evidence_source
         self.client = client
         self.config = config or PipelineConfig()
+        self._capability = capability  # None for live jobs; a run's lease capability for replay
+
+    @property
+    def _cap(self) -> str | None:
+        return None if self._capability is None else self._capability.reveal()
 
     # --- jobs ---------------------------------------------------------------------------------
 
@@ -102,14 +113,15 @@ class ExplanationPipeline:
             ).fetchone()
             if state != "queued":
                 return state
-            self._bind_if_needed(job)
+            self.bind(job)
             self._transition(job, "running")
             if not self._attempt(job, retries):
                 continue  # the bounded retry returned the job to queued
 
     # --- step 1: bind ---------------------------------------------------------------------------
 
-    def _bind_if_needed(self, job: int) -> None:
+    def bind(self, job: int) -> None:
+        """Step 1, idempotent: a bound job keeps its snapshot and packet for every retry."""
         if self.conn.execute(
             "SELECT 1 FROM explanation_job_evidence WHERE job_id = %s", (job,)
         ).fetchone():
@@ -181,7 +193,15 @@ class ExplanationPipeline:
                     model_ref,
                 ),
             )
-            self.conn.execute("SELECT bind_job_evidence(%s, %s, %s)", (job, snapshot, blob.digest))
+            if self._capability is None:
+                self.conn.execute(
+                    "SELECT bind_job_evidence(%s, %s, %s)", (job, snapshot, blob.digest)
+                )
+            else:
+                self.conn.execute(
+                    "SELECT bind_job_evidence(%s, %s, %s, %s)",
+                    (job, snapshot, blob.digest, self._cap),
+                )
 
     def _bound(self, job: int) -> tuple[bytes, dict[int, datetime], datetime]:
         payload_ref, snapshot, cutoff = self.conn.execute(
@@ -208,9 +228,10 @@ class ExplanationPipeline:
         try:
             with self.conn.transaction():  # COMMITS before the call (A-24)
                 attempt = self.conn.execute(
-                    "SELECT begin_attempt(%s, NULL, 'attribution', %s, %s, %s, %s, %s, %s::interval)",
+                    "SELECT begin_attempt(%s, %s, 'attribution', %s, %s, %s, %s, %s, %s::interval)",
                     (
                         job,
+                        self._cap,
                         c.deployment_id,
                         canonical.sha256(packet),
                         c.price_ref,
@@ -221,12 +242,12 @@ class ExplanationPipeline:
                 ).fetchone()[0]
         except psycopg.errors.CheckViolation as exc:
             limit = "budget_daily_usage_within_cap" in str(exc)
-            self._defer(job, "daily_call_limit" if limit else "budget_exhausted")
+            self.defer(job, "daily_call_limit" if limit else "budget_exhausted")
             return True
         except psycopg.errors.ObjectNotInPrerequisiteState as exc:
             if "unreconciled fault" not in str(exc):
                 raise
-            self._defer(job, "budget_exhausted")
+            self.defer(job, "budget_exhausted")
             return True
 
         response = self.client.complete(packet)
@@ -243,10 +264,11 @@ class ExplanationPipeline:
                 )
             usage = result.usage
             self.conn.execute(
-                "SELECT settle_attempt(%s, %s, NULL, %s, %s, %s, %s, %s, %s, %s)",
+                "SELECT settle_attempt(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (
                     job,
                     attempt,
+                    self._cap,
                     result.outcome,
                     blob.digest if blob else None,
                     response.latency_ms,
@@ -263,9 +285,10 @@ class ExplanationPipeline:
             if recorded == "ok":
                 a = result.attribution
                 self.conn.execute(
-                    "SELECT commit_explanation(%s, NULL, %s, %s, %s, %s, %s::jsonb)",
+                    "SELECT commit_explanation(%s, %s, %s, %s, %s, %s, %s::jsonb)",
                     (
                         job,
+                        self._cap,
                         attempt,
                         a.classification,
                         a.confidence,
@@ -308,9 +331,11 @@ class ExplanationPipeline:
         return AttemptOutcome("ok", usage, attribution, stop)
 
     def _transition(self, job: int, to: str, reason: str | None = None) -> None:
-        self.conn.execute("SELECT transition_explanation_job(%s, NULL, %s, %s)", (job, to, reason))
+        self.conn.execute(
+            "SELECT transition_explanation_job(%s, %s, %s, %s)", (job, self._cap, to, reason)
+        )
 
-    def _defer(self, job: int, reason: str) -> None:
+    def defer(self, job: int, reason: str) -> None:
         self._transition(job, "deferred", reason)
 
 
