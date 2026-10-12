@@ -164,6 +164,24 @@ OUT-05 require every state to be rendered, which a named value makes obvious and
 The "less invasive" case for nullability is illusory — adding `null` to a required field is at least as
 breaking as adding an enum value and more likely to crash a renderer.
 
+## B16 — Identity v2 for format-aware quote values
+
+**Decided 10 Oct 2026, Aarnesh.** Identity v1 remains immutable for historical reproducibility; all
+new Wave 2 observations use `identity_version = 2`.
+
+Identity v1 hashes only bid, ask, last, volume and depth. A decimal-only quote without a provider
+timestamp can change from 1.72 to 2.10 without changing its v1 identity. Decimal odds and `last` are
+different fields and can coexist, so `decimal_odds` must not be folded into `last`. The exact v2
+quote digest is SHA-256 over UTF-8
+`price_format ␟ decimal_odds ␟ bid ␟ ask ␟ last ␟ volume ␟ depth`; the price format is its exact
+controlled enum value, numeric fields use canonical-decimal rendering, absent fields are empty, and
+the separator is U+001F. The observation preimage is
+`'v2' ␟ venue ␟ market ␟ outcome ␟ ts ␟ quote_digest_v2`.
+
+A derived observation must have at least one usable price for its declared format. Price-less or
+otherwise unusable observations are quarantined before identity assignment. Existing observations
+are not migrated: the Wave 2 `venue_observations` implementation is not yet committed.
+
 **Nothing fabricates a job to satisfy the schema.** No `explanation_jobs` row is written in Wave 2, and a
 lint asserts no Wave 2 code path emits any of the five in-flight or terminal states (acceptance record
 criterion C-6).

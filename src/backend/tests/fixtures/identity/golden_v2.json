@@ -1,0 +1,81 @@
+[
+  {
+    "name": "decimal 1.72 without provider timestamp",
+    "venue_id": 9,
+    "provider_market_key": "match-winner",
+    "canonical_outcome_id": 81,
+    "provider_ts": null,
+    "quote_fields": {"price_format": "decimal", "decimal_odds": "1.72"},
+    "quote_sha256": "a43c5a54cad04378e11c598312ed134ce70e5869f2fd262b96f25b1dd1750ff7",
+    "preimage": "v2\u001f9\u001fmatch-winner\u001f81\u001f\u001fa43c5a54cad04378e11c598312ed134ce70e5869f2fd262b96f25b1dd1750ff7",
+    "identity_sha256": "d572575b909dda721caf9039c160ad7a7ff47145b065889fb35eca4e5538cdbb"
+  },
+  {
+    "name": "decimal 2.10 without provider timestamp changes identity",
+    "venue_id": 9,
+    "provider_market_key": "match-winner",
+    "canonical_outcome_id": 81,
+    "provider_ts": null,
+    "quote_fields": {"price_format": "decimal", "decimal_odds": "2.10"},
+    "quote_sha256": "dbd7eb2199ba76a274c25ad26460624cf4afdb997f9dbfeadabce9ee2612841a",
+    "preimage": "v2\u001f9\u001fmatch-winner\u001f81\u001f\u001fdbd7eb2199ba76a274c25ad26460624cf4afdb997f9dbfeadabce9ee2612841a",
+    "identity_sha256": "0e57b1a816598d28a58d09d5fecde432f378700905f7c8399465884440d58121"
+  },
+  {
+    "name": "re-derivation of decimal 1.72 retains identity",
+    "venue_id": 9,
+    "provider_market_key": "match-winner",
+    "canonical_outcome_id": 81,
+    "provider_ts": null,
+    "quote_fields": {"price_format": "decimal", "decimal_odds": "1.72"},
+    "quote_sha256": "a43c5a54cad04378e11c598312ed134ce70e5869f2fd262b96f25b1dd1750ff7",
+    "preimage": "v2\u001f9\u001fmatch-winner\u001f81\u001f\u001fa43c5a54cad04378e11c598312ed134ce70e5869f2fd262b96f25b1dd1750ff7",
+    "identity_sha256": "d572575b909dda721caf9039c160ad7a7ff47145b065889fb35eca4e5538cdbb"
+  },
+  {
+    "name": "decimal_odds 0.62 differs from last 0.62",
+    "assignable": false,
+    "venue_id": 9,
+    "provider_market_key": "match-winner",
+    "canonical_outcome_id": 81,
+    "provider_ts": null,
+    "quote_fields": {"price_format": "decimal", "decimal_odds": "0.62"},
+    "quote_sha256": "02b329846db6bc2d7a0b6122e4e736dbbc72bbff05021e3880dc98d70fcd4169",
+    "preimage": "v2\u001f9\u001fmatch-winner\u001f81\u001f\u001f02b329846db6bc2d7a0b6122e4e736dbbc72bbff05021e3880dc98d70fcd4169",
+    "identity_sha256": "be33d1a5dfa4abf09229d58b9c39ff013a4f74539079ee679b7145788ff92a7d"
+  },
+  {
+    "name": "last 0.62 is a distinct field",
+    "assignable": false,
+    "venue_id": 9,
+    "provider_market_key": "match-winner",
+    "canonical_outcome_id": 81,
+    "provider_ts": null,
+    "quote_fields": {"price_format": "decimal", "last": "0.62"},
+    "quote_sha256": "f2d58f9665c164d0a278682c76630a17bafd0766ba9a521406bc584503836f85",
+    "preimage": "v2\u001f9\u001fmatch-winner\u001f81\u001f\u001ff2d58f9665c164d0a278682c76630a17bafd0766ba9a521406bc584503836f85",
+    "identity_sha256": "165ddbff40811fcde1ec37567e441c4c97639a8a37ef58b5bbc09df4625ddd2b"
+  },
+  {
+    "name": "same numeric fields with decimal format",
+    "venue_id": 9,
+    "provider_market_key": "match-winner",
+    "canonical_outcome_id": 81,
+    "provider_ts": null,
+    "quote_fields": {"price_format": "decimal", "last": "110"},
+    "quote_sha256": "69f295f1653a9a448e128b6ce429199f89e22a751eb0fc151f9e24b135b2ce36",
+    "preimage": "v2\u001f9\u001fmatch-winner\u001f81\u001f\u001f69f295f1653a9a448e128b6ce429199f89e22a751eb0fc151f9e24b135b2ce36",
+    "identity_sha256": "74569b29b66dd0d760ce44673bbfbe894386900c294cd6dce069c57ee0420777"
+  },
+  {
+    "name": "same numeric fields with american format",
+    "venue_id": 9,
+    "provider_market_key": "match-winner",
+    "canonical_outcome_id": 81,
+    "provider_ts": null,
+    "quote_fields": {"price_format": "american", "last": "110"},
+    "quote_sha256": "c53bc0a4187cb9b85f87bfd367e3cd9997800395bac6b7b8841fb8589fae29f6",
+    "preimage": "v2\u001f9\u001fmatch-winner\u001f81\u001f\u001fc53bc0a4187cb9b85f87bfd367e3cd9997800395bac6b7b8841fb8589fae29f6",
+    "identity_sha256": "e73b1c49b9a1e65a9cc656a8e29730f5e28ca734543848eef298a1e8499f02bf"
+  }
+]

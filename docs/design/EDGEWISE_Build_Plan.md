@@ -372,22 +372,40 @@ The test asserts the outcome is **one of exactly these two**, and separately tha
 
 ## 09 Invariant B — identity
 
-```
+Identity v1 is retained unchanged for historical reproducibility:
+
+```text
 identity_version = 1
-preimage = utf8( 'v1' ⟂ venue ⟂ market ⟂ outcome ⟂ ts ⟂ quote_digest )
+preimage = utf8( 'v1' ⟂ venue ⟂ market ⟂ outcome ⟂ ts ⟂ quote_digest_v1 )
   ⟂            = U+001F, which cannot occur in any encoded field
   venue        = decimal integer, no sign, no padding
   outcome      = decimal integer, no sign, no padding
   market       = RFC 3986 percent-encoding, UPPERCASE hex, encoding every octet
                  outside unreserved A–Z a–z 0–9 - . _ ~
   ts           = RFC 3339 UTC, 'Z', exactly 6 fractional digits, or '' if absent
-  quote_digest = sha256 over utf8( bid ⟂ ask ⟂ last ⟂ volume ⟂ depth ),
+  quote_digest_v1 = sha256 over utf8( bid ⟂ ask ⟂ last ⟂ volume ⟂ depth ),
                  each CANONICAL DECIMAL, or '' if absent
+```
+
+Wave 2 uses Identity v2 because v1 omitted `decimal_odds` and quote interpretation; a decimal-only
+quote without provider time could change value without changing identity, and `decimal_odds` is not
+semantically interchangeable with `last`. No v1 row is rewritten.
+
+```text
+identity_version = 2
+quote_digest_v2 = sha256 over utf8( price_format ⟂ decimal_odds ⟂ bid ⟂ ask ⟂ last ⟂ volume ⟂ depth )
+  price_format = exact controlled enum value
+  numeric fields = CANONICAL DECIMAL; absent fields = ''
+preimage = utf8( 'v2' ⟂ venue ⟂ market ⟂ outcome ⟂ ts ⟂ quote_digest_v2 )
+```
+
+A v2 observation is assigned only when it contains at least one usable price component for its
+declared `price_format`; malformed price-less rows are quarantined. Golden v1 and v2 vectors are
+separately asserted in CI. Uniqueness remains `UNIQUE (identity_version, observation_identity)`.
 
 CANONICAL DECIMAL: no exponent; no leading '+'; '-' only for negative; at most one
   leading '0' before the point; no trailing fraction zeros; no trailing point;
   zero renders exactly as '0'.    0.6200 → "0.62"   62.0 → "62"   -0.5 → "-0.5"
-```
 
 A canonical decimal is never empty, so `''` is unambiguous as *absent*. **Golden vectors** ship with the spec and are asserted in CI. Uniqueness is `UNIQUE (identity_version, observation_identity)`; a new version never rewrites existing rows and needs a recorded reason, both formulas documented, new vectors and a stated cutover.
 

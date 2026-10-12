@@ -73,6 +73,8 @@ def test_mapping_tables_start_empty_and_allow_versioned_mapping_to_stable_outcom
         )
 
 
+@pytest.mark.path("25", "rejection")
+@pytest.mark.path("39", "rejection")
 def test_mapping_event_and_version_composite_fks_refuse_mismatch(database_at):
     url = database_at(REV)
     with connect(url, autocommit=True) as conn:
