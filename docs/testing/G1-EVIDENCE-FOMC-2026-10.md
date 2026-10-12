@@ -136,3 +136,46 @@ peer review and Kelvin's approval.
 - **B2/G2:** freshness must use receipt time for Kalshi; alignment must end at Kalshi's 17:59Z close;
   section 4 items 2–5 are comparability exclusions to decide; the detector threshold remains the
   provisional reference already recorded.
+
+## 10 Bounded measurement and derived policy (B11, G2/B2) — 2026-10-11
+
+Decisions B1, B11, B13 and G2/B2 were signed off by the team on 11 Oct 2026 and are recorded in
+`docs/quality/DECISIONS.md` ("Wave 2 live decisions"); this pack's earlier "proposal" status is
+superseded for that scope only.
+
+Measurement: [`g1-measure-fomc-20261011T135620Z.json`](g1-measure-fomc-20261011T135620Z.json)
+(read-only, SHA-256 `5da289291495adf5d5f702f6be745b8030d98c6e9f8e84e92690be7cdccdb6f9`). 56 cycles
+30 s apart; each cycle one Polymarket `POST /books` (Yes and No books of all three mapped markets)
+and one Kalshi `KXFEDDECISION-26OCT-H0` order book. B11 budget: 112 requests here plus 6 in an
+earlier run that stopped itself after three failed cycles on the venue-blocking campus network
+([`g1-measure-fomc-20261011T135311Z.json`](g1-measure-fomc-20261011T135311Z.json)) and 2 single
+reachability checks = 120. Odds API: 0 calls.
+
+| Metric | Polymarket | Kalshi |
+| --- | --- | --- |
+| HTTP 200 / requests | 51 / 56 | 51 / 56 |
+| Failures | 5 (`dns_failure` ×2, `connection_timeout` ×3) | the same 5 cycles |
+| Latency p50 / p95 / max (ms) | 322 / 424 / 825 | 837 / 1184 / 3158 |
+| Successful-poll gap p50 / p95 / max (s) | 31.18 / 67.37 / 98.33 | 31.18 / 67.14 / 97.28 |
+| Empty-book responses / incomplete markets | 0 / 0 | 0 / 0 |
+| Rate-limit headers | `not_offered` | `not_offered` |
+| Provider timestamp | per book; age at receipt p50 2.9 s, p95 24.5 s | `not_offered` |
+| Order-book content changes | 33–50 of 50 intervals per token (changes at most polls) | hold book: 9 changes in 51 polls, median 156 s apart |
+
+All five failures hit both venues in the same cycles with DNS/connect errors; the operator's mobile
+hotspot dropped briefly during the run. They are local-network, not provider, failures, and they are
+why the p95 gap is about two cadences. Changes faster than the 30 s cadence are not observable.
+
+Derived policy (rule approved at G2; values computed by `--derive-policy`, formulas in the file):
+[`config/wave2/live-policy-v1.json`](../../config/wave2/live-policy-v1.json), `threshold_ref`
+`wave2-live-policy-v1@b08569f62242`.
+
+| Value | Result | Derivation |
+| --- | --- | --- |
+| Poll cadence | 30 s | measured interval (B11) |
+| Freshness | 70 s | ceil5(max p95 gap 67.37 + max p95 latency 1.18) |
+| Alignment | 15 s | floor(min p50 gap 31.18 / 2): same-cycle quotes are seconds apart, adjacent cycles ~31 s |
+| Health deadline | 140 s | ceil5(2 × 67.37 + 1.18): two consecutive missed polls |
+| Detector threshold | 0.05 | provisional screening reference (B7 pending); not calibrated |
+
+No quota or rate-limit fact is claimed: neither venue offered limit headers and no 429 occurred.

@@ -195,6 +195,32 @@ UC1/UC2 rendering, SRS OUT-05. Recorded in Build Plan §25.
 
 ---
 
+## Wave 2 live decisions
+
+**Signed off by the team on 11 Oct 2026; recorded by Aarnesh (Lead Developer).** Evidence:
+`docs/testing/G1-EVIDENCE-FOMC-2026-10.md`. These supersede the "pending" status for B1, B11, B13 and
+G2/B2 in the implementation notes below, for the scope stated here only.
+
+| Decision | Approved scope | Implemented by |
+| --- | --- | --- |
+| **B1** — venues and mapping scope | Polymarket + Kalshi, scoped to the FOMC rate-decision brackets for the 28 Oct 2026 decision. Mappings **only** for the exact pairs: no change, cut 25 bps, hike 25 bps. Ambiguous pairs (Kalshi ">25 bps" vs Polymarket "50+ bps", both directions) are **rejected**. Access is for Singapore-based, non-trading academic collection of public data. | `config/wave2/fomc-2026-10-mapping-v1.json` (mapping v1); migration `0014_b1_venues_fomc_mapping_v1` (seed as owning role; two failure domains) |
+| **B11** — bounded measurement | G1 measurement budget of **120 public requests maximum**; The Odds API is not called. | `--g1-measure` (≤60 cycles × 2 requests, ≥30 s apart; stops on 429 or 3 consecutive failures) |
+| **B13** — providers | Wave 2 uses **two** prediction-market providers only. No Wave 2 evidence or demo claims three venues; SCAL-01/PERF-02 stay `foundation`. | Seed has two venues; no Odds API venue |
+| **G2/B2** — normalisation and policy | Direct probability normalisation for prediction-market quotes; **actual two-sided books required**; **never synthesise `No = 1 − Yes`**. Numeric freshness, alignment and health values must be derived from the measurement output and versioned. | Transform v2 (`decimal-odds-devig-v1+probability-own-bid-normalised-v1`); Polymarket `POST /books` atomic Yes/No capture; Kalshi sides quoted from their own books; `config/wave2/live-policy-v1.json` derived by `--derive-policy` |
+
+**Interpretations made in implementation, recorded for review.**
+
+- *Two-sided* is enforced per outcome: each outcome must have a resting bid in its **own** book (Kalshi
+  `yes_dollars` / `no_dollars`; Polymarket Yes / No token books). A side without bids is omitted, so the
+  market is excluded as `incomplete_outcome_set`; it is never filled from the other side.
+- The raw probability of an outcome is its own best bid; the complete set is divided by its sum. Bid is
+  used on both venues because Kalshi books publish bids only, so a mid-price would require the
+  reciprocal of the other side — the synthesis G2 forbids.
+- Depth is the size at the best bid on both venues (the earlier single-book Polymarket parser summed all
+  levels and is no longer on the live path).
+- All Wave 2 detector output remains `screening_label = experimental`. The detector threshold (0.05) is
+  the existing provisional screening reference, not a calibrated or significance-tested value (B7 pending).
+
 ## Wave 2 implementation notes — pending controlled cleanup
 
 **Raw polling cadence.** Build Plan §12's adapter example still says `cadence_seconds` is “from B2”. The
