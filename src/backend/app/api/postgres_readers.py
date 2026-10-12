@@ -1,9 +1,8 @@
-"""Postgres-backed readers. Wave 1 has one: sessions, the only relation that exists to read.
+"""Postgres-backed read-only implementations of the session and discrepancy protocols.
 
-It implements the same SessionReader protocol as the fixture reader, with the same ordering and
-the same payload shapes, so swapping it in (EDGEWISE_SESSION_READER=postgres) changes no route
-(wave-exit criterion C-1). Read-only: SELECTs against collection_sessions and the
-session_capture_counts view; nothing here can open, close or seal a session.
+Each reader matches its fixture implementation's ordering and payload shape, so configuration
+swaps do not change routes (wave-exit criterion C-1). The discrepancy projection reads detector
+evidence; it cannot create or update it.
 
 psycopg runs in a worker thread: its async mode needs a selector event loop, which Windows' default
 lacks, and the readiness probe already works this way.
@@ -19,7 +18,7 @@ import psycopg
 
 from app.api.errors import ReaderUnavailable
 from app.api.pagination import Key
-from app.api.readers import Page
+from app.api.readers import FeedFilters, Page
 
 ID_WIDTH = 20  # ids are bigints; zero-padding makes string order equal numeric order in cursors
 
@@ -127,3 +126,130 @@ class PostgresSessionReader:
 
     async def get(self, session_id: str) -> dict[str, Any] | None:
         return await asyncio.to_thread(self._get, session_id)
+
+
+class PostgresDiscrepancyReader:
+    """Read-only live discrepancy projection, matching FixtureDiscrepancyReader's contract."""
+
+    epoch = "postgres-discrepancies-v1"
+
+    def __init__(self, database_url: str):
+        self._url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+    def _connect(self) -> psycopg.Connection:
+        try:
+            return psycopg.connect(self._url, connect_timeout=2)
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+
+    @staticmethod
+    def _summary_row(row) -> dict[str, Any]:
+        (did, detected, event, outcome, statistic, label, threshold) = row
+        return {
+            "id": str(did),
+            "event": event,
+            "outcome": outcome,
+            "venues": [],
+            "divergence": float(statistic),
+            "observed_at": _ts(detected),
+            "screening_label": label,
+            "threshold_ref": threshold,
+            "explanation_state": "not_requested",
+        }
+
+    @staticmethod
+    def _fill_venues(conn: psycopg.Connection, summary: dict[str, Any], detected: datetime) -> None:
+        rows = conn.execute(
+            "SELECT v.slug, dq.implied_probability, dq.provider_ts, dq.received_ts "
+            "FROM discrepancy_quotes dq JOIN venues v ON v.id=dq.venue_id "
+            "WHERE dq.discrepancy_id=%s ORDER BY v.slug",
+            (int(summary["id"]),),
+        ).fetchall()
+        summary["venues"] = [
+            {
+                "venue": slug,
+                "price": float(price),
+                "observed_at": _ts(provider_ts or received_ts),
+                "freshness_seconds": max(
+                    0, int((detected - (provider_ts or received_ts)).total_seconds())
+                ),
+            }
+            for slug, price, provider_ts, received_ts in rows
+        ]
+
+    @staticmethod
+    def _where(filters: FeedFilters, after: Key | None):
+        clauses = ["d.is_live"]
+        params: dict[str, Any] = {"n": 101}
+        if filters.event:
+            clauses.append("(e.slug ILIKE %(event)s OR e.description ILIKE %(event)s)")
+            params["event"] = f"%{filters.event}%"
+        if filters.market:
+            clauses.append(
+                "EXISTS (SELECT 1 FROM discrepancy_quotes q JOIN market_snapshots ms "
+                "ON ms.id=q.market_snapshot_id WHERE q.discrepancy_id=d.id "
+                "AND ms.provider_market_key ILIKE %(market)s)"
+            )
+            params["market"] = f"%{filters.market}%"
+        if filters.from_:
+            clauses.append("d.detected_at >= %(from_ts)s")
+            params["from_ts"] = datetime.fromisoformat(filters.from_)
+        if filters.to:
+            clauses.append("d.detected_at <= %(to_ts)s")
+            params["to_ts"] = datetime.fromisoformat(filters.to)
+        if after:
+            clauses.append("(d.detected_at, d.id) < (%(after_ts)s, %(after_id)s)")
+            params["after_ts"] = datetime.fromisoformat(after[0])
+            params["after_id"] = int(after[1])
+        return " AND ".join(clauses), params
+
+    def _page(self, filters: FeedFilters, after: Key | None, limit: int) -> Page:
+        where, params = self._where(filters, after)
+        params["n"] = limit + 1
+        try:
+            with self._connect() as conn:
+                rows = conn.execute(
+                    "SELECT d.id,d.detected_at,e.description,o.slug,d.statistic,d.screening_label,d.threshold_ref "
+                    "FROM discrepancies d JOIN events e ON e.id=d.event_id "
+                    "JOIN canonical_outcomes o ON o.id=d.canonical_outcome_id "
+                    f"WHERE {where} ORDER BY d.detected_at DESC,d.id DESC LIMIT %(n)s",
+                    params,
+                ).fetchall()
+                items = []
+                for row in rows:
+                    item = self._summary_row(row)
+                    self._fill_venues(conn, item, row[1])
+                    items.append(item)
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+        chunk = items[:limit]
+        last = chunk[-1] if chunk else None
+        next_key = (last["observed_at"], last["id"].zfill(ID_WIDTH)) if len(items) > limit else None
+        return Page(chunk, next_key)
+
+    def _get(self, discrepancy_id: str) -> dict[str, Any] | None:
+        if not discrepancy_id.isdigit() or int(discrepancy_id) > BIGINT_MAX:
+            return None
+        try:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT d.id,d.detected_at,e.description,o.slug,d.statistic,d.screening_label,d.threshold_ref "
+                    "FROM discrepancies d JOIN events e ON e.id=d.event_id "
+                    "JOIN canonical_outcomes o ON o.id=d.canonical_outcome_id "
+                    "WHERE d.id=%s AND d.is_live",
+                    (int(discrepancy_id),),
+                ).fetchone()
+                if row is None:
+                    return None
+                detail = self._summary_row(row)
+                self._fill_venues(conn, detail, row[1])
+        except psycopg.Error as exc:
+            raise ReaderUnavailable(type(exc).__name__) from None
+        detail["attribution"] = None
+        return detail
+
+    async def page(self, *, filters: FeedFilters, after: Key | None, limit: int) -> Page:
+        return await asyncio.to_thread(self._page, filters, after, limit)
+
+    async def get(self, discrepancy_id: str) -> dict[str, Any] | None:
+        return await asyncio.to_thread(self._get, discrepancy_id)

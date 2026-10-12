@@ -52,6 +52,11 @@ TABLES = {
     "outcome_quotes",
     "derived_quotes",
     "quote_confirmations",
+    "detector_scopes",
+    "detector_inputs",
+    "detector_checkpoints",
+    "discrepancies",
+    "discrepancy_quotes",
     "alembic_version",
 }
 

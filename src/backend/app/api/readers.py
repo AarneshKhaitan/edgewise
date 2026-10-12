@@ -1,8 +1,8 @@
 """Reader protocols: the seam between the routes and wherever the data lives.
 
-Wave 1 ships fixture implementations (app/api/fixture_readers.py); Wave 3 ships Postgres ones for
-the discrepancy and feed-health readers, and the wave-exit unit swaps the session reader. Route
-code does not change when an implementation does -- that is exit criterion C-1, not a hope.
+Wave 1 ships fixture implementations (app/api/fixture_readers.py); Wave 2 adds a Postgres
+discrepancy reader, while feed health remains fixture-backed. Route code does not change when an
+implementation does -- that is exit criterion C-1, not a hope.
 Three rules:
 
   * Read-only. There is no create and no update on any reader.

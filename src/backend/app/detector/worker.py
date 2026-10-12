@@ -1,0 +1,152 @@
+"""Transactional anti-join detector worker (no Redis/latest-price dependency)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
+
+import psycopg
+
+
+@dataclass(frozen=True)
+class DetectorConfig:
+    scope_key: str
+    derivation_id: int
+    run_id: int | None = None
+    batch_size: int = 100
+    threshold: Decimal = Decimal("0.05")
+    threshold_ref: str = "wave2-configured-v1"
+    detector_method: str = "cross-venue-range-v1"
+
+
+def _evidence(conn: psycopg.Connection, scope_id: int, seq: int, snapshot_id: int):
+    """Latest-per-venue comparison among inputs already consumed in this scope, plus this input."""
+    return conn.execute(
+        """
+        WITH consumed AS (
+          SELECT di.seq, ms.id snapshot_id FROM detector_inputs di
+          JOIN market_snapshots ms ON ms.id=di.market_snapshot_id
+          WHERE di.scope_id=%s AND di.seq < %s
+          UNION ALL SELECT %s, %s
+        ), ranked AS (
+          SELECT q.canonical_outcome_id, ms.event_id, ms.venue_id, ms.id snapshot_id,
+                 dq.implied_probability, ms.provider_ts, ms.received_ts,
+                 row_number() OVER (PARTITION BY q.canonical_outcome_id, ms.venue_id ORDER BY c.seq DESC) rn
+          FROM consumed c JOIN market_snapshots ms ON ms.id=c.snapshot_id
+          JOIN derived_quotes dq ON dq.market_snapshot_id=ms.id
+          JOIN outcome_quotes q ON q.market_snapshot_id=dq.market_snapshot_id
+                                AND q.canonical_outcome_id=dq.canonical_outcome_id
+          WHERE ms.outcome_set_state='complete'
+        )
+        SELECT canonical_outcome_id, event_id, venue_id, snapshot_id,
+               implied_probability, provider_ts, received_ts
+        FROM ranked WHERE rn=1 ORDER BY canonical_outcome_id, venue_id
+        """,
+        (scope_id, seq, seq, snapshot_id),
+    ).fetchall()
+
+
+def _evaluate(rows, threshold: Decimal):
+    if any(row[4] <= 0 or row[4] >= 1 for row in rows):
+        return "detection_error", "implied probability is outside (0,1)", None
+    outcomes: dict[int, list[tuple]] = {}
+    for row in rows:
+        outcomes.setdefault(row[0], []).append(row)
+    best = None
+    for outcome_id, quotes in outcomes.items():
+        if len(quotes) < 2:
+            continue
+        low, high = min(quotes, key=lambda q: q[4]), max(quotes, key=lambda q: q[4])
+        difference = high[4] - low[4]
+        if best is None or difference > best[0]:
+            best = (difference, outcome_id, low[1], [low, high])
+    if best is None:
+        return "insufficient_coverage", "fewer than two venue observations", None
+    if best[0] >= threshold:
+        return "qualifying", None, best
+    return "no_discrepancy", None, best
+
+
+def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dict:
+    """Create/resolve+lock scope, anti-join discovery and exactly-once claims in one transaction."""
+    if config.batch_size < 1 or config.threshold < 0:
+        raise ValueError("batch_size must be positive and threshold non-negative")
+    stamp = now or datetime.now(UTC)
+    with psycopg.connect(database_url) as conn, conn.transaction():
+        conn.execute(
+            "INSERT INTO detector_scopes(scope_key, derivation_id, run_id, created_at) "
+            "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
+            (config.scope_key, config.derivation_id, config.run_id, stamp),
+        )
+        scope = conn.execute(
+            "SELECT id FROM detector_scopes WHERE scope_key=%s AND derivation_id=%s "
+            "AND run_id IS NOT DISTINCT FROM %s",
+            (config.scope_key, config.derivation_id, config.run_id),
+        ).fetchone()
+        if scope is None:
+            raise RuntimeError("detector scope creation was not observable")
+        scope_id = scope[0]
+        conn.execute(
+            "INSERT INTO detector_checkpoints(scope_id,last_seq,epoch,updated_at) "
+            "VALUES (%s,0,0,%s) ON CONFLICT(scope_id) DO NOTHING",
+            (scope_id, stamp),
+        )
+        checkpoint = conn.execute(
+            "SELECT last_seq FROM detector_checkpoints WHERE scope_id=%s FOR UPDATE", (scope_id,)
+        ).fetchone()[0]
+        snapshots = conn.execute(
+            "SELECT ms.id FROM market_snapshots ms WHERE ms.derivation_id=%s "
+            "AND NOT EXISTS (SELECT 1 FROM detector_inputs di WHERE di.scope_id=%s "
+            "AND di.market_snapshot_id=ms.id) ORDER BY ms.id LIMIT %s",
+            (config.derivation_id, scope_id, config.batch_size),
+        ).fetchall()
+        for (snapshot_id,) in snapshots:
+            seq = checkpoint + 1
+            decision, reason, best = _evaluate(
+                _evidence(conn, scope_id, seq, snapshot_id), config.threshold
+            )
+            conn.execute(
+                "INSERT INTO detector_inputs(scope_id,seq,market_snapshot_id,derivation_id,decision,decision_reason,claimed_at) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (scope_id, seq, snapshot_id, config.derivation_id, decision, reason, stamp),
+            )
+            if decision == "qualifying":
+                statistic, outcome_id, event_id, compared = best
+                cur = conn.execute(
+                    "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,'experimental',%s,%s) RETURNING id",
+                    (
+                        scope_id,
+                        seq,
+                        event_id,
+                        outcome_id,
+                        statistic,
+                        config.detector_method,
+                        config.threshold_ref,
+                        stamp,
+                        config.run_id is None,
+                    ),
+                )
+                discrepancy_id = cur.fetchone()[0]
+                for quote in compared:
+                    _, _, venue, compared_snapshot, probability, provider_ts, received_ts = quote
+                    conn.execute(
+                        "INSERT INTO discrepancy_quotes(discrepancy_id,venue_id,market_snapshot_id,canonical_outcome_id,implied_probability,provider_ts,received_ts) "
+                        "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                        (
+                            discrepancy_id,
+                            venue,
+                            compared_snapshot,
+                            outcome_id,
+                            probability,
+                            provider_ts,
+                            received_ts,
+                        ),
+                    )
+            conn.execute(
+                "UPDATE detector_checkpoints SET last_seq=%s,epoch=epoch+1,updated_at=%s WHERE scope_id=%s",
+                (seq, stamp, scope_id),
+            )
+            checkpoint = seq
+    return {"scope_id": scope_id, "claimed": len(snapshots), "last_seq": checkpoint}
