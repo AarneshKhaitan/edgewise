@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "generated_at": "2026-10-09T09:00:00.000000Z",
+    "config_version": "cfg-1",
+    "derivation_version": null,
+    "identity_version": null,
+    "detector_version": null,
+    "run_id": null,
+    "manifest_ref": null
+  },
+  "figures": {
+    "coverage": {
+      "state": "available",
+      "value": 0.9,
+      "numerator": 90,
+      "denominator": 100,
+      "reason": null
+    },
+    "accuracy": {
+      "state": "available",
+      "value": 0.7,
+      "numerator": 63,
+      "denominator": 90,
+      "reason": null
+    },
+    "ambiguity": {
+      "state": "available",
+      "value": 0.1,
+      "numerator": 9,
+      "denominator": 90,
+      "reason": null
+    },
+    "clv": {
+      "state": "available",
+      "value": 0.012,
+      "numerator": null,
+      "denominator": 90,
+      "reason": null
+    }
+  }
+}

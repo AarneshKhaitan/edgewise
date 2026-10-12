@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "not_found",
+    "message": "No such resource.",
+    "request_id": "req-0001"
+  }
+}

@@ -23,7 +23,7 @@ Phase plans are working documents and are not committed, so everything binding l
 
 ## 2. Endpoint operation inventory
 
-**A0 adds 17 operations** across 12 paths. Existing: 5 paths / 5 operations. **Wave 1 total: 17 paths, 22 operations.**
+**A0 adds 17 operations** across 13 paths. Existing: 5 paths / 5 operations. **Wave 1 total: 18 paths, 22 operations.** (Revision 1 said 12 and 17 paths; the table below has 13 new paths, and the operation list is what A0-0 binds.)
 
 | # | Operation | UC | Implemented in |
 | --- | --- | --- | --- |

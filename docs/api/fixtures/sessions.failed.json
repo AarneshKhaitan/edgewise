@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "generated_at": "2026-10-09T09:00:00.000000Z",
+    "config_version": "cfg-1",
+    "derivation_version": null,
+    "identity_version": null,
+    "detector_version": null,
+    "run_id": null,
+    "manifest_ref": null
+  },
+  "session": {
+    "id": "2",
+    "state": "failed",
+    "planned_start": "2026-10-09T08:00:00.000000Z",
+    "planned_end": "2026-10-09T09:00:00.000000Z",
+    "opened_at": "2026-10-08T08:00:01.000000Z",
+    "closed_at": null,
+    "sealed_at": null,
+    "drain_outcome": null,
+    "failure_reason": "payload store unwritable during drain"
+  },
+  "counts": {
+    "attempts": 412,
+    "results": 409,
+    "responses": 400,
+    "failed_results": 9,
+    "no_result_at_seal": null
+  }
+}
