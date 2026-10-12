@@ -1,0 +1,59 @@
+{
+  "candidate_overlap": {
+    "interpretation": "Candidate strings only; settlement equivalence and mapping require human review.",
+    "participant_names": []
+  },
+  "exclusions": [
+    "No raw response body is copied into the report.",
+    "No event is mapped or asserted comparable by this probe."
+  ],
+  "generated_at": "2026-10-10T21:06:31.735Z",
+  "odds_api_credits_used": null,
+  "report_type": "G1 bounded provider measurement",
+  "requests": [
+    {
+      "endpoint": "https://gamma-api.polymarket.com/markets",
+      "error": "provider transport failed",
+      "headers": {},
+      "latency_ms": 378,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "requested_at": "2026-10-10T21:06:30.923Z",
+      "response_at": "2026-10-10T21:06:31.302Z",
+      "status": null
+    },
+    {
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets",
+      "error": "provider transport failed",
+      "headers": {},
+      "latency_ms": 367,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "requested_at": "2026-10-10T21:06:31.303Z",
+      "response_at": "2026-10-10T21:06:31.670Z",
+      "status": null
+    },
+    {
+      "endpoint": "https://api.the-odds-api.com/v4/sports/soccer_epl/odds",
+      "error": "provider transport failed",
+      "headers": {},
+      "latency_ms": 63,
+      "official_source": "https://the-odds-api.com/liveapi/guides/v4/",
+      "outcome": "transport_error",
+      "provider": "the-odds-api",
+      "requested_at": "2026-10-10T21:06:31.670Z",
+      "response_at": "2026-10-10T21:06:31.734Z",
+      "status": null
+    }
+  ],
+  "scope": {
+    "attempts_consumed": 3,
+    "market": "h2h",
+    "max_attempts": 5,
+    "region": "us",
+    "sport": "soccer_epl"
+  },
+  "status": "measurement_only; gates not approved"
+}

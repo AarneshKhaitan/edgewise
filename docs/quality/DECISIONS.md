@@ -208,6 +208,14 @@ baseline as reconciled.
 fixtures, configuration validation and tests do not close those gates. Real provider polling remains
 disabled until terms/access, quota/cadence approval and local credentials are in place.
 
+**Bounded probe attempt (2026-10-10 UTC).** The explicit five-request local probe was invoked with a
+ceiling of five and one configured Odds API sport/region/market. It consumed three request attempts
+(Polymarket discovery, Kalshi discovery, and Odds API current odds); each failed at transport before
+an HTTP response. No provider response fields, rate/quota headers, Odds credits, candidate overlap,
+or settlement rules were measured; Odds cost is unknown, not zero. The safe report is
+`docs/testing/g1-probe-report.json`. This is a failed measurement attempt, not G1 evidence or approval.
+It supplies no basis for B1 venue selection, B11 operating values, B13 cadence/ceiling, or G2/B2 policy.
+
 ---
 
 ## D5 — Paid resources: account, caps and keys

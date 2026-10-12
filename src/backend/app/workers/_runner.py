@@ -66,7 +66,8 @@ async def _run(component: str) -> int:
         await asyncio.to_thread(
             run_live_session,
             settings,
-            config_path=os.environ.get("FEED_CONFIG_PATH"),
+            config_path=os.environ.get("EDGEWISE_FEED_CONFIG_PATH")
+            or os.environ.get("FEED_CONFIG_PATH"),
             stop_requested=lambda: shutdown.requested,
         )
         log.info("worker.live_capture_session_finished")

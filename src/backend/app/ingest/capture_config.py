@@ -193,7 +193,7 @@ def validate_live_credentials(
 
 def load_capture_config(path: str | Path | None = None) -> CaptureConfig:
     if path is None:
-        path = os.environ.get("FEED_CONFIG_PATH")
+        path = os.environ.get("EDGEWISE_FEED_CONFIG_PATH") or os.environ.get("FEED_CONFIG_PATH")
         if not path:
             raise CaptureConfigError("FEED_CONFIG_PATH is not set")
     try:
