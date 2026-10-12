@@ -321,3 +321,30 @@ API → dashboard, with approved decisions and a passing gate. Limits that remai
 `experimental` and no statistical validation is claimed (B7 pending); SCAL-01/PERF-02 stay
 `foundation` (two venues, B13); acceptance-record revision 3.5 (`empty_order_book`) is a proposal;
 feed health is fixture-backed; nothing is merged until peer review and Kelvin's approval.
+
+## Detector ordering repair — 2026-10-11 (`fix/wave2-detector-ordering`)
+
+Commit `19d453e`: the detector's latest-per-venue comparison quote was ranked by claim order
+(`ORDER BY c.seq DESC`), so a delayed quote with an older provider timestamp, claimed later, could
+displace a venue's newer quote. It now ranks by the approved quote-order key
+`has_provider_ts DESC, provider_ts_or_epoch DESC, received_ts DESC, snapshot_id DESC`.
+
+Regression `test_delayed_older_provider_quote_is_processed_but_newer_quote_stays_the_comparison`
+(`tests/integration/g3a/test_0010_detector.py`): venue A at .70 (provider 09:00:10), venue B at .70,
+then a delayed venue A quote at .50 with provider time 09:00:00 received last. Before the fix the
+delayed snapshot's seq 3 compared .50 vs .70 and was a spurious `qualifying`; after it, the
+delayed snapshot is still claimed (seq 3, durable input), the comparison uses venue A's newer
+snapshot, and no discrepancy is recorded. Focused detector tests (`test_0010_detector.py`,
+`test_wave2_live_session.py`, `test_synthetic_worker_processes.py`,
+`test_discrepancies_reader_swap.py`, `test_detector_statistic.py`): 26 passed.
+
+Re-evaluating the stored real-session derivation in a separate replay scope under the new key gave
+identical decisions (18 `no_discrepancy`, 30 `insufficient_coverage`, 0 discrepancies): in that
+session Polymarket provider times rose with receipt and Kalshi books carry none, so claim order
+and the order key agreed. No provider call was made.
+
+Full gate at `19d453e`: `POSTGRES_PASSWORD=… bash scripts/check --with-services
+--with-linux-shutdown` — **ALL CHECKS RAN AND PASSED** (exit 0): 941 backend tests passed, 0
+skipped; traceability, contract validation, 46 frontend tests, production build, 5 Linux shutdown
+tests. Raw output: `C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T232259.log`. No
+live-provider calls.

@@ -59,7 +59,14 @@ def _evidence(conn: psycopg.Connection, scope_id: int, seq: int, snapshot_id: in
         ), ranked AS (
           SELECT q.canonical_outcome_id, ms.event_id, ms.venue_id, ms.id snapshot_id,
                  dq.implied_probability, ms.provider_ts, ms.received_ts,
-                 row_number() OVER (PARTITION BY q.canonical_outcome_id, ms.venue_id ORDER BY c.seq DESC) rn
+                 -- Approved quote-order key: a late, older provider quote is still claimed and
+                 -- recorded, but never displaces the venue's newer quote in a comparison.
+                 row_number() OVER (
+                   PARTITION BY q.canonical_outcome_id, ms.venue_id
+                   ORDER BY (ms.provider_ts IS NOT NULL) DESC,
+                            coalesce(ms.provider_ts, 'epoch'::timestamptz) DESC,
+                            ms.received_ts DESC, ms.id DESC
+                 ) rn
           FROM consumed c JOIN market_snapshots ms ON ms.id=c.snapshot_id
           JOIN derived_quotes dq ON dq.market_snapshot_id=ms.id
           JOIN outcome_quotes q ON q.market_snapshot_id=dq.market_snapshot_id
