@@ -211,14 +211,12 @@ def test_done_requires_an_ok_result_and_a_committed_explanation(conn):
         (job,),
     )
     attempt = x.ok_attempt(conn, job, x.PRICE_REF)
-    with pytest.raises(
-        psycopg.errors.IntegrityConstraintViolation, match="no committed explanation"
-    ):
-        with conn.transaction():
-            conn.execute(
-                "UPDATE explanation_jobs SET state = 'done', settled_at = now() WHERE id = %s",
-                (job,),
-            )
+    at_commit = psycopg.errors.IntegrityConstraintViolation
+    with pytest.raises(at_commit, match="no committed explanation"), conn.transaction():
+        conn.execute(
+            "UPDATE explanation_jobs SET state = 'done', settled_at = now() WHERE id = %s",
+            (job,),
+        )
     x.commit(conn, job, attempt, citations=built["items"][:1])
     assert x.count(conn, "explanations", "job_id = %s", (job,)) == 1
 

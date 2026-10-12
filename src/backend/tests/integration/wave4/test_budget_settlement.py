@@ -107,9 +107,11 @@ def _result_row(conn, job: int, attempt: int, **over) -> None:
 def test_the_reservation_is_exactly_the_bound(conn):
     job = x.running_job(conn)["job"]
     for wrong in ("0.0500", "9.9999"):
-        with pytest.raises(CHECK, match="explanation_attempts_reservation_is_the_bound"):
-            with conn.transaction():
-                _attempt_row(conn, job, reserved_cents=wrong)
+        with (
+            pytest.raises(CHECK, match="explanation_attempts_reservation_is_the_bound"),
+            conn.transaction(),
+        ):
+            _attempt_row(conn, job, reserved_cents=wrong)
     _attempt_row(conn, job)
     assert conn.execute(
         "SELECT reserved_cents FROM explanation_attempts WHERE job_id = %s", (job,)
@@ -129,9 +131,11 @@ def test_the_price_row_must_match_provider_model_and_rates(conn):
             "reserved_cents": Decimal("0.0064"),
         },
     ):
-        with pytest.raises(FK, match="explanation_attempts_price_ref_provider_model_id"):
-            with conn.transaction():
-                _attempt_row(conn, job, **over)
+        with (
+            pytest.raises(FK, match="explanation_attempts_price_ref_provider_model_id"),
+            conn.transaction(),
+        ):
+            _attempt_row(conn, job, **over)
     _attempt_row(conn, job)
     assert x.count(conn, "explanation_attempts", "job_id = %s", (job,)) == 1
 
@@ -140,12 +144,16 @@ def test_the_price_row_must_match_provider_model_and_rates(conn):
 @pytest.mark.path("184", "rejection")
 def test_the_input_count_is_the_packets_recorded_count(conn):
     job = x.running_job(conn)["job"]
-    with pytest.raises(FK, match="explanation_attempts_packet_sha256_tokenizer_ref"):
-        with conn.transaction():
-            _attempt_row(conn, job, input_tokens_counted=10, reserved_cents=Decimal("0.3112"))
-    with pytest.raises(FK, match="explanation_attempts_packet_sha256_tokenizer_ref"):
-        with conn.transaction():
-            _attempt_row(conn, job, packet_sha256=x.sha(b"never registered"))
+    with (
+        pytest.raises(FK, match="explanation_attempts_packet_sha256_tokenizer_ref"),
+        conn.transaction(),
+    ):
+        _attempt_row(conn, job, input_tokens_counted=10, reserved_cents=Decimal("0.3112"))
+    with (
+        pytest.raises(FK, match="explanation_attempts_packet_sha256_tokenizer_ref"),
+        conn.transaction(),
+    ):
+        _attempt_row(conn, job, packet_sha256=x.sha(b"never registered"))
     _attempt_row(conn, job)
     assert x.count(conn, "explanation_attempts", "job_id = %s", (job,)) == 1
 
@@ -154,9 +162,11 @@ def test_the_input_count_is_the_packets_recorded_count(conn):
 def test_the_sent_packet_is_the_bound_packet(conn):
     job = x.running_job(conn)["job"]
     other = x.packet(conn)  # a valid, counted packet that is not this job's
-    with pytest.raises(FK, match="explanation_attempts_job_id_packet_sha256_fkey"):
-        with conn.transaction():
-            _attempt_row(conn, job, packet_sha256=other)
+    with (
+        pytest.raises(FK, match="explanation_attempts_job_id_packet_sha256_fkey"),
+        conn.transaction(),
+    ):
+        _attempt_row(conn, job, packet_sha256=other)
     _attempt_row(conn, job)
     assert x.count(conn, "explanation_attempts", "job_id = %s", (job,)) == 1
 
@@ -188,9 +198,11 @@ def test_a22_an_attempt_exists_at_initiation_and_is_append_only(conn):
 @pytest.mark.path("104", "rejection")
 def test_a_result_needs_its_attempt_and_there_is_only_one(conn):
     job = x.running_job(conn)["job"]
-    with pytest.raises(FK, match="explanation_attempt_results_job_id_attempt_no_fkey"):
-        with conn.transaction():
-            _result_row(conn, job, 7)
+    with (
+        pytest.raises(FK, match="explanation_attempt_results_job_id_attempt_no_fkey"),
+        conn.transaction(),
+    ):
+        _result_row(conn, job, 7)
     attempt = x.ok_attempt(conn, job, x.PRICE_REF)
     x.refuses(
         conn,
@@ -211,19 +223,23 @@ def test_a_results_cost_is_derived_from_its_attempts_price(conn):
     _attempt_row(conn, job)
     with pytest.raises(CHECK, match="attempt_results_cost_derived"), conn.transaction():
         _result_row(conn, job, 1, provider_reported_cents=Decimal("9.9999"))
-    with pytest.raises(FK, match="explanation_attempt_results_job_id_attempt_no_input_cents"):
-        with conn.transaction():
-            _result_row(
-                conn,
-                job,
-                1,
-                input_cents_per_mtok="1",
-                output_cents_per_mtok="1",
-                provider_reported_cents=Decimal("0.0027"),
-            )
-    with pytest.raises(FK, match="explanation_attempt_results_job_id_attempt_no_price_ref_fkey"):
-        with conn.transaction():
-            _result_row(conn, job, 1, price_ref="groq-test-p2")
+    with (
+        pytest.raises(FK, match="explanation_attempt_results_job_id_attempt_no_input_cents"),
+        conn.transaction(),
+    ):
+        _result_row(
+            conn,
+            job,
+            1,
+            input_cents_per_mtok="1",
+            output_cents_per_mtok="1",
+            provider_reported_cents=Decimal("0.0027"),
+        )
+    with (
+        pytest.raises(FK, match="explanation_attempt_results_job_id_attempt_no_price_ref_fkey"),
+        conn.transaction(),
+    ):
+        _result_row(conn, job, 1, price_ref="groq-test-p2")
     _result_row(conn, job, 1)
     assert conn.execute(
         "SELECT provider_reported_cents FROM explanation_attempt_results WHERE job_id = %s", (job,)
@@ -254,19 +270,18 @@ def test_reasoning_tokens_are_a_subset_of_output_tokens(conn):
 def test_an_outcome_label_must_agree_with_its_figures(conn):
     job = x.running_job(conn)["job"]
     _attempt_row(conn, job)
-    with pytest.raises(CHECK, match="attempt_results_over_bound_label"):  # ok, over the bound
-        with conn.transaction():
-            _result_row(
-                conn,
-                job,
-                1,
-                input_tokens=2000,
-                output_tokens=9000,
-                provider_reported_cents=Decimal("0.7050"),
-            )
-    with pytest.raises(CHECK, match="attempt_results_over_bound_label"):  # over_bound, within it
-        with conn.transaction():
-            _result_row(conn, job, 1, outcome="over_bound")
+    over = "attempt_results_over_bound_label"
+    with pytest.raises(CHECK, match=over), conn.transaction():  # ok, over the bound
+        _result_row(
+            conn,
+            job,
+            1,
+            input_tokens=2000,
+            output_tokens=9000,
+            provider_reported_cents=Decimal("0.7050"),
+        )
+    with pytest.raises(CHECK, match=over), conn.transaction():  # over_bound, within it
+        _result_row(conn, job, 1, outcome="over_bound")
     _result_row(conn, job, 1)
     assert x.count(conn, "explanation_attempt_results", "job_id = %s", (job,)) == 1
 

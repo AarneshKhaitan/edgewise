@@ -117,8 +117,10 @@ def test_b7_neither_application_role_writes_analysts(conn):
             for sql in (
                 "UPDATE analysts SET is_privileged = true WHERE id = %s",
                 "DELETE FROM analysts WHERE id = %s",
-                "INSERT INTO analysts (analyst_kind, clerk_user_id, state, created_at) "
-                "SELECT 'human', 'user_x' || %s, 'pending', now()",
+                (
+                    "INSERT INTO analysts (analyst_kind, clerk_user_id, state, created_at) "
+                    "SELECT 'human', 'user_x' || %s, 'pending', now()"
+                ),
             ):
                 x.refuses(conn, DENIED, "permission denied", sql, (target,))
             assert x.count(conn, "analysts") == 2  # SELECT is still granted
