@@ -28,6 +28,19 @@ pytestmark = [
 
 T0 = datetime(2026, 10, 9, 9, 0, tzinfo=UTC)
 CLOSED = psycopg.errors.ObjectNotInPrerequisiteState
+THRESHOLD = Decimal("0.05")
+
+
+def _rows(event, quotes: dict) -> list[tuple]:
+    """Comparison rows ``(outcome, event, venue, snapshot, p, provider_ts, received_ts)``:
+    ``quotes`` maps an outcome to its probabilities, one per distinct venue (ids 1, 2, ...)."""
+    return [
+        (outcome, event, venue, 1000 + venue, Decimal(p), None, T0)
+        for outcome, probabilities in quotes.items()
+        for venue, p in enumerate(probabilities, start=1)
+    ]
+
+
 IMMUTABLE = psycopg.errors.RestrictViolation
 
 
@@ -136,6 +149,8 @@ def test_e2_detection_error_does_not_advance_the_close_counter(world):
             "is_live": True,
             "snapshot_event_id": event,
             "threshold_ref": "t",
+            "threshold": THRESHOLD,
+            "comparison_rows": _rows(event, {outcomes["home"]: (".50", ".51")}),
         }
         sequence = ["qualifying", "no_discrepancy", "no_discrepancy", "detection_error"]
         for seq, decision in enumerate(sequence, start=1):
@@ -163,6 +178,8 @@ def test_e3_three_comparable_below_threshold_decisions_close_and_two_do_not(worl
             "is_live": True,
             "snapshot_event_id": event,
             "threshold_ref": "t",
+            "threshold": THRESHOLD,
+            "comparison_rows": _rows(event, {outcomes["home"]: (".50", ".51")}),
         }
         apply_episode_decision(
             conn, decision="qualifying", seq=1, best=best, stamp=_at(1), **kwargs
@@ -193,6 +210,8 @@ def test_e4_a_later_qualifying_decision_opens_a_new_episode_and_closed_never_reo
             "is_live": True,
             "snapshot_event_id": event,
             "threshold_ref": "t",
+            "threshold": THRESHOLD,
+            "comparison_rows": _rows(event, {outcomes["home"]: (".50", ".51")}),
         }
         apply_episode_decision(
             conn, decision="qualifying", seq=1, best=best, stamp=_at(1), **kwargs
@@ -567,3 +586,152 @@ def test_e10_finalizer_and_detector_race_yields_one_consistent_outcome(database_
                 finalize_scope(conn, scope_id=scope, stamp=datetime.now(UTC))
         with connect(url, autocommit=True) as conn, pytest.raises(CLOSED, match="is finalized"):
             _input(conn, scope, len(snapshots) + 1, snapshots[0], derivation)
+
+
+# --- Outcome-specific closure (follow-up) -------------------------------------------------------------------
+
+
+def test_comparable_below_outcomes_needs_two_venues_and_a_below_threshold_range():
+    from app.detector.episodes import comparable_below_outcomes
+
+    rows = _rows(7, {1: (".50",), 2: (".50", ".52"), 3: (".40", ".60")})
+    assert comparable_below_outcomes(rows, THRESHOLD) == {2}  # 1: one venue; 3: above threshold
+    # The same venue twice is still one venue.
+    same = [(4, 7, 1, 1, Decimal(".5"), None, T0), (4, 7, 1, 2, Decimal(".5"), None, T0)]
+    assert comparable_below_outcomes(same, THRESHOLD) == set()
+
+
+def _two_open_episodes(conn, derivation, event, outcomes, key):
+    scope = _scope(conn, derivation, key)
+    kwargs = {"scope_id": scope, "is_live": True, "snapshot_event_id": event, "threshold_ref": "t"}
+    for seq, outcome in ((1, outcomes["home"]), (2, outcomes["away"])):
+        apply_episode_decision(
+            conn,
+            decision="qualifying",
+            seq=seq,
+            best=(Decimal(".2"), outcome, event, []),
+            stamp=_at(seq),
+            **kwargs,
+        )
+    return scope, kwargs
+
+
+def _episode_state(conn, scope, outcome):
+    return conn.execute(
+        "SELECT state, consecutive_below FROM episodes WHERE scope_id=%s AND canonical_outcome_id=%s",
+        (scope, outcome),
+    ).fetchone()
+
+
+def test_an_outcome_without_its_own_coverage_does_not_advance_on_another_outcomes_evidence(world):
+    """P0 regression: A has one eligible venue; B, in the same event, is comparable and below
+    threshold. The event-level decision may be no_discrepancy, but A's counter must not move."""
+    url, derivation, _, event, outcomes = world
+    a, b = outcomes["home"], outcomes["away"]
+    with connect(url, autocommit=True) as conn:
+        scope, kwargs = _two_open_episodes(conn, derivation, event, outcomes, "p0-regression")
+        rows = _rows(event, {a: (".50",), b: (".50", ".51")})
+        for seq in (3, 4, 5):  # three cycles: enough to close A if it were (wrongly) advanced
+            apply_episode_decision(
+                conn,
+                decision="no_discrepancy",
+                seq=seq,
+                best=None,
+                stamp=_at(seq),
+                comparison_rows=rows,
+                threshold=THRESHOLD,
+                **kwargs,
+            )
+        assert _episode_state(conn, scope, a) == ("open", 0)  # insufficient for A: unchanged
+        assert _episode_state(conn, scope, b) == ("closed", 3)  # B's own evidence closed B
+
+
+def test_a_comparable_below_threshold_outcome_advances_its_own_episode(world):
+    url, derivation, _, event, outcomes = world
+    a, b = outcomes["home"], outcomes["away"]
+    with connect(url, autocommit=True) as conn:
+        scope, kwargs = _two_open_episodes(conn, derivation, event, outcomes, "p0-positive")
+        apply_episode_decision(
+            conn,
+            decision="no_discrepancy",
+            seq=3,
+            best=None,
+            stamp=_at(3),
+            comparison_rows=_rows(event, {a: (".50", ".52"), b: (".50",)}),
+            threshold=THRESHOLD,
+            **kwargs,
+        )
+        assert _episode_state(conn, scope, a) == ("open", 1)
+        assert _episode_state(conn, scope, b) == ("open", 0)
+        # A qualifying decision resets its own outcome and advances nothing else.
+        apply_episode_decision(
+            conn,
+            decision="qualifying",
+            seq=4,
+            best=(Decimal(".2"), b, event, []),
+            stamp=_at(4),
+            **kwargs,
+        )
+        assert _episode_state(conn, scope, a) == ("open", 1)
+
+
+def test_no_discrepancy_without_its_threshold_is_refused(world):
+    url, derivation, _, event, outcomes = world
+    with connect(url, autocommit=True) as conn, pytest.raises(ValueError, match="threshold"):
+        apply_episode_decision(
+            conn,
+            decision="no_discrepancy",
+            scope_id=_scope(conn, derivation, "no-threshold"),
+            is_live=True,
+            seq=1,
+            snapshot_event_id=event,
+            best=None,
+            stamp=_at(1),
+            threshold_ref="t",
+            comparison_rows=_rows(event, {outcomes["home"]: (".5", ".5")}),
+        )
+
+
+# --- Idempotent finalization (follow-up) --------------------------------------------------------------------
+
+
+def test_finalizing_twice_is_safe_and_changes_nothing(database_at):
+    url = database_at("head")
+    quotes = [(0, Decimal(".70"), None, _at(0)), (1, Decimal(".50"), None, _at(1))]
+    derivation, snapshots = _backlog_history(url, quotes)
+    result = consume_batch(url, DetectorConfig("twice", derivation, batch_size=10))
+    scope = result["scope_id"]
+
+    def snapshot_of_state():
+        with connect(url, autocommit=True) as conn:
+            return (
+                conn.execute(
+                    "SELECT id, state, closed_at, closed_seq, close_reason, consecutive_below "
+                    "FROM episodes WHERE scope_id=%s ORDER BY id",
+                    (scope,),
+                ).fetchall(),
+                conn.execute(
+                    "SELECT scope_id, finalized_at, last_seq_at_finalize, episodes_closed "
+                    "FROM detector_scope_finalizations WHERE scope_id=%s",
+                    (scope,),
+                ).fetchall(),
+                conn.execute(
+                    "SELECT count(*), max(episode_id) FROM discrepancies WHERE scope_id=%s",
+                    (scope,),
+                ).fetchone(),
+            )
+
+    with connect(url) as conn, conn.transaction():
+        first = finalize_scope(conn, scope_id=scope, stamp=_at(10))
+    after_first = snapshot_of_state()
+    with connect(url) as conn, conn.transaction():
+        second = finalize_scope(conn, scope_id=scope, stamp=_at(20))  # no exception
+    assert first == second == 1
+    assert snapshot_of_state() == after_first  # one row, episodes and provenance unchanged
+    episodes, finalizations, discrepancies = after_first
+    assert len(finalizations) == 1 and finalizations[0][1] == _at(10)
+    assert [e[1:5] for e in episodes] == [("closed", episodes[0][2], 2, "scope_finalized")]
+    assert discrepancies[0] == 1 and discrepancies[1] == episodes[0][0]
+    # Still no detector input after finalization.
+    with connect(url, autocommit=True) as conn, pytest.raises(CLOSED, match="is finalized"):
+        _input(conn, scope, 3, snapshots[0], derivation)
