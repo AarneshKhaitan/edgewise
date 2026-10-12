@@ -58,7 +58,7 @@ class Evidence:
 
 
 def _dt(value: str | None) -> datetime | None:
-    return datetime.fromisoformat(value.replace("Z", "+00:00")) if value else None
+    return datetime.fromisoformat(value) if value else None  # 3.11 parses a trailing Z
 
 
 def load_evidence(path: Path) -> Evidence:
