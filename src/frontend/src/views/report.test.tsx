@@ -21,6 +21,15 @@ describe("report (UC2)", () => {
     expect(screen.queryByRole("list", { name: "Evidence" })).toBeNull();
   });
 
+  it("shows the episode, its revision and the live mode (B18)", async () => {
+    mockApi({ [at("d-1006")]: ok(detail) });
+    renderAt("/d/d-1006");
+    const episode = await screen.findByTestId("episode");
+    expect(episode).toHaveTextContent("Episode e-11 open");
+    expect(episode).toHaveTextContent("revision 1 of 1");
+    expect(episode).toHaveTextContent("Live");
+  });
+
   it("still shows price data when explanations are not requested", async () => {
     mockApi({ [at("d-1006")]: ok(detail) });
     renderAt("/d/d-1006");

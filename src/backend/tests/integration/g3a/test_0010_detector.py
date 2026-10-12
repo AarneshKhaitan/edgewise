@@ -23,6 +23,22 @@ def _data(url):
         return _mapped_snapshot(conn)
 
 
+def _open_episode(conn, scope, event, outcome, seq=1, is_live=True):
+    """A valid Wave 3 episode with revision 1, so a discrepancy test isolates its own constraint."""
+    episode = conn.execute(
+        "INSERT INTO episodes(scope_id,event_id,canonical_outcome_id,is_live,state,opened_at,"
+        "opened_seq,threshold_ref,screening_label) "
+        "VALUES (%s,%s,%s,%s,'open',now(),%s,'test','experimental') RETURNING id",
+        (scope, event, outcome, is_live, seq),
+    ).fetchone()[0]
+    conn.execute(
+        "INSERT INTO episode_revisions(episode_id,revision,created_at,created_seq,reason,policy_ref,"
+        "statistic) VALUES (%s,1,now(),%s,'episode_opened','test',.1)",
+        (episode, seq),
+    )
+    return episode
+
+
 @pytest.mark.req("DET-05", level="foundation")
 def test_live_detector_mode_refuses_batch_derivation_before_creating_scope(database_at):
     url = database_at("head")
@@ -357,16 +373,17 @@ def test_threshold_ref_is_nonblank_with_positive_control(database_at, threshold_
             "VALUES(%s,1,%s,%s,'qualifying',now())",
             (scope, snapshots[0], derivation),
         )
+        episode = _open_episode(conn, scope, event, outcome)
         sql = (
             "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,"
-            "threshold_ref,screening_label,detected_at,is_live) "
-            "VALUES(%s,1,%s,%s,.1,'test',%s,'experimental',now(),true)"
+            "threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
+            "VALUES(%s,1,%s,%s,.1,'test',%s,'experimental',now(),true,%s,1)"
         )
         if threshold_ref.strip():
-            conn.execute(sql, (scope, event, outcome, threshold_ref))
+            conn.execute(sql, (scope, event, outcome, threshold_ref, episode))
         else:
             with pytest.raises(psycopg.errors.CheckViolation) as error:
-                conn.execute(sql, (scope, event, outcome, threshold_ref))
+                conn.execute(sql, (scope, event, outcome, threshold_ref, episode))
             assert error.value.diag.constraint_name == "discrepancies_threshold_ref_nonblank"
 
 
@@ -483,10 +500,11 @@ def test_discrepancy_requires_a_recorded_detector_input(database_at):
         connect(url) as conn,
         pytest.raises(psycopg.errors.ForeignKeyViolation, match="discrepancies_scope_id_seq_fkey"),
     ):
+        episode = _open_episode(conn, result["scope_id"], event, outcomes["home"])
         conn.execute(
-            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live) "
-            "VALUES (%s,2,%s,%s,.1,'test','test','experimental',now(),true)",
-            (result["scope_id"], event, outcomes["home"]),
+            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
+            "VALUES (%s,2,%s,%s,.1,'test','test','experimental',now(),true,%s,1)",
+            (result["scope_id"], event, outcomes["home"], episode),
         )
 
 
@@ -501,10 +519,11 @@ def test_discrepancy_mode_must_match_scope_mode(database_at):
             psycopg.errors.ForeignKeyViolation, match="discrepancies_scope_id_is_live_fkey"
         ),
     ):
+        episode = _open_episode(conn, result["scope_id"], event, outcomes["home"])
         conn.execute(
-            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live) "
-            "VALUES (%s,1,%s,%s,.1,'test','test','experimental',now(),false)",
-            (result["scope_id"], event, outcomes["home"]),
+            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
+            "VALUES (%s,1,%s,%s,.1,'test','test','experimental',now(),false,%s,1)",
+            (result["scope_id"], event, outcomes["home"], episode),
         )
 
 

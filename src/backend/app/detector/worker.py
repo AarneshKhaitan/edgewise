@@ -8,6 +8,7 @@ from decimal import Decimal
 
 import psycopg
 
+from app.detector.episodes import apply_episode_decision, take_detector_lock
 from app.detector.statistic import evaluate_batch, evaluate_live
 
 
@@ -81,6 +82,12 @@ def _evidence(conn: psycopg.Connection, scope_id: int, seq: int, snapshot_id: in
     ).fetchall()
 
 
+def _snapshot_event(conn: psycopg.Connection, snapshot_id: int) -> int:
+    return conn.execute(
+        "SELECT event_id FROM market_snapshots WHERE id=%s", (snapshot_id,)
+    ).fetchone()[0]
+
+
 def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dict:
     """Create/resolve+lock scope, anti-join discovery and exactly-once claims in one transaction."""
     if (
@@ -98,6 +105,9 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
         )
     stamp = now or datetime.now(UTC)
     with psycopg.connect(database_url) as conn, conn.transaction():
+        # Path 73: shared detector lock before any scope or checkpoint can be created, so a
+        # backfill holding it exclusively sees no new scope appear (Wave 3 §3.8).
+        take_detector_lock(conn)
         derivation = conn.execute(
             "SELECT mode FROM session_derivations WHERE id=%s", (config.derivation_id,)
         ).fetchone()
@@ -115,13 +125,13 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
             (config.scope_key, config.derivation_id, config.run_id, stamp),
         )
         scope = conn.execute(
-            "SELECT id FROM detector_scopes WHERE scope_key=%s AND derivation_id=%s "
+            "SELECT id, is_live FROM detector_scopes WHERE scope_key=%s AND derivation_id=%s "
             "AND run_id IS NOT DISTINCT FROM %s",
             (config.scope_key, config.derivation_id, config.run_id),
         ).fetchone()
         if scope is None:
             raise RuntimeError("detector scope creation was not observable")
-        scope_id = scope[0]
+        scope_id, scope_is_live = scope
         conn.execute(
             "INSERT INTO detector_checkpoints(scope_id,last_seq,epoch,updated_at) "
             "VALUES (%s,0,0,%s) ON CONFLICT(scope_id) DO NOTHING",
@@ -177,11 +187,23 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
                         received_ts,
                     ),
                 )
+            binding = apply_episode_decision(
+                conn,
+                decision=decision,
+                scope_id=scope_id,
+                is_live=scope_is_live,
+                seq=seq,
+                snapshot_event_id=_snapshot_event(conn, snapshot_id),
+                best=best,
+                stamp=stamp,
+                threshold_ref=config.threshold_ref,
+            )
             if decision == "qualifying":
                 statistic, outcome_id, event_id, compared = best
+                episode_id, revision = binding
                 cur = conn.execute(
-                    "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,'experimental',%s,%s) RETURNING id",
+                    "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,'experimental',%s,%s,%s,%s) RETURNING id",
                     (
                         scope_id,
                         seq,
@@ -192,6 +214,8 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
                         config.threshold_ref,
                         stamp,
                         config.run_id is None,
+                        episode_id,
+                        revision,
                     ),
                 )
                 discrepancy_id = cur.fetchone()[0]

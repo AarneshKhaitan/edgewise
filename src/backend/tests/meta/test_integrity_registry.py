@@ -6,7 +6,6 @@ and the registry in app/models/integrity.py, so a later MR that adds a relation,
 lock-guarded path without the matching registry entry and tests fails here, not in review.
 """
 
-import psycopg
 import pytest
 
 from app.models.integrity import (
@@ -16,10 +15,10 @@ from app.models.integrity import (
     PATHS,
     STATE_MACHINES,
 )
-from tests.support import rows
 from tests.support.db import connect
 from tests.support.registry_checks import (
     collect_path_markers,
+    driver_problems,
     parse_check_states,
     race_problems,
     read_schema,
@@ -27,13 +26,12 @@ from tests.support.registry_checks import (
     relation_problems,
     state_machine_problems,
 )
+from tests.support.state_drivers import DRIVERS
 
 pytestmark = [
     pytest.mark.requires_services,
     pytest.mark.req("DATA-01", "BR-03", level="foundation"),
 ]
-
-REFUSED = (psycopg.errors.ObjectNotInPrerequisiteState, psycopg.errors.RestrictViolation)
 
 
 @pytest.fixture(scope="module")
@@ -62,16 +60,7 @@ def test_every_relation_is_guarded(conn):
 # --- B-8: every state has its declared rules enforced -------------------------------------------------------
 
 
-def _violate_sealed_predicate(conn) -> None:
-    """Make the sealing precondition false, then try to seal."""
-    sid, pid = rows.new_session(conn, "active"), rows.new_provider(conn)
-    rows.new_result(conn, rows.new_attempt(conn, sid, pid), sid, "ok")  # an ok result, no response
-    rows.advance(conn, sid, "closing")
-    rows.advance(conn, sid, "draining")
-    rows.advance(conn, sid, "sealed")
-
-
-VIOLATORS = {"sealed_requires_every_ok_response": _violate_sealed_predicate}
+VIOLATORS = {name: fn for d in DRIVERS.values() for name, fn in d.violators.items()}
 
 
 def _db_states(conn) -> dict[tuple[str, str], set[str]]:
@@ -89,33 +78,33 @@ def _db_states(conn) -> dict[tuple[str, str], set[str]]:
 
 def test_every_state_has_its_declared_rules_enforced(conn):
     structural = state_machine_problems(STATE_MACHINES, _db_states(conn), VIOLATORS)
+    structural += driver_problems(STATE_MACHINES, DRIVERS)
     assert not structural, "state machine declarations:" + _bullets(structural)
 
     for (table, column), rules in STATE_MACHINES.items():
-        assert (table, column) == ("collection_sessions", "state"), "add a driver for this machine"
+        driver = DRIVERS[(table, column)]  # driver_problems above guarantees presence
         for state, rule in rules.items():
             # Terminal: no UPDATE of any column and no DELETE, behaviourally.
             if rule.terminal:
-                sid = rows.new_session(conn, state)
-                with pytest.raises(REFUSED):
-                    conn.execute(
-                        f"UPDATE {table} SET planned_end = planned_end WHERE id = %s", (sid,)
-                    )
-                with pytest.raises(REFUSED):
-                    conn.execute(f"DELETE FROM {table} WHERE id = %s", (sid,))
+                row_id = driver.new(conn, state)
+                touch = driver.touch_column
+                with pytest.raises(driver.refused):
+                    conn.execute(f"UPDATE {table} SET {touch} = {touch} WHERE id = %s", (row_id,))
+                with pytest.raises(driver.refused):
+                    conn.execute(f"DELETE FROM {table} WHERE id = %s", (row_id,))
 
             # Origins: every state that is not a declared origin must be refused.
             for origin in rules:
                 if origin == state or origin in rule.origins:
                     continue
-                sid = rows.new_session(conn, origin)
-                with pytest.raises(REFUSED):
-                    rows.advance(conn, sid, state)
+                row_id = driver.new(conn, origin)
+                with pytest.raises(driver.refused):
+                    driver.advance(conn, row_id, state)
 
             # An entry predicate must be enforced: violate it and the transition is refused.
             if rule.entry_predicate:
-                with pytest.raises(REFUSED):
-                    VIOLATORS[rule.entry_predicate](conn)
+                with pytest.raises(driver.violation_refused):
+                    driver.violators[rule.entry_predicate](conn)
 
 
 # --- B-9: every lock-guarded path has a race test --------------------------------------------------------------

@@ -24,6 +24,7 @@ from app.models.integrity import (
 from tests.support.registry_checks import (
     LiveSchema,
     TriggerInfo,
+    driver_problems,
     path_coverage_problems,
     race_problems,
     relation_problems,
@@ -58,6 +59,9 @@ TABLES = {
     "discrepancies",
     "discrepancy_quotes",
     "detector_input_quotes",
+    "episodes",
+    "episode_revisions",
+    "detector_scope_finalizations",
     "alembic_version",
 }
 
@@ -66,7 +70,13 @@ def _live() -> LiveSchema:
     """A schema consistent with the registry, built from the registry's own claims."""
     live = LiveSchema(
         tables=set(TABLES),
-        referenced_by_fk={"providers", "venues", "collection_sessions"},
+        referenced_by_fk={
+            "providers",
+            "venues",
+            "collection_sessions",
+            "episodes",
+            "episode_revisions",
+        },
     )
     for table in GUARDED:
         live.own_constraints[table] = {"c", "f", "u"}
@@ -194,9 +204,13 @@ DB_STATES = {
         "draining",
         "sealed",
         "failed",
-    }
+    },
+    ("episodes", "state"): {"open", "closed"},
 }
-VIOLATORS = {"sealed_requires_every_ok_response": object()}
+VIOLATORS = {
+    "sealed_requires_every_ok_response": object(),
+    "closed_requires_close_fields": object(),
+}
 
 
 def test_the_unbroken_state_machine_is_clean():
@@ -252,6 +266,26 @@ def test_unknown_origin_is_reported():
     assert any(
         "unknown origins" in p for p in state_machine_problems(machines, DB_STATES, VIOLATORS)
     )
+
+
+def test_every_registered_machine_has_a_driver():
+    from tests.support.state_drivers import DRIVERS
+
+    assert driver_problems(STATE_MACHINES, DRIVERS) == []
+
+
+def test_a_machine_registered_without_a_driver_is_reported():
+    """E-13: the driver extension is observed to fail, not only to pass."""
+    from tests.support.state_drivers import DRIVERS
+
+    machines = {**STATE_MACHINES, ("backtest_runs", "state"): {"queued": StateRule(frozenset())}}
+    assert driver_problems(machines, DRIVERS) == [
+        "backtest_runs.state: no driver registered; add a driver for this machine"
+    ]
+    without_episodes = {k: v for k, v in DRIVERS.items() if k != ("episodes", "state")}
+    assert driver_problems(STATE_MACHINES, without_episodes) == [
+        "episodes.state: no driver registered; add a driver for this machine"
+    ]
 
 
 # --- meta-test 3 -------------------------------------------------------------------------------------------------

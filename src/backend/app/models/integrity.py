@@ -56,6 +56,9 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     "discrepancies": frozenset({"SELECT"}),
     "discrepancy_quotes": frozenset({"SELECT"}),
     "detector_input_quotes": frozenset({"SELECT"}),
+    "episodes": frozenset({"SELECT"}),  # Wave 3: written by the detector, read by the API
+    "episode_revisions": frozenset({"SELECT"}),
+    "detector_scope_finalizations": frozenset({"SELECT"}),
 }
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 
@@ -315,7 +318,11 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
     },
     "discrepancies": {
         "INSERT": (
-            Guard(Mechanism.CONSTRAINT, "recorded input and scope mode required", ("41", "43")),
+            Guard(
+                Mechanism.CONSTRAINT,
+                "recorded input, scope mode, own-scope episode and an existing revision required",
+                ("41", "43", "55", "67"),
+            ),
         ),
         "UPDATE": (Guard(Mechanism.TRIGGER, "discrepancy evidence is immutable"),),
         "DELETE": (Guard(Mechanism.TRIGGER, "discrepancy evidence is immutable"),),
@@ -334,6 +341,55 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         "INSERT": (Guard(Mechanism.PRIVILEGE, "worker-only writes"),),
         "UPDATE": (Guard(Mechanism.TRIGGER, "input comparison evidence is immutable"),),
         "DELETE": (Guard(Mechanism.TRIGGER, "input comparison evidence is immutable"),),
+    },
+    # --- Wave 3 (WAVE-03-ACCEPTANCE §3) ---
+    "episodes": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "one open episode per scope/event/outcome; state fields agree; outcome belongs "
+                "to the event; is_live follows the scope",
+                ("51", "61", "62", "70"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "detector-only writes"),
+        ),
+        "UPDATE": (
+            Guard(
+                Mechanism.TRIGGER,
+                "close-gated: mutable while open, frozen once closed; identity immutable",
+                ("52", "54"),
+            ),
+            Guard(
+                Mechanism.CONSTRAINT, "state, closed_at, closed_seq, close_reason agree", ("61",)
+            ),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "episodes cannot be deleted", ("53",)),
+            Guard(Mechanism.CONSTRAINT, "ON DELETE RESTRICT from discrepancies and revisions"),
+        ),
+    },
+    "episode_revisions": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "revision 1 is the opening; (episode, revision) is the key",
+                ("66",),
+            ),
+            Guard(Mechanism.PRIVILEGE, "detector-only writes"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "revisions are immutable", ("65",)),),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "revisions are immutable", ("65",)),
+            Guard(Mechanism.CONSTRAINT, "ON DELETE RESTRICT from discrepancies", ("67",)),
+        ),
+    },
+    "detector_scope_finalizations": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "one finalization per scope"),
+            Guard(Mechanism.PRIVILEGE, "detector-only writes"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "finalization is append-only", ("65",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "finalization is append-only", ("65",)),),
     },
 }
 
@@ -355,7 +411,8 @@ class PathSpec:
 
     @property
     def needs_race_test(self) -> bool:
-        return Mechanism.LOCK in self.mechanisms or self.id in {"23", "47"}
+        # Race column of each record: Wave 2's 23 and 47; Wave 3's 52 and 64 (§9).
+        return Mechanism.LOCK in self.mechanisms or self.id in {"23", "47", "52", "64"}
 
 
 PATHS: dict[str, PathSpec] = {
@@ -470,6 +527,42 @@ PATHS: dict[str, PathSpec] = {
         PathSpec(
             "47", "create-then-lock first worker race, live and replay", (Mechanism.CONSTRAINT,)
         ),
+        # --- Wave 3 (WAVE-03-ACCEPTANCE §9) ---
+        PathSpec(
+            "51", "a second open episode for one scope/event/outcome", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("52", "UPDATE a closed episode", (Mechanism.TRIGGER,)),
+        PathSpec("53", "DELETE any episode", (Mechanism.TRIGGER,)),
+        PathSpec("54", "UPDATE an episode's identity columns", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "55", "a discrepancy whose episode belongs to another scope", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec(
+            "61",
+            "episode state disagrees with closed_at/closed_seq/close_reason, or unlisted reason",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("62", "episode is_live disagrees with its scope", (Mechanism.CONSTRAINT,)),
+        PathSpec("64", "INSERT a detector input for a finalized scope", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "65",
+            "UPDATE/DELETE episode revisions or scope finalizations",
+            (Mechanism.TRIGGER,),
+        ),
+        PathSpec(
+            "66",
+            "revision 1 not episode_opened, or a later revision claiming episode_opened",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "67", "a discrepancy naming a revision that does not exist", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("70", "an episode outcome that belongs to another event", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "73",
+            "create a detector scope or process a batch while the backfill holds the lock",
+            (Mechanism.LOCK,),
+        ),
     )
 }
 
@@ -497,5 +590,12 @@ STATE_MACHINES: dict[tuple[str, str], dict[str, StateRule]] = {
             entry_predicate="sealed_requires_every_ok_response",
         ),
         "failed": StateRule(frozenset({"active", "closing", "draining"}), terminal=True),
-    }
+    },
+    # Wave 3: the third mechanism class. Closing requires the close fields (§3.5 CHECKs).
+    ("episodes", "state"): {
+        "open": StateRule(frozenset()),
+        "closed": StateRule(
+            frozenset({"open"}), terminal=True, entry_predicate="closed_requires_close_fields"
+        ),
+    },
 }

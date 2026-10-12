@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useFeed } from "../api/queries";
 import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
+import { EpisodeBadge } from "../components/EpisodeBadge";
 import { ScreeningBadge } from "../components/ScreeningBadge";
 import { formatPoints, formatTime } from "../lib/format";
 
@@ -70,6 +71,15 @@ export function FeedView() {
               <p>
                 Divergence {formatPoints(d.divergence)} · observed {formatTime(d.observed_at)}
               </p>
+              <EpisodeBadge
+                episodeId={d.episode_id}
+                state={d.episode_state}
+                closeReason={d.episode_close_reason}
+                openedAt={d.episode_opened_at}
+                revision={d.episode_revision}
+                revisionCount={d.revision_count}
+                mode={d.mode}
+              />
               <ScreeningBadge
                 label={d.screening_label}
                 thresholdRef={d.threshold_ref}

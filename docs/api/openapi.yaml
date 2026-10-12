@@ -617,7 +617,7 @@ components:
     DiscrepancySummary:
       type: object
       additionalProperties: false
-      required: [id, event, outcome, venues, divergence, observed_at, screening_label, threshold_ref, explanation_state]
+      required: [id, event, outcome, venues, divergence, observed_at, screening_label, threshold_ref, explanation_state, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode]
       properties:
         id: { type: string }
         event: { type: string }
@@ -631,6 +631,16 @@ components:
         screening_label: { type: string, enum: [experimental] }
         threshold_ref: { type: string, minLength: 1, pattern: '\S' }
         explanation_state: { $ref: "#/components/schemas/ExplanationState" }
+        episode_id: { type: string, description: "B18: the episode this qualifying decision belongs to" }
+        episode_revision: { type: integer, minimum: 1, description: "B18: the immutable revision this discrepancy references" }
+        episode_state: { type: string, enum: [open, closed] }
+        episode_close_reason:
+          type: [string, "null"]
+          enum: [below_threshold_three_cycles, scope_finalized, null]
+          description: "Null while open. scope_finalized means processing ended while divergence persisted; it is not a resolution"
+        episode_opened_at: { type: string, format: date-time }
+        revision_count: { type: integer, minimum: 1, description: "B18: revisions of the episode; exactly 1 until B17 records a material-change rule" }
+        mode: { type: string, enum: [live, replay], description: "BR-08/PROC-03: a replay record is never presented as live" }
     DiscrepancyPage:
       type: object
       additionalProperties: false
@@ -677,7 +687,7 @@ components:
     DiscrepancyDetail:
       type: object
       additionalProperties: false
-      required: [metadata, id, event, outcome, venues, divergence, observed_at, screening_label, threshold_ref, explanation_state, attribution]
+      required: [metadata, id, event, outcome, venues, divergence, observed_at, screening_label, threshold_ref, explanation_state, attribution, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode]
       properties:
         metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         id: { type: string }
@@ -693,6 +703,16 @@ components:
         threshold_ref: { type: string, minLength: 1, pattern: '\S' }
         explanation_state: { $ref: "#/components/schemas/ExplanationState" }
         attribution: { type: "null", description: Wave 2 does not request or produce explanations }
+        episode_id: { type: string, description: "B18: the episode this qualifying decision belongs to" }
+        episode_revision: { type: integer, minimum: 1, description: "B18: the immutable revision this discrepancy references" }
+        episode_state: { type: string, enum: [open, closed] }
+        episode_close_reason:
+          type: [string, "null"]
+          enum: [below_threshold_three_cycles, scope_finalized, null]
+          description: "Null while open. scope_finalized means processing ended while divergence persisted; it is not a resolution"
+        episode_opened_at: { type: string, format: date-time }
+        revision_count: { type: integer, minimum: 1, description: "B18: revisions of the episode; exactly 1 until B17 records a material-change rule" }
+        mode: { type: string, enum: [live, replay], description: "BR-08/PROC-03: a replay record is never presented as live" }
     VenueHealth:
       type: object
       additionalProperties: false
@@ -974,7 +994,7 @@ x-fixtures:
   - { file: ready.degraded.json, schema: Ready, states: [] }
   - { file: ready.unavailable.json, schema: Ready, states: [] }
   - { file: discrepancies.empty.json, schema: DiscrepancyPage, states: [empty] }
-  - { file: discrepancies.page.json, schema: DiscrepancyPage, states: [experimental_screening, explanation_not_requested] }
+  - { file: discrepancies.page.json, schema: DiscrepancyPage, states: [experimental_screening, explanation_not_requested, episode_open, episode_closed] }
   - { file: discrepancy.detail.json, schema: DiscrepancyDetail, states: [] }
   - { file: feeds.health.json, schema: FeedsHealth, states: [venue_unavailable] }
   - { file: sessions.list.json, schema: SessionPage, states: [sessions_list] }
@@ -1013,6 +1033,8 @@ x-required-states:
   - empty
   - experimental_screening
   - explanation_not_requested
+  - episode_open
+  - episode_closed
   - venue_unavailable
   - sessions_list
   - sessions_sealed

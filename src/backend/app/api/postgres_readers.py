@@ -142,9 +142,22 @@ class PostgresDiscrepancyReader:
         except psycopg.Error as exc:
             raise ReaderUnavailable(type(exc).__name__) from None
 
+    # B18: one SELECT list for page and detail, so the two cannot disagree on episode fields.
+    COLUMNS = (
+        "d.id,d.detected_at,e.description,o.slug,d.statistic,d.screening_label,d.threshold_ref,"
+        "ep.id,d.episode_revision,ep.state,ep.close_reason,ep.opened_at,"
+        "(SELECT count(*) FROM episode_revisions r WHERE r.episode_id=ep.id),d.is_live"
+    )
+    FROM = (
+        "FROM discrepancies d JOIN events e ON e.id=d.event_id "
+        "JOIN canonical_outcomes o ON o.id=d.canonical_outcome_id "
+        "JOIN episodes ep ON ep.id=d.episode_id AND ep.scope_id=d.scope_id "
+    )
+
     @staticmethod
     def _summary_row(row) -> dict[str, Any]:
-        (did, detected, event, outcome, statistic, label, threshold) = row
+        (did, detected, event, outcome, statistic, label, threshold) = row[:7]
+        episode_id, revision, state, close_reason, opened_at, revisions, is_live = row[7:]
         return {
             "id": str(did),
             "event": event,
@@ -155,6 +168,13 @@ class PostgresDiscrepancyReader:
             "screening_label": label,
             "threshold_ref": threshold,
             "explanation_state": "not_requested",
+            "episode_id": str(episode_id),
+            "episode_revision": revision,
+            "episode_state": state,
+            "episode_close_reason": close_reason,
+            "episode_opened_at": _ts(opened_at),
+            "revision_count": revisions,
+            "mode": "live" if is_live else "replay",
         }
 
     @staticmethod
@@ -209,9 +229,7 @@ class PostgresDiscrepancyReader:
         try:
             with self._connect() as conn:
                 rows = conn.execute(
-                    "SELECT d.id,d.detected_at,e.description,o.slug,d.statistic,d.screening_label,d.threshold_ref "
-                    "FROM discrepancies d JOIN events e ON e.id=d.event_id "
-                    "JOIN canonical_outcomes o ON o.id=d.canonical_outcome_id "
+                    f"SELECT {self.COLUMNS} {self.FROM}"
                     f"WHERE {where} ORDER BY d.detected_at DESC,d.id DESC LIMIT %(n)s",
                     params,
                 ).fetchall()
@@ -233,10 +251,7 @@ class PostgresDiscrepancyReader:
         try:
             with self._connect() as conn:
                 row = conn.execute(
-                    "SELECT d.id,d.detected_at,e.description,o.slug,d.statistic,d.screening_label,d.threshold_ref "
-                    "FROM discrepancies d JOIN events e ON e.id=d.event_id "
-                    "JOIN canonical_outcomes o ON o.id=d.canonical_outcome_id "
-                    "WHERE d.id=%s AND d.is_live",
+                    f"SELECT {self.COLUMNS} {self.FROM}WHERE d.id=%s AND d.is_live",
                     (int(discrepancy_id),),
                 ).fetchone()
                 if row is None:

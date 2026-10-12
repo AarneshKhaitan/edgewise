@@ -85,3 +85,35 @@ describe("feed (UC1)", () => {
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull(); // no further page
   });
 });
+
+describe("episode binding (B18)", () => {
+  it("shows each row's episode, state, revision and live mode", async () => {
+    mockApi({ "/api/discrepancies": ok({ ...page, next_cursor: null }) });
+    renderAt("/");
+    const rows = await screen.findAllByTestId("discrepancy");
+    const open = within(rows[0]).getByTestId("episode");
+    expect(open).toHaveAttribute("data-state", "open");
+    expect(open).toHaveTextContent("Live");
+    expect(open).toHaveTextContent("Episode e-11 open");
+    expect(open).toHaveTextContent("revision 1 of 1");
+    const closed = within(rows[5]).getByTestId("episode");
+    expect(closed).toHaveTextContent("closed: below threshold for three comparable cycles");
+    // Two discrepancies of one episode share its single revision.
+    expect(rows.filter((r) => r.textContent?.includes("Episode e-11"))).toHaveLength(2);
+  });
+
+  it("never presents a replay record as live, and never calls finalization a resolution", async () => {
+    const replayed = {
+      ...page.items[0],
+      mode: "replay" as const,
+      episode_state: "closed" as const,
+      episode_close_reason: "scope_finalized" as const,
+    };
+    mockApi({ "/api/discrepancies": ok({ ...page, items: [replayed], next_cursor: null }) });
+    renderAt("/");
+    const badge = within(await screen.findByTestId("discrepancy")).getByTestId("episode");
+    expect(badge).toHaveTextContent("Replay — not live");
+    expect(badge).not.toHaveTextContent(/^Live/);
+    expect(badge).toHaveTextContent("not a resolution");
+  });
+});

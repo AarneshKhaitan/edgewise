@@ -16,13 +16,45 @@ belongs to the response and is added by the route.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol, TypedDict
 
 from app.api.pagination import Key
 
 # Ordering is part of the contract (Record 2.1). The id is the tie-breaker.
 FEED_ORDERING = "detected_at desc, id desc"
 SESSION_ORDERING = "planned_start desc, id desc"
+
+
+class DiscrepancyItem(TypedDict):
+    """One DiscrepancySummary (openapi.yaml), including the B18 episode binding (Wave 3 §8.1)."""
+
+    id: str
+    event: str
+    outcome: str
+    venues: list[dict[str, Any]]
+    divergence: float
+    observed_at: str
+    screening_label: Literal["experimental"]
+    threshold_ref: str
+    explanation_state: Literal["not_requested"]
+    episode_id: str
+    episode_revision: int
+    episode_state: Literal["open", "closed"]
+    episode_close_reason: Literal["below_threshold_three_cycles", "scope_finalized"] | None
+    episode_opened_at: str
+    revision_count: int
+    mode: Literal["live", "replay"]
+
+
+B18_FIELDS = (
+    "episode_id",
+    "episode_revision",
+    "episode_state",
+    "episode_close_reason",
+    "episode_opened_at",
+    "revision_count",
+    "mode",
+)
 
 
 @dataclass(frozen=True)
