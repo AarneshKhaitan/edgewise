@@ -1,0 +1,45 @@
+{
+  "request": {
+    "venue": "manifold",
+    "endpoint": "https://api.manifold.markets/v0/market/hII6EUzNlU",
+    "requested_at": "2026-10-11T19:24:50.337Z",
+    "status": 200,
+    "latency_ms": 407,
+    "outcome": "http_ok"
+  },
+  "market_id": "hII6EUzNlU",
+  "question": "Fed decision in October?",
+  "token": "MANA",
+  "outcome_type": "MULTIPLE_CHOICE",
+  "close_time": 1793210400000,
+  "resolution_wording": "This market resolves based on the change in the upper bound of the target federal funds rate from its level immediately before the October 2026 FOMC meeting.\n\nThe outcome is determined by the net basis-point change announced in the official March FOMC statement.\n\nIf the Fed changes the rate by an amount not matching a displayed option, the change will be rounded up to the nearest 25 bps for resolution (e.g., a 12.5 bps move is treated as 25 bps).\n\nResolution Sources:\n\nThe official FOMC statement for the September2026 meeting:\n\nhttps://www.federalreserve.gov/monetarypolicy/fomccalendars.htm\n\nThe Federal Reserve\u2019s published target rate level and changes:\n\nhttps://www.federalreserve.gov/monetarypolicy/openmarket.htm\n\nThis market may resolve as soon as the March FOMC statement is released.\n\nIf no statement is issued by the end date of the next scheduled meeting, the market resolves \u201cNo change.\u201d",
+  "answers": [
+    {
+      "label": "Decrease (25 bps or more)",
+      "parsed_bracket": {
+        "direction": "cut",
+        "bps": 25,
+        "bound": "at_least"
+      },
+      "probability": 0.00693609945864397
+    },
+    {
+      "label": "No change",
+      "parsed_bracket": {
+        "direction": "hold",
+        "bps": 0,
+        "bound": "exactly"
+      },
+      "probability": 0.8447679738908161
+    },
+    {
+      "label": "Increase (25 bps or more)",
+      "parsed_bracket": {
+        "direction": "hike",
+        "bps": 25,
+        "bound": "at_least"
+      },
+      "probability": 0.14829592665054
+    }
+  ]
+}
