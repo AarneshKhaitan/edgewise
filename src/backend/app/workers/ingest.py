@@ -3,4 +3,8 @@ import sys
 from app.workers._runner import run_worker
 
 if __name__ == "__main__":
+    if "--g1-probe" in sys.argv:
+        from app.ingest.g1_probe import main
+
+        sys.exit(main())
     sys.exit(run_worker("ingest"))
