@@ -83,6 +83,15 @@ TABLES = {
     "budget_reservation_settlements",
     "explanations",
     "explanation_evidence",
+    "eval_datasets",
+    "eval_cases",
+    "backtest_runs",
+    "run_input_manifests",
+    "run_input_sessions",
+    "run_leases",
+    "run_case_inputs",
+    "run_case_results",
+    "backtest_results",
     "alembic_version",
 }
 
@@ -100,6 +109,8 @@ def _live() -> LiveSchema:
             "feed_health_events",
             "analysts",
             "budget_ledger",
+            "eval_datasets",
+            "backtest_runs",
         },
     )
     for table in GUARDED:
@@ -166,9 +177,9 @@ def test_unrestricted_by_design_needs_a_written_reason():
 def test_a_registered_relation_that_does_not_exist_is_reported():
     """Registering future relations would claim protection no test can exercise."""
     broken = copy.deepcopy(GUARDED)
-    broken["backtest_runs"] = broken["poll_attempts"]
+    broken["future_relation"] = broken["poll_attempts"]
     assert any(
-        "backtest_runs, which does not exist" in p
+        "future_relation, which does not exist" in p
         for p in relation_problems(_live(), broken, EXEMPT, APP_PRIVILEGES)
     )
 
@@ -349,8 +360,8 @@ def test_a_path_without_a_rejection_test_is_reported():
 
 
 def test_a_test_tagged_with_an_unregistered_path_is_reported():
-    collected = [*_full_coverage(), ("t::stray", "99", "rejection")]
-    assert any("unregistered path 99" in p for p in path_coverage_problems(PATHS, collected))
+    collected = [*_full_coverage(), ("t::stray", "9999", "rejection")]
+    assert any("unregistered path 9999" in p for p in path_coverage_problems(PATHS, collected))
 
 
 def test_a_test_tagged_with_an_unknown_kind_is_reported():

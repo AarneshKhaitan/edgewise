@@ -85,7 +85,9 @@ def lease(conn, run_id: int, ttl: str = "1 hour") -> str:
     ).fetchone()[0]
 
 
-def world(url: str, *, references=("stale_pricing", "liquidity_driven")) -> dict:
+def world(
+    url: str, *, references=("stale_pricing", "liquidity_driven"), ttl: str = "1 hour"
+) -> dict:
     """Two discrepancies, a frozen dataset over both, and a running, leased run."""
     ids = discrepancies(url)
     with connect(url, autocommit=True) as conn:
@@ -98,7 +100,7 @@ def world(url: str, *, references=("stale_pricing", "liquidity_driven")) -> dict
         )
         did = dataset(conn, analyst, [case(i, r) for i, r in zip(ids, references, strict=True)])
         rid = run(conn, analyst, did)
-        capability = lease(conn, rid)
+        capability = lease(conn, rid, ttl)
     return {
         "discrepancies": ids,
         "analyst": analyst,
@@ -138,3 +140,16 @@ def case_job(conn, w: dict, case_key: str, *, capability: str | None = None) -> 
 
 def count(conn: psycopg.Connection, table: str, where: str = "true", params=()) -> int:
     return conn.execute(f"SELECT count(*) FROM {table} WHERE {where}", params).fetchone()[0]
+
+
+def recover(conn: psycopg.Connection, w: dict) -> str:
+    """Wait out the current (short) lease and acquire the next epoch, as a recovering worker does."""
+    expires = conn.execute(
+        "SELECT expires_at - now() FROM run_leases WHERE run_id = %s AND superseded_at IS NULL",
+        (w["run"],),
+    ).fetchone()[0]
+    if expires.total_seconds() > 0:
+        conn.execute("SELECT pg_sleep(%s)", (expires.total_seconds() + 0.05,))
+    return conn.execute(
+        "SELECT acquire_run_lease(%s, 'recovering-worker', '1 hour'::interval)", (w["run"],)
+    ).fetchone()[0]
