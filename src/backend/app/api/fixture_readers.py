@@ -44,6 +44,15 @@ def _digest(payload: Any) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
 
 
+def _validate_discrepancy(value: dict[str, Any]) -> None:
+    if value.get("screening_label") != "experimental":
+        raise ValueError("Wave 2 discrepancies must be labelled experimental")
+    if not isinstance(value.get("threshold_ref"), str) or not value["threshold_ref"].strip():
+        raise ValueError("Wave 2 discrepancies must identify their threshold")
+    if value.get("explanation_state") != "not_requested":
+        raise ValueError("Wave 2 discrepancies do not have explanation jobs")
+
+
 # --- discrepancies ---------------------------------------------------------------------------------
 
 
@@ -54,6 +63,11 @@ class DiscrepancyRecord:
     is_live: bool = True
     detected_at: str = ""  # normalised; defaults to the summary's observed_at
     market: str = NOMINAL_MARKET
+
+    def __post_init__(self) -> None:
+        _validate_discrepancy(self.summary)
+        if self.attribution is not None:
+            raise ValueError("Wave 2 does not produce discrepancy attributions")
 
     @property
     def id(self) -> str:
@@ -79,9 +93,11 @@ class FixtureDiscrepancyReader:
     def from_directory(cls, directory: Path | None = None) -> FixtureDiscrepancyReader:
         directory = directory or DEFAULT_FIXTURES
         page = load_fixture(directory, "discrepancies.page.json")
-        detail = load_fixture(directory, "discrepancy.supported.json")
+        detail = load_fixture(directory, "discrepancy.detail.json")
+        _validate_discrepancy(detail)
         records = []
         for summary in page["items"]:
+            _validate_discrepancy(summary)
             attribution = detail["attribution"] if summary["id"] == detail["id"] else None
             records.append(DiscrepancyRecord(deepcopy(summary), deepcopy(attribution)))
         return cls(records)

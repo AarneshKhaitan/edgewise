@@ -151,11 +151,7 @@ def test_an_empty_feed_round_trips():
 @pytest.mark.parametrize(
     "name",
     [
-        "discrepancy.supported.json",
-        "discrepancy.unresolved.json",
-        "discrepancy.in_flight.json",
-        "discrepancy.deferred.json",
-        "discrepancy.failed.json",
+        "discrepancy.detail.json",
     ],
 )
 def test_each_discrepancy_report_fixture_round_trips(name):

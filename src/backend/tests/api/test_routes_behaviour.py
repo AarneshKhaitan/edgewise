@@ -21,8 +21,9 @@ def summary(i, *, observed="2026-10-08T14:20:00.000000Z", event="Alpha v Beta"):
         ],
         "divergence": 0.1,
         "observed_at": observed,
-        "explanation_state": "queued",
-        "classification": None,
+        "screening_label": "experimental",
+        "threshold_ref": "test-threshold-v1",
+        "explanation_state": "not_requested",
     }
 
 

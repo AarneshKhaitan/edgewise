@@ -38,8 +38,9 @@ def make_summary(
         ],
         "divergence": 0.1,
         "observed_at": observed,
-        "explanation_state": "queued",
-        "classification": None,
+        "screening_label": "experimental",
+        "threshold_ref": "test-threshold-v1",
+        "explanation_state": "not_requested",
     }
 
 
@@ -165,10 +166,17 @@ def test_filters_compose():
 def test_the_default_fixture_reader_serves_the_published_fixtures():
     reader = FixtureDiscrepancyReader.from_directory()
     detail = run(reader.get("d-1006"))
-    published = load_fixture(reader_dir(), "discrepancy.supported.json")
+    published = load_fixture(reader_dir(), "discrepancy.detail.json")
     assert detail["attribution"] == published["attribution"]
     assert run(reader.get("d-1001"))["attribution"] is None  # unresolved: no attribution
     assert run(reader.get("nope")) is None
+
+
+def test_wave2_reader_model_rejects_fabricated_explanation_state_and_output():
+    with pytest.raises(ValueError, match="do not have explanation jobs"):
+        DiscrepancyRecord(make_summary(1) | {"explanation_state": "queued"})
+    with pytest.raises(ValueError, match="does not produce discrepancy attributions"):
+        DiscrepancyRecord(make_summary(2), attribution={"category": "invented"})
 
 
 def reader_dir():
@@ -180,9 +188,9 @@ def reader_dir():
 def test_readers_hand_out_copies_so_a_caller_cannot_corrupt_the_fixture():
     reader = FixtureDiscrepancyReader.from_directory()
     first = run(reader.get("d-1006"))
-    first["attribution"]["category"] = "tampered"
+    first["threshold_ref"] = "tampered"
     first["venues"].clear()
-    assert run(reader.get("d-1006"))["attribution"]["category"] != "tampered"
+    assert run(reader.get("d-1006"))["threshold_ref"] == "synthetic-wave2-v1"
     page = run(reader.page(filters=FeedFilters(), after=None, limit=50))
     page.items[0]["event"] = "tampered"
     assert (
