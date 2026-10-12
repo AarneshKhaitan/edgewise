@@ -1,31 +1,26 @@
-import { useEffect, useState } from "react";
-import { fetchHealth, fetchReady, type Health, type Ready } from "./api/health";
-import { HealthView } from "./HealthView";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AuthGate } from "./auth/AuthGate";
+import { Layout } from "./Layout";
+import { FeedHealthView } from "./views/FeedHealthView";
+import { FeedView } from "./views/FeedView";
+import { ReportView } from "./views/ReportView";
+import { SessionView, SessionsView } from "./views/SessionsView";
 
+// Mandatory for the Wave 1 exit: feed, report, feed health, sessions. Analytics, backtests,
+// configuration and dataset administration are optional shells and are not built here.
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [ready, setReady] = useState<Ready | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const load = () =>
-      Promise.all([fetchHealth(), fetchReady()])
-        .then(([h, r]) => {
-          setHealth(h);
-          setReady(r);
-          setError(null);
-        })
-        .catch(() => setError("The API is not reachable"));
-    load();
-    const id = setInterval(load, 5000);
-    return () => clearInterval(id);
-  }, []);
-
   return (
-    <main>
-      <h1>EDGEWISE</h1>
-      {error && <p role="alert">{error}</p>}
-      {health && ready && <HealthView health={health} ready={ready} />}
-    </main>
+    <AuthGate>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<FeedView />} />
+          <Route path="d/:id" element={<ReportView />} />
+          <Route path="health" element={<FeedHealthView />} />
+          <Route path="sessions" element={<SessionsView />} />
+          <Route path="sessions/:id" element={<SessionView />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </AuthGate>
   );
 }
