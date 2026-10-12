@@ -42,6 +42,7 @@ def test_the_diagram_describes_every_application_table_and_the_keys_that_matter(
         "poll_attempts",
         "poll_attempt_results",
         "poll_responses",
+        "venues",
     ):
         assert f"    {table} {{" in generated
     assert "alembic_version" not in generated.split("```mermaid")[1]
@@ -52,6 +53,7 @@ def test_the_diagram_describes_every_application_table_and_the_keys_that_matter(
     assert 'collection_sessions ||--o{ poll_attempts : "session_id"' in generated
     assert "boolean is_ok" in generated and '"generated"' in generated
     assert "session_capture_counts" in generated  # the read model is named
+    assert "venue_capture_counts" in generated  # per-venue MON-01 input read model
 
 
 def test_the_generator_is_deterministic(database_at):

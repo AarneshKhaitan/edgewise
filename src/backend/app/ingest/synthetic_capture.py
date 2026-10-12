@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 import psycopg
 
-from app.ingest.capture import digest_request, record_response
+from app.ingest.capture import create_attempt, digest_request, record_response
 from app.ingest.payload_store import PayloadStore
 from app.ingest.protocol import (
     Adapter,
@@ -37,6 +37,7 @@ def capture_fixture_session(
     *,
     session_id: int,
     provider_id: int,
+    venue_id: int,
     adapter: Adapter,
     context: AdapterContext,
     responses: Mapping[str, RawResponse],
@@ -61,6 +62,12 @@ def capture_fixture_session(
         ).fetchone()
         if provider is None or provider[0] != adapter.provider_slug:
             raise ValueError("fixture provider id does not match the adapter identity")
+        venue = conn.execute(
+            "SELECT slug FROM venues WHERE id = %s AND provider_id = %s",
+            (venue_id, provider_id),
+        ).fetchone()
+        if venue is None or venue[0] != adapter.venue_slug:
+            raise ValueError("fixture venue id does not match the adapter identity")
         state = conn.execute(
             "SELECT state FROM collection_sessions WHERE id = %s FOR UPDATE", (session_id,)
         ).fetchone()
@@ -81,11 +88,15 @@ def capture_fixture_session(
                 headers=request.headers,
                 params=request.params,
             )
-            attempt_id = conn.execute(
-                "INSERT INTO poll_attempts (session_id, provider_id, requested_at, request_digest) "
-                "VALUES (%s, %s, %s, %s) RETURNING id",
-                (session_id, provider_id, requested_at, request_digest),
-            ).fetchone()[0]
+            attempt_id = create_attempt(
+                conn,
+                session_id=session_id,
+                provider_id=provider_id,
+                venue_id=venue_id,
+                requested_at=requested_at,
+                request_digest=request_digest,
+                max_attempts_per_session=len(plan),
+            )
 
             completed_at = datetime.now(UTC)
             if 200 <= response.status < 300:

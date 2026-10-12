@@ -15,6 +15,14 @@ from typing import Literal, Protocol
 RequestKind = Literal["discovery", "pagination", "bulk_quotes", "depth"]
 
 
+class TransportError(Exception):
+    """An injected transport's request failure, safe to persist as a timeout attempt."""
+
+
+class AdapterError(Exception):
+    """A provider adapter could not construct a valid request plan."""
+
+
 @dataclass(frozen=True)
 class AdapterContext:
     """A bounded provider query; no cadence or schedule is implied by this value."""
