@@ -20,6 +20,7 @@ class DetectorConfig:
     threshold: Decimal = Decimal("0.05")
     threshold_ref: str = "wave2-configured-v1"
     detector_method: str = "cross-venue-range-v1"
+    expected_derivation_mode: str | None = None
 
 
 def _evidence(conn: psycopg.Connection, scope_id: int, seq: int, snapshot_id: int):
@@ -51,8 +52,15 @@ def _evidence(conn: psycopg.Connection, scope_id: int, seq: int, snapshot_id: in
 
 def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dict:
     """Create/resolve+lock scope, anti-join discovery and exactly-once claims in one transaction."""
-    if config.batch_size < 1 or config.threshold < 0:
-        raise ValueError("batch_size must be positive and threshold non-negative")
+    if (
+        config.batch_size < 1
+        or not config.threshold.is_finite()
+        or config.threshold < 0
+        or not config.threshold_ref.strip()
+    ):
+        raise ValueError(
+            "batch_size and threshold_ref must be valid; threshold must be non-negative"
+        )
     stamp = now or datetime.now(UTC)
     with psycopg.connect(database_url) as conn, conn.transaction():
         derivation = conn.execute(
@@ -60,6 +68,11 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
         ).fetchone()
         if derivation is None:
             raise LookupError(f"derivation {config.derivation_id} does not exist")
+        if (
+            config.expected_derivation_mode is not None
+            and derivation[0] != config.expected_derivation_mode
+        ):
+            raise ValueError("detector scope is not bound to the configured derivation mode")
         evaluate = evaluate_live if derivation[0] == "live" else evaluate_batch
         conn.execute(
             "INSERT INTO detector_scopes(scope_key, derivation_id, run_id, created_at) "

@@ -7,4 +7,12 @@ if __name__ == "__main__":
         from app.ingest.g1_probe import main
 
         sys.exit(main())
+    if "--g1-discovery" in sys.argv:
+        from app.ingest.g1_discovery import main
+
+        sys.exit(main())
+    if "--g1-targeted" in sys.argv:
+        from app.ingest.g1_targeted import main
+
+        sys.exit(main())
     sys.exit(run_worker("ingest"))

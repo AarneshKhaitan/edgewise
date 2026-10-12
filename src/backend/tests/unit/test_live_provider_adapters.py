@@ -98,8 +98,57 @@ def test_odds_adapter_uses_one_region_and_h2h_and_parses_provider_timestamp():
     parsed = adapter.parse_response(request, raw(body))
     assert parsed[0].provider_event_key == "event1"
     assert parsed[0].provider_ts == datetime(2026, 10, 11, 9, 30, tzinfo=UTC)
-    assert parsed[0].provider_market_key == "book1:h2h"
-    assert parsed[0].outcomes[0].provider_outcome_key == "book1:h2h:Home"
+    assert parsed[0].provider_market_key == "event1:book1:h2h"
+    assert parsed[0].outcomes[0].provider_outcome_key == "event1:book1:h2h:Home"
+
+
+def test_odds_api_multi_event_same_bookmaker_has_distinct_market_and_outcome_keys():
+    from app.ingest.derivation import parse_retained_response
+
+    adapter = OddsApiAdapter(sport="soccer_epl")
+    request = adapter.request_plan(AdapterContext("", ""))[0]
+    fixture = json.dumps(
+        [
+            {
+                "id": event_id,
+                "bookmakers": [
+                    {
+                        "key": "book1",
+                        "last_update": "2026-10-11T09:30:00Z",
+                        "markets": [
+                            {
+                                "key": "h2h",
+                                "outcomes": [
+                                    {"name": "Home", "price": 1.8},
+                                    {"name": "Away", "price": 2.1},
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+            for event_id in ("event1", "event2")
+        ]
+    ).encode()
+
+    parsed = parse_retained_response(adapter, request, raw(fixture))
+
+    assert parsed.status == "derived"
+    assert len(parsed.markets) == 2
+    assert {market.provider_market_key for market in parsed.markets} == {
+        "event1:book1:h2h",
+        "event2:book1:h2h",
+    }
+    assert (
+        len(
+            {
+                outcome.provider_outcome_key
+                for market in parsed.markets
+                for outcome in market.outcomes
+            }
+        )
+        == 4
+    )
 
 
 @pytest.mark.parametrize(
@@ -228,3 +277,66 @@ async def test_transport_rejects_response_from_unapproved_redirect_host():
     with pytest.raises(TransportError) as rejected:
         await AsyncHttpTransport(sender).send(request)
     assert rejected.value.category == "redirect_rejected"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'{"orderbook_fp":{"yes_dollars":[],"no_dollars":[]}}',
+        b'{"orderbook_fp":{"yes_dollars":null,"no_dollars":null}}',
+        b'{"orderbook_fp":{}}',
+    ],
+)
+def test_kalshi_valid_empty_orderbook_is_empty_not_malformed(body):
+    from app.ingest.derivation import parse_retained_response
+    from app.ingest.protocol import EmptyOrderBook
+
+    adapter = KalshiAdapter()
+    book = adapter.request_plan(AdapterContext("", "", event_id="M1"))[0]
+    with pytest.raises(EmptyOrderBook):
+        adapter.parse_response(book, raw(body))
+    parsed = parse_retained_response(adapter, book, raw(body))
+    assert (parsed.status, parsed.exclusion_reason, parsed.markets) == (
+        "excluded",
+        "empty_order_book",
+        (),
+    )
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        b'{"orderbook_fp":{"yes_dollars":"none","no_dollars":[]}}',
+        b'{"orderbook_fp":{"yes_dollars":[["0.4"]],"no_dollars":[]}}',
+        b'{"orderbook":{"yes":[],"no":[]}}',
+        b"not-json",
+    ],
+)
+def test_kalshi_structurally_invalid_orderbook_remains_malformed(body):
+    from app.ingest.derivation import parse_retained_response
+
+    adapter = KalshiAdapter()
+    book = adapter.request_plan(AdapterContext("", "", event_id="M1"))[0]
+    parsed = parse_retained_response(adapter, book, raw(body))
+    assert parsed.exclusion_reason == "malformed_payload"
+
+
+def test_kalshi_one_sided_orderbook_still_derives_a_quote():
+    adapter = KalshiAdapter()
+    book = adapter.request_plan(AdapterContext("", "", event_id="M1"))[0]
+    parsed = adapter.parse_response(
+        book, raw(b'{"orderbook_fp":{"yes_dollars":null,"no_dollars":[["0.70","5"]]}}')
+    )
+    assert parsed[0].outcomes[0].ask == "0.30"
+    assert parsed[0].outcomes[0].bid is None
+
+
+def test_polymarket_empty_book_without_last_trade_is_empty_not_malformed():
+    from app.ingest.derivation import parse_retained_response
+
+    adapter = PolymarketAdapter()
+    book = adapter.request_plan(AdapterContext("", "", event_id="t1"))[0]
+    empty = raw(b'{"market":"c1","asset_id":"t1","bids":[],"asks":[]}')
+    assert parse_retained_response(adapter, book, empty).exclusion_reason == "empty_order_book"
+    with_last = raw(b'{"market":"c1","asset_id":"t1","bids":[],"asks":[],"lastTradePrice":"0.3"}')
+    assert parse_retained_response(adapter, book, with_last).status == "derived"

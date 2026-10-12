@@ -122,3 +122,156 @@ Keep the local stack boundaries: `feat/adapter-protocol` → `feat/live-raw-capt
 `feat/mapping-and-normalisation` → `feat/derivation-layer` → `feat/thin-detector` →
 `chore/wave-2-exit`. After Wave 1 is merged, rebase onto the then-current `main` before pushing or
 opening MRs. Do not push, open MRs, or merge until the applicable approvals and review are obtained.
+
+## Technical-readiness follow-up — 2026-10-11
+
+This follow-up implements event-scoped Odds API market/outcome keys, guarded atomic session activation,
+explicit complete/incomplete drain outcomes, a development-only live detector entrypoint that reuses
+`consume_batch`, and a manual host-only connectivity comparison command. Probe request metadata is now
+selected from explicit allowlists. These code paths have mocked/unit coverage; the new Postgres
+concurrency, derivation and lifecycle regressions could not execute without services.
+
+The non-service `scripts/check` run completed backend lint/format and contract validation, with 415
+backend tests passed and 422 service-dependent tests skipped. The wrapper then failed before frontend
+tests because Node could not traverse the restricted parent path `C:\Users\HP` (`EPERM`); the frontend
+test/build results are therefore unavailable. A subsequent `scripts/check --with-services
+--with-linux-shutdown` attempt failed before tests because Docker could not access
+`npipe:////./pipe/docker_engine` (permission denied). Neither invocation is a full-gate pass.
+
+The new connectivity comparison and any fresh G1 probe were intentionally not run: the requested
+service-backed prerequisite did not pass. The separately retained
+[`g1-probe-report-20261011T080300Z.json`](g1-probe-report-20261011T080300Z.json) is a prior bounded
+smoke result with three `connect_failure` outcomes and zero HTTP responses; it establishes no provider
+format, quota, overlap, settlement equivalence, policy value or approval. G1, B1, B11, B13, B2/G2 and
+Wave 2 completion remain unclaimed.
+
+## Readiness follow-up — 2026-10-11, successful local gate and bounded probe
+
+The Vite config import now includes its `.ts` extension, with `allowImportingTsExtensions` enabled
+for the no-emit frontend typecheck. The complete local command
+`bash scripts/check --with-services --with-linux-shutdown` passed: 837 backend tests, 45 frontend
+tests, frontend production build, contract and traceability checks, and five Linux SIGTERM shutdown
+tests; no service tests were skipped. Exact output is preserved outside the repository at
+`C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T172234.log` (exit code 0). The earlier
+failed full run is preserved separately at `C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T171053.log`.
+
+The key-free connectivity comparison returned HTTP 200 via `curl.exe` and both httpx
+`trust_env=true` and `trust_env=false` for Polymarket, Kalshi, and the neutral control. The
+`Test-NetConnection` subprocess timed out for those hosts, so that individual TCP diagnostic is
+inconclusive. Its redacted report is
+[`connectivity-diagnostic-20261011T093340Z.json`](connectivity-diagnostic-20261011T093340Z.json).
+
+After public HTTP connectivity succeeded, one explicit G1 probe ran with a 3-attempt ceiling. All
+three requests returned HTTP 200; The Odds API reported `x-requests-last=1`,
+`x-requests-used=1`, and `x-requests-remaining=499` (one credit consumed). The report observed
+zero candidate participant-name overlaps; one sample does not establish settlement equivalence,
+inter-update cadence, a two-venue mapping, or policy values. The redacted report is
+[`g1-probe-report-20261011T093506Z.json`](g1-probe-report-20261011T093506Z.json). G1/G2, B1/B2/B11/B13
+and Wave 2 completion remain unapproved and unclaimed.
+
+## Bounded candidate-discovery follow-up — 2026-10-11
+
+Added a manual-only `--g1-discovery` command for a capped Polymarket/Kalshi candidate list and
+separate public order-book samples. It makes no Odds API calls and never writes response bodies.
+Mocked discovery, overlap categorisation, attempt-cap and opt-in tests pass. The full local gate
+`bash scripts/check --with-services --with-linux-shutdown` then passed after these code changes:
+841 backend tests, traceability, contract validation, 45 frontend tests, production build and all
+five Linux shutdown tests; zero skips. Raw output is retained outside the repository at
+`C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T180048.log` (wrapper and Bash exit code 0).
+
+The explicitly invoked public discovery used a 12-request ceiling, with up to five candidates per
+venue. It stopped after the two discovery requests because both returned the safe transport
+category `connect_failure` before an HTTP response. The redacted report is
+[`g1-candidate-overlap-20261011T101230Z.json`](g1-candidate-overlap-20261011T101230Z.json). It
+contains zero obtained candidates; consequently exact, possible, and no-match overlap counts are
+not assessable (they are not zero-overlap findings). No order books were requested, no source
+timestamps or latency measurements were available, and the Odds API was not called. The earlier
+one-request Odds API observation cost one credit (`x-requests-last=1`); this follow-up added zero
+credits. Its earlier zero participant-name overlap is not evidence about the new candidate set.
+
+The earlier connectivity report did record HTTP 200 from both providers, so this run does not
+establish a persistent device/network outage or a platform comparability failure; it only records
+that this bounded discovery attempt could not connect. No mapping or policy values are proposed
+from this failed measurement. B1/B11/B13 and B2/G2 remain pending measured evidence and review;
+Wave 2 is not complete and cannot proceed to G2 approval from these results.
+
+## Connectivity re-check — 2026-10-11T10:21Z
+
+One key-free connectivity diagnostic ran outside the tool sandbox with TLS verification enabled
+and no proxy bypass (the `trust_env=false` comparison ran only because no environment, WinHTTP or
+Internet Settings proxy/PAC/auto-detection was found). Redacted report:
+[`connectivity-diagnostic-20261011T102139Z.json`](connectivity-diagnostic-20261011T102139Z.json).
+
+| Host | `curl.exe` | httpx `trust_env=true` / `false` |
+| --- | --- | --- |
+| `gamma-api.polymarket.com` | exit 35 (TLS connect error), no HTTP | `ConnectError` ← `ConnectionResetError`, errno 22 / winerror 64, no HTTP |
+| `external-api.kalshi.com` | exit 35, no HTTP | same as Polymarket |
+| `www.example.com` (control) | HTTP 200 | HTTP 200 / HTTP 200 |
+
+`Test-NetConnection` hit its 9-second subprocess timeout for all three hosts, including the
+control that succeeded over HTTPS, so it is again inconclusive. Both provider hosts fail during
+connection/TLS setup for native curl and Python alike while general HTTPS succeeds; this is not a
+project Python/httpx configuration defect and no code was changed. Because the same hosts returned
+HTTP 200 at 09:33Z, the cause is an environmental/network-path condition affecting these provider
+hosts in this window, not evidence about the providers or market overlap.
+
+Per the stopping rule, no candidate discovery, order-book read or Odds API request was made after
+this diagnostic (zero provider attempts, zero credits). G1 overlap remains unestablished; B1, B11,
+B13 and B2/G2 have no proposals derived from it; Wave 2 is **not complete**.
+
+## Connectivity restored and bounded discovery — 2026-10-11T12:56Z
+
+The 10:21Z failure coincided with the NTU campus network, which the operator reports blocks these
+venues. On a different network the same key-free diagnostic returned HTTP 200 from Polymarket,
+Kalshi and the control under `curl.exe` and both httpx modes, and `Test-NetConnection` succeeded:
+[`connectivity-diagnostic-20261011T125649Z.json`](connectivity-diagnostic-20261011T125649Z.json).
+No security control was bypassed; using the campus network for live capture would require the
+access question to be settled, not worked around.
+
+One bounded discovery then ran (`--max-attempts 12 --candidates 5`, no Odds API):
+[`g1-candidate-overlap-20261011T125724Z.json`](g1-candidate-overlap-20261011T125724Z.json).
+
+- 12 of 12 attempts returned HTTP 200 (two discovery reads, ten order-book samples). Latency:
+  Polymarket discovery 590 ms, books 201–338 ms; Kalshi discovery 1044 ms, books 255–260 ms.
+- Polymarket: five recently updated binary markets (soccer awards, manager sacking, player
+  shot props); all five books parsed with provider timestamps and ask/depth; bids were present
+  for some sampled outcomes only.
+- Kalshi: all five open markets returned first were multivariate cross-category parlays
+  (`KXMVECROSSCATEGORY-*`). Their order-book responses had the expected `orderbook_fp` root but the
+  parser classified them `malformed_response` — consistent with empty books raising "no usable
+  price", not a format change; this needs one confirming read before the classification is fixed.
+- No allow-listed rate-limit headers (`x-ratelimit-*`, `retry-after`) were present on either
+  venue, so no quota evidence was observed.
+- Overlap: 0 exact, 1 lexical suggestion, 8 no-match. The suggestion (shared token `samuel`:
+  a Polymarket shot prop for one player vs a Kalshi NFL parlay naming a different player) is
+  rejected on review. No mapping was created.
+
+This sample does not show absence of overlap: unfiltered recency ordering surfaces parlays and
+props that the other venue does not list. Establishing overlap needs a targeted discovery (Kalshi
+`mve_filter=exclude` plus a chosen series; Polymarket by event/tag) over a human-chosen shared
+topic. G1 overlap, settlement equivalence, B1/B11/B13 and B2/G2 remain open; Wave 2 is not
+complete.
+
+## Targeted FOMC discovery and G1 evidence pack — 2026-10-11T13:18Z
+
+Provider access for Singapore-based, non-trading academic collection of public data was confirmed
+permitted by the project lead and is recorded with its scope in
+[`G1-EVIDENCE-FOMC-2026-10.md`](G1-EVIDENCE-FOMC-2026-10.md). Bounded targeted discovery of the
+28 Oct 2026 FOMC decision (Kalshi `KXFEDDECISION-26OCT`, Polymarket event `606422`) returned 14/14
+HTTP 200 and five matching brackets on each venue: 3 exact-bracket and 2 possible candidate pairs for
+settlement review, 20 rejected. A proposed (unapproved) mapping is in
+[`g1-proposed-mapping-fomc-2026-10.json`](g1-proposed-mapping-fomc-2026-10.json).
+
+Valid empty order books are now the response exclusion `empty_order_book` (migration 0013; acceptance
+record revision 3.5 proposed). The pack records two code prerequisites found while preparing the
+mapping: derivation accepts only decimal odds, so probability quotes from both venues would be
+excluded, and Polymarket single-token books yield incomplete outcome sets. Inter-update intervals and
+published quota limits are not yet measured. B1, B2/G2, B11, B13 and the mapping are unapproved;
+Wave 2 is not complete.
+
+Full local gate after these changes, at `797abfa`:
+`POSTGRES_PASSWORD=… bash scripts/check --with-services --with-linux-shutdown` — **ALL CHECKS RAN AND
+PASSED** (exit 0): Ruff lint/format, 875 backend tests passed with 0 skipped, traceability, contract
+validation (22 operations, 18 paths, 40 fixtures), 45 frontend tests, production build, 5 Linux
+SIGTERM shutdown tests. Raw output is retained outside the repository at
+`C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T212247.log`. Local run, not a CI pipeline.

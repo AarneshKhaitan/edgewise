@@ -1,0 +1,85 @@
+{
+  "candidate_counts": {
+    "kalshi": 0,
+    "polymarket": 0
+  },
+  "candidate_overlap": {
+    "automatic_mapping": false,
+    "exact_matches": [],
+    "method": "exact normalized title; possible only from shared exact tokens",
+    "no_match_cases": [],
+    "possible_matches_needing_human_review": []
+  },
+  "candidates": {
+    "kalshi": [],
+    "polymarket": []
+  },
+  "generated_at": "2026-10-11T10:12:33.307Z",
+  "limitations": [
+    "One selected outcome book per candidate was sampled; other Polymarket outcomes were not book-polled.",
+    "Exact-title matches and lexical suggestions are review aids, not mapping or settlement decisions.",
+    "One discovery window does not measure inter-update intervals or policy timing values.",
+    "Response bodies are parsed in memory and are not included or persisted in this report."
+  ],
+  "report_type": "G1 bounded public-market candidate discovery",
+  "request_evidence": [
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 1,
+      "endpoint": "https://gamma-api.polymarket.com/markets",
+      "error_category": "connect_failure",
+      "headers": {},
+      "latency_ms": null,
+      "official_source": "https://docs.polymarket.com/getting-started/api",
+      "outcome": "transport_error",
+      "provider": "polymarket",
+      "purpose": "market_discovery",
+      "request_parameters": {
+        "ascending": "false",
+        "closed": "false",
+        "limit": "5",
+        "order": "updatedAt"
+      },
+      "requested_at": "2026-10-11T10:12:32.843Z",
+      "response_at": "2026-10-11T10:12:33.033Z",
+      "status": null
+    },
+    {
+      "access_mode": "public unauthenticated GET",
+      "attempt": 2,
+      "endpoint": "https://external-api.kalshi.com/trade-api/v2/markets",
+      "error_category": "connect_failure",
+      "headers": {},
+      "latency_ms": null,
+      "official_source": "https://docs.kalshi.com/getting_started/quick_start_market_data",
+      "outcome": "transport_error",
+      "provider": "kalshi",
+      "purpose": "market_discovery",
+      "request_parameters": {
+        "limit": "5",
+        "status": "open"
+      },
+      "requested_at": "2026-10-11T10:12:33.034Z",
+      "response_at": "2026-10-11T10:12:33.307Z",
+      "status": null
+    }
+  ],
+  "scope": {
+    "attempts_consumed": 2,
+    "candidate_limit_per_provider": 5,
+    "max_attempts": 12,
+    "odds_api_calls": 0,
+    "providers": [
+      "polymarket",
+      "kalshi"
+    ]
+  },
+  "status": "measurement_only; no gate approvals",
+  "third_provider_candidate": {
+    "comparability": "not established; event and settlement equivalence need human review",
+    "credit_ceiling_for_referenced_measurement": 1,
+    "evidence_report": "g1-probe-report-20261011T093506Z.json",
+    "new_requests": 0,
+    "provider": "the-odds-api"
+  }
+}

@@ -22,6 +22,7 @@ from app.ingest.capture_worker import VenueRuntime, _outcome, _retry_delay, _wri
 from app.ingest.payload_store import PayloadStore
 from app.ingest.protocol import AdapterError, RawResponse, RequestSpec, TransportError
 from app.ingest.retry_policy import should_retry
+from app.ingest.session_lifecycle import activate_planned_session, seal_collection_session
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +61,7 @@ def run_concurrent_live_session(
     session_id = config.active_session_id
     with psycopg.connect(database_url) as conn, conn.transaction():
         session = conn.execute(
-            "SELECT state, planned_start, planned_end FROM collection_sessions WHERE id=%s FOR UPDATE",
+            "SELECT state, planned_start, planned_end FROM collection_sessions WHERE id=%s",
             (session_id,),
         ).fetchone()
         if session is None or session[0] != "planned":
@@ -73,12 +74,10 @@ def run_concurrent_live_session(
     if stop_requested():
         return
     with psycopg.connect(database_url) as conn, conn.transaction():
-        conn.execute(
-            "UPDATE collection_sessions SET state='active', opened_at=%s WHERE id=%s",
-            (now(), session_id),
-        )
+        _, planned_end = activate_planned_session(conn, session_id=session_id, opened_at=now())
 
     draining = threading.Event()
+    incomplete = threading.Event()
 
     def provider_loop(runtime: VenueRuntime) -> None:
         schedule = runtime.schedule
@@ -119,6 +118,7 @@ def run_concurrent_live_session(
                                 max_attempts_per_session=config.max_attempts_per_session,
                             )
                     except AttemptCeilingExceeded:
+                        incomplete.set()
                         draining.set()
                         return
                     try:
@@ -187,6 +187,7 @@ def run_concurrent_live_session(
                     "SELECT count(*) FROM poll_attempts WHERE session_id=%s", (session_id,)
                 ).fetchone()[0]
             if attempts >= config.max_attempts_per_session:
+                incomplete.set()
                 draining.set()
                 return
 
@@ -195,31 +196,44 @@ def run_concurrent_live_session(
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(runtimes)) as pool:
             futures = [pool.submit(provider_loop, runtime) for runtime in runtimes]
-            while any(not future.done() for future in futures):
-                if stop_requested():
-                    draining.set()
+            try:
+                while any(not future.done() for future in futures):
+                    if stop_requested():
+                        incomplete.set()
+                        draining.set()
+                    for future in futures:
+                        if future.done():
+                            try:
+                                future.result()
+                            except Exception:
+                                draining.set()
+                                raise
+                    sleep(0.1)
                 for future in futures:
-                    if future.done():
-                        try:
-                            future.result()
-                        except Exception:
-                            draining.set()
-                            raise
-                sleep(0.1)
-            for future in futures:
-                future.result()
+                    future.result()
+                if stop_requested():
+                    incomplete.set()
+            except KeyboardInterrupt:
+                incomplete.set()
+                draining.set()
+                raise
         with psycopg.connect(database_url) as conn, conn.transaction():
-            conn.execute(
-                "UPDATE collection_sessions SET state='closing', closed_at=%s WHERE id=%s",
-                (now(), session_id),
+            seal_collection_session(
+                conn,
+                session_id=session_id,
+                sealed_at=now(),
+                drain_outcome="incomplete" if incomplete.is_set() else "complete",
             )
-            conn.execute(
-                "UPDATE collection_sessions SET state='draining' WHERE id=%s", (session_id,)
+    except KeyboardInterrupt:
+        draining.set()
+        with psycopg.connect(database_url) as conn, conn.transaction():
+            seal_collection_session(
+                conn,
+                session_id=session_id,
+                sealed_at=now(),
+                drain_outcome="incomplete",
             )
-            conn.execute(
-                "UPDATE collection_sessions SET state='sealed', sealed_at=%s, drain_outcome='complete' WHERE id=%s",
-                (now(), session_id),
-            )
+        raise
     except Exception as exc:
         draining.set()
         with psycopg.connect(database_url) as conn, conn.transaction():
