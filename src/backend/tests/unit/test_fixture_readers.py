@@ -105,7 +105,11 @@ def test_replay_discrepancies_never_appear_in_the_feed():
     reader = FixtureDiscrepancyReader([live, replay])
     ids = [i["id"] for page in walk(reader, 10) for i in page]
     assert ids == ["d-0001"]
-    assert run(reader.get("d-0002")) is not None  # a report is still readable by id
+    # This previously asserted a replay report stayed readable by id, which is the thing BR-08
+    # forbids: the detail route labels nothing, so serving a replay record there presents it as
+    # live. A replay id is absent from both routes until a run-scoped replay route exists.
+    assert run(reader.get("d-0002")) is None
+    assert run(reader.get("d-0001")) is not None
 
 
 def test_event_filter_is_exact_and_case_insensitive():
@@ -266,7 +270,7 @@ def test_sessions_page_by_planned_start_then_id_with_no_duplicates():
             break
         after = page.next_key
     assert len(seen) == len(set(seen)) == 39
-    keys = [(next(s for s in sessions if s["id"] == i)["planned_start"], i) for i in seen]
+    keys = [(next(s for s in sessions if s["id"] == i)["planned_start"], int(i)) for i in seen]
     assert keys == sorted(keys, reverse=True)
 
 

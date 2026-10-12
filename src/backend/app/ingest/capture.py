@@ -11,11 +11,30 @@ import json
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import psycopg
 
-from app.core.logging import redact
+from app.core.logging import REDACTED, redact
 from app.ingest.payload_store import PayloadStore
+
+
+def redact_url(url: str) -> str:
+    """Redact sensitive query parameters, keeping everything else byte-identical.
+
+    Headers and explicit params were redacted while the URL went in raw, so a provider that
+    takes its key in the query string -- `?api_key=...`, a signed `token`, a `sig` -- put the
+    secret into the persisted digest and made two requests differing only in a credential
+    produce different digests. Both are SEC-07 failures: the digest is meant to be
+    recomputable from what was stored, without the secret.
+    """
+    parts = urlsplit(url)
+    if not parts.query:
+        return url
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    # redact() decides what is sensitive, so the definition lives in one place.
+    safe = [(k, REDACTED if redact("x", k) is REDACTED else v) for k, v in pairs]
+    return urlunsplit(parts._replace(query=urlencode(safe)))
 
 
 def digest_request(
@@ -34,7 +53,7 @@ def digest_request(
     """
     canonical = {
         "method": method.upper(),
-        "url": url,
+        "url": redact_url(url),
         "headers": redact({k.lower(): v for k, v in (headers or {}).items()}),
         "params": redact(dict(params or {})),
     }

@@ -4,6 +4,7 @@ import { useDiscrepancy } from "../api/queries";
 import { ErrorState, LoadingState } from "../components/ErrorState";
 import { JobBadge, jobKind } from "../components/JobBadge";
 import { formatPercent, formatPoints, formatTime } from "../lib/format";
+import { safeHref } from "../lib/links";
 
 /** UC2: the report. Every explanation state renders as itself, immediately, never as an empty page. */
 export function ReportView() {
@@ -110,9 +111,15 @@ function AttributionSection({ a }: { a: NonNullable<DiscrepancyDetail["attributi
         {a.evidence.map((e) => (
           <li key={e.id}>
             {e.summary}{" "}
-            <a href={e.source_url} target="_blank" rel="noopener noreferrer">
-              source
-            </a>
+            {safeHref(e.source_url) ? (
+              <a href={e.source_url} target="_blank" rel="noopener noreferrer">
+                source
+              </a>
+            ) : (
+              <span className="muted" title={e.source_url}>
+                source unavailable
+              </span>
+            )}
             <span className="muted">
               {" "}
               published {formatTime(e.published_at)}, first observed {formatTime(e.first_observed_at)}

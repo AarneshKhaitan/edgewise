@@ -19,6 +19,10 @@ REDACT_FRAGMENTS = (
     "dsn",
     "url",
 )
+# Short parameter names a provider uses for a signed credential. Matched EXACTLY, not as a
+# substring: "sig" inside a fragment list would redact "design", and a redaction that fires on
+# unrelated keys makes the digest less able to distinguish requests, not more secure.
+REDACT_EXACT = ("sig", "signature", "sign", "auth", "apikey", "pwd", "pass")
 REDACTED = "[redacted]"
 
 correlation_id: contextvars.ContextVar[str | None] = contextvars.ContextVar(
@@ -30,7 +34,8 @@ OPTIONAL_FIELDS = ("run_id", "discrepancy_id", "job_id")
 
 
 def redact(value: Any, key: str = "") -> Any:
-    if any(fragment in key.lower() for fragment in REDACT_FRAGMENTS):
+    lowered = key.lower()
+    if lowered in REDACT_EXACT or any(f in lowered for f in REDACT_FRAGMENTS):
         return REDACTED
     if isinstance(value, dict):
         return {k: redact(v, str(k)) for k, v in value.items()}

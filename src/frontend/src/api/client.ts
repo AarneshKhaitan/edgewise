@@ -1,6 +1,10 @@
 import type { ErrorCode, ErrorEnvelope } from "./types";
 
-const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://127.0.0.1:8000";
+// Relative by default. In development Vite proxies /api, /health and /ready to the backend
+// (vite.config.ts), so the browser makes a same-origin request and CORS never enters it; in a
+// deployment the frontend is served alongside the API. VITE_API_URL overrides for a split
+// origin, which is the case that needs EDGEWISE_CORS_ORIGINS set on the backend.
+const base = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
 
 /** A failure the UI branches on. `code` is the machine code, never the prose. */
 export class ApiError extends Error {

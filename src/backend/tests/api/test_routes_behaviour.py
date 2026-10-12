@@ -143,7 +143,7 @@ def test_session_pages_cover_every_session_once():
             break
         url = f"/api/sessions?limit=4&cursor={body['next_cursor']}"
     assert len(ids) == len(set(ids)) == 25
-    assert ids == sorted(ids, reverse=True)  # same start time: the id is the tie-breaker
+    assert ids == sorted(ids, key=int, reverse=True)  # same start time: the numeric id breaks ties
 
 
 # --- A-4, A-5, A-6 ----------------------------------------------------------------------------------------------
