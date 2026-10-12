@@ -17,6 +17,10 @@ from enum import StrEnum
 
 # The role the application connects as. Migrations run as the owning role.
 APP_ROLE = "edgewise_app"
+# Wave 4 MR-A (record §2.2, decision 2): the role the explanation worker connects as. It writes the
+# append-only evidence and artifact relations directly and everything else through the definer
+# procedures of record §17.11.
+WORKER_ROLE = "edgewise_worker"
 
 
 class Mechanism(StrEnum):
@@ -25,6 +29,7 @@ class Mechanism(StrEnum):
     CONSTRAINT = "guarded-by-constraint"
     PRIVILEGE = "guarded-by-privilege"
     UNRESTRICTED = "unrestricted-by-design"
+    PROCEDURE = "guarded-by-procedure"  # a check inside a SECURITY DEFINER procedure (Wave 4)
 
 
 # Privileges the application role may hold on each application relation. Anything not listed
@@ -62,6 +67,68 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     # Wave 3 §4: written only through evaluate_feed_health (SECURITY DEFINER), read by the API
     "feed_health_events": frozenset({"SELECT"}),
     "feed_health_state": frozenset({"SELECT"}),
+    # Wave 4 MR-A (record §17.12): the API reads the explanation layer and writes none of it
+    **{
+        table: frozenset({"SELECT"})
+        for table in (
+            "analysts",
+            "llm_prices",
+            "explanation_request_packets",
+            "llm_response_artifacts",
+            "budget_ledger",
+            "budget_daily_usage",
+            "evidence_items",
+            "evidence_snapshots",
+            "evidence_snapshot_items",
+            "explanation_job_transitions",
+            "explanation_jobs",
+            "explanation_job_evidence",
+            "explanation_attempts",
+            "explanation_attempt_results",
+            "budget_reservations",
+            "budget_reservation_settlements",
+            "explanations",
+            "explanation_evidence",
+        )
+    },
+}
+
+# What edgewise_worker may hold, on every relation it holds anything on (record §17.12). Absent
+# means nothing. The procedures are its only route to jobs, attempts, money and explanations.
+WORKER_PRIVILEGES: dict[str, frozenset[str]] = {
+    **{
+        table: frozenset({"SELECT"})
+        for table, held in APP_PRIVILEGES.items()
+        if table
+        in {
+            "analysts",
+            "llm_prices",
+            "budget_ledger",
+            "budget_daily_usage",
+            "explanation_job_transitions",
+            "explanation_jobs",
+            "explanation_job_evidence",
+            "explanation_attempts",
+            "explanation_attempt_results",
+            "budget_reservations",
+            "budget_reservation_settlements",
+            "explanations",
+            "explanation_evidence",
+            "episodes",
+            "episode_revisions",
+            "discrepancies",
+        }
+    },
+    **{
+        table: frozenset({"SELECT", "INSERT"})
+        for table in (
+            "evidence_items",
+            "evidence_snapshots",
+            "evidence_snapshot_items",
+            "explanation_request_packets",
+            "llm_response_artifacts",
+        )
+    },
 }
 TABLE_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "REFERENCES", "TRIGGER")
 
@@ -426,6 +493,259 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         ),
         "DELETE": (Guard(Mechanism.PRIVILEGE, "the application role holds no DELETE"),),
     },
+    # --- Wave 4 MR-A (WAVE-04-ACCEPTANCE §4–§6, §17) ---
+    "analysts": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "kind decides identity; one system analyst; unique Clerk id; privileged is an "
+                "active human",
+                ("88", "89", "206"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "neither application role may write analysts", ("90",)),
+        ),
+        "UPDATE": (
+            Guard(Mechanism.TRIGGER, "identity is immutable", ("207",)),
+            Guard(Mechanism.CONSTRAINT, "privileged is an active human", ("88",)),
+            Guard(Mechanism.PRIVILEGE, "is_privileged is not client-writable", ("90",)),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "no analyst is ever deleted", ("207",)),
+            Guard(Mechanism.PRIVILEGE, "neither application role may write analysts", ("90",)),
+        ),
+    },
+    "llm_prices": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "the price key pins provider, model and rates"),
+            Guard(Mechanism.PRIVILEGE, "a price is recorded by the operator under D5"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "a price change is a new price_ref", ("128",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "a price change is a new price_ref", ("128",)),),
+    },
+    "explanation_request_packets": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "retained bytes are non-empty; payload_ref is generated from the digest",
+                ("183",),
+            ),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "retained artifacts are append-only", ("185",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "retained artifacts are append-only", ("185",)),),
+    },
+    "llm_response_artifacts": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "payload_ref is generated from the digest", ("189",)),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "retained artifacts are append-only", ("185",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "retained artifacts are append-only", ("185",)),),
+    },
+    "budget_ledger": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT, "one system ledger, one account ledger per analyst", ("109",)
+            ),
+            Guard(Mechanism.PRIVILEGE, "ledgers are operator configuration"),
+        ),
+        "UPDATE": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "reserved + spent <= cap, under the row lock",
+                ("92", "111"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "moved only by the definer procedures"),
+        ),
+        "DELETE": (
+            Guard(Mechanism.CONSTRAINT, "ON DELETE RESTRICT from jobs, reservations and usage"),
+            Guard(Mechanism.PRIVILEGE, "ledgers are operator configuration"),
+        ),
+    },
+    "budget_daily_usage": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "one row per budget and UTC day", ("130",)),
+            Guard(Mechanism.PRIVILEGE, "created only by reserve_on_ledger"),
+        ),
+        "UPDATE": (
+            Guard(Mechanism.CONSTRAINT, "calls_used <= calls_cap, under the row lock", ("129",)),
+            Guard(Mechanism.PRIVILEGE, "incremented only by reserve_on_ledger"),
+        ),
+        "DELETE": (Guard(Mechanism.PRIVILEGE, "usage history is never deleted by the app"),),
+    },
+    "evidence_items": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "available_at is the later of publication and sight"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "evidence items are append-only", ("164",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "evidence items are append-only", ("164",)),),
+    },
+    "evidence_snapshots": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "the (id, cutoff_at) and (id, is_bound) keys"),
+            Guard(Mechanism.TRIGGER, "item_count reconciled at commit", ("190",)),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "frozen once bound; count reconciled", ("82", "192")),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "snapshots are never deleted", ("82",)),),
+    },
+    "evidence_snapshot_items": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "items freeze once the snapshot is bound", ("83",)),
+            Guard(
+                Mechanism.CONSTRAINT,
+                "BR-07: available_at within the cutoff, not understated",
+                ("80", "81"),
+            ),
+            Guard(Mechanism.TRIGGER, "count reconciled at commit", ("191",)),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "items freeze once the snapshot is bound", ("83",)),),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "items freeze once bound; count reconciled", ("83", "191")),
+        ),
+    },
+    "explanation_job_transitions": {
+        "INSERT": (
+            Guard(Mechanism.TRIGGER, "the matrix is policy, written by the migration", ("182",)),
+            Guard(Mechanism.PRIVILEGE, "no application role writes policy", ("182",)),
+        ),
+        "UPDATE": (
+            Guard(Mechanism.TRIGGER, "the matrix is policy, written by the migration", ("182",)),
+            Guard(Mechanism.PRIVILEGE, "no application role writes policy", ("182",)),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "the matrix is policy, written by the migration", ("182",)),
+            Guard(Mechanism.PRIVILEGE, "no application role writes policy", ("182",)),
+        ),
+    },
+    "explanation_jobs": {
+        "INSERT": (
+            Guard(Mechanism.TRIGGER, "born queued with no retries", ("208",)),
+            Guard(
+                Mechanism.CONSTRAINT,
+                "one live job per revision; cutoffs; defer reasons; scoped budget slots",
+                ("74", "76", "79", "96", "110"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "created only through create_live_explanation_job"),
+        ),
+        "UPDATE": (
+            Guard(
+                Mechanism.TRIGGER,
+                "the transition matrix, done preconditions, bounded retry, terminal freeze",
+                ("171", "172", "173", "181"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "state moves only through the procedures"),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "a terminal job is never deleted", ("173",)),
+            Guard(Mechanism.PRIVILEGE, "no application role deletes jobs"),
+        ),
+    },
+    "explanation_job_evidence": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "one frozen snapshot and one counted packet per job, at the job's cutoff",
+                ("93", "94", "162"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "written only by bind_job_evidence"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "the binding is append-only", ("161",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "the binding is append-only", ("161",)),),
+    },
+    "explanation_attempts": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "the bound is exact; price, packet and binding keys",
+                ("138", "139", "140", "141", "160", "184"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "begun only through begin_attempt"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "attempts are append-only", ("78",)),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "attempts are append-only", ("78",)),),
+    },
+    "explanation_attempt_results": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "zero-or-one per attempt; cost derived; labels follow figures; bodies retained",
+                (
+                    "103",
+                    "104",
+                    "125",
+                    "126",
+                    "127",
+                    "142",
+                    "143",
+                    "154",
+                    "174",
+                    "186",
+                    "187",
+                    "188",
+                    "189",
+                ),
+            ),
+            Guard(Mechanism.PRIVILEGE, "written only through settle_attempt"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "results are append-only"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "results are append-only"),),
+    },
+    "budget_reservations": {
+        "INSERT": (
+            Guard(Mechanism.LOCK, "no reservation under an unreconciled fault", ("153",)),
+            Guard(Mechanism.CONSTRAINT, "one per attempt, at the attempt's bound", ("105", "106")),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "reservations are append-only"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "reservations are append-only"),),
+    },
+    "budget_reservation_settlements": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "once only; charge within the reservation; the disposition rule",
+                ("107", "108", "124", "150", "151", "152"),
+            ),
+            Guard(Mechanism.PRIVILEGE, "written only through settle_attempt"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "settlements are append-only"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "settlements are append-only"),),
+    },
+    "explanations": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "only for a done job, an ok result and the bound snapshot; VAL-05",
+                ("75", "77", "95", "155", "170"),
+            ),
+            Guard(Mechanism.TRIGGER, "citation count reconciled at commit", ("169",)),
+            Guard(Mechanism.PRIVILEGE, "written only by commit_explanation", ("180",)),
+        ),
+        "UPDATE": (
+            Guard(Mechanism.TRIGGER, "explanations are append-only"),
+            Guard(Mechanism.PRIVILEGE, "written only by commit_explanation", ("180",)),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "explanations are append-only"),
+            Guard(Mechanism.PRIVILEGE, "written only by commit_explanation", ("180",)),
+        ),
+    },
+    "explanation_evidence": {
+        "INSERT": (
+            Guard(
+                Mechanism.CONSTRAINT,
+                "the explanation, its snapshot, membership, availability and cutoff",
+                ("165", "166", "167", "179"),
+            ),
+            Guard(Mechanism.TRIGGER, "count and contiguous ordinals at commit", ("177", "178")),
+            Guard(Mechanism.PRIVILEGE, "written only by commit_explanation", ("180",)),
+        ),
+        "UPDATE": (
+            Guard(Mechanism.TRIGGER, "citations are append-only", ("168",)),
+            Guard(Mechanism.PRIVILEGE, "written only by commit_explanation", ("180",)),
+        ),
+        "DELETE": (
+            Guard(Mechanism.TRIGGER, "citations are append-only", ("168",)),
+            Guard(Mechanism.PRIVILEGE, "written only by commit_explanation", ("180",)),
+        ),
+    },
 }
 
 # Relations that are deliberately outside the guard registry, each with the reason.
@@ -443,11 +763,12 @@ class PathSpec:
     id: str
     summary: str
     mechanisms: tuple[Mechanism, ...]
+    race: bool = False  # the record's Race column says yes (Wave 4 declares it per path)
 
     @property
     def needs_race_test(self) -> bool:
         # Race column of each record: Wave 2's 23 and 47; Wave 3's 52 and 64 (§9).
-        return Mechanism.LOCK in self.mechanisms or self.id in {"23", "47", "52", "64"}
+        return self.race or Mechanism.LOCK in self.mechanisms or self.id in {"23", "47", "52", "64"}
 
 
 PATHS: dict[str, PathSpec] = {
@@ -631,6 +952,255 @@ PATHS: dict[str, PathSpec] = {
             (Mechanism.CONSTRAINT,),
         ),
         PathSpec("72", "markets parsed with a null rejection_rate", (Mechanism.CONSTRAINT,)),
+        # --- Wave 4 MR-A (WAVE-04-ACCEPTANCE §9; 206-209 added by revision 2.11) ---
+        PathSpec(
+            "74", "a second live explanation job for one episode revision", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("75", "an explanation for a job that is not done", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "76", "a deferred job with no reason, or an unlisted reason", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec(
+            "77", "unresolved with a confidence, or supported without one", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("78", "UPDATE/DELETE explanation_attempts", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "79",
+            "run_cutoff_at disagreeing with run_id, or a job with no cutoff",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "80", "a snapshot item available after the snapshot cutoff", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("81", "a snapshot item understating its available_at", (Mechanism.CONSTRAINT,)),
+        PathSpec("82", "UPDATE/DELETE a bound evidence snapshot", (Mechanism.TRIGGER,), race=True),
+        PathSpec(
+            "83", "INSERT/UPDATE/DELETE items of a bound snapshot", (Mechanism.LOCK,), race=True
+        ),
+        PathSpec("88", "a privileged analyst that is not an active human", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "89",
+            "a second analyst for one clerk_user_id or system_key, or a second system analyst",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "90", "INSERT/UPDATE/DELETE analysts as either application role", (Mechanism.PRIVILEGE,)
+        ),
+        PathSpec(
+            "92",
+            "reserve beyond a ledger's cap or its daily-call ceiling",
+            (Mechanism.CONSTRAINT,),
+            race=True,
+        ),
+        PathSpec(
+            "93", "bind a snapshot whose cutoff differs from its job's", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("94", "bind a second snapshot to one job", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "95",
+            "commit an explanation citing a snapshot not bound to the job",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "96", "a historical job whose cutoff is after its run's cutoff", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("103", "a result for an attempt that does not exist", (Mechanism.CONSTRAINT,)),
+        PathSpec("104", "a second result for one attempt", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "105",
+            "a reservation whose amount disagrees with its attempt's bound",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("106", "a second reservation for one attempt", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "107",
+            "a reclaimed settlement releasing less, or a mismatched amount",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("108", "a second settlement for one reservation", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "109",
+            "a second system ledger, or a second account ledger for one analyst",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "110", "a job budget slot naming a ledger of the other scope", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec(
+            "111",
+            "reserve beyond the per-account cap while the system ledger has room",
+            (Mechanism.CONSTRAINT,),
+            race=True,
+        ),
+        PathSpec("124", "a settlement charging more than its reservation", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "125",
+            "a provider_reported_cents its usage and rates do not derive",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "126",
+            "a result priced with rates that are not its price_ref's",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "127",
+            "a result priced under a different price_ref than its attempt",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("128", "UPDATE/DELETE an llm_prices row", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "129", "a daily-usage increment past that day's cap", (Mechanism.CONSTRAINT,), race=True
+        ),
+        PathSpec(
+            "130",
+            "a second daily-usage row for one budget and day",
+            (Mechanism.CONSTRAINT,),
+            race=True,
+        ),
+        PathSpec(
+            "138",
+            "an attempt whose reserved_cents is not its derived bound",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "139",
+            "an attempt whose provider/model disagree with its price row",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("140", "an attempt whose rates are not its price_ref's", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "141",
+            "an attempt whose input count is not its packet's recorded count",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("142", "reasoning_tokens exceeding output_tokens", (Mechanism.CONSTRAINT,)),
+        PathSpec("143", "a result mislabelled against its own figures", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "150",
+            "a capped settlement without a note, the reservation charge, or the true figure",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "151",
+            "a settled charge other than the provider figure, or a reclaimed one with a figure",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("152", "a settlement figure that is not its result's", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "153",
+            "a reservation against a ledger with an unreconciled fault",
+            (Mechanism.LOCK,),
+            race=True,
+        ),
+        PathSpec(
+            "154", "ok over the reservation, or over_bound within it", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("155", "an explanation on an over_bound attempt", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "160",
+            "an attempt sending a packet other than its job's bound packet",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("161", "UPDATE/DELETE an explanation_job_evidence row", (Mechanism.TRIGGER,)),
+        PathSpec("162", "a binding to a snapshot that is not frozen", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "163",
+            "binding a snapshot whose cutoff differs, checked under its lock",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec("164", "UPDATE/DELETE an evidence item", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "165", "a citation naming no explanation, or another snapshot", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("166", "a citation of an item absent from the snapshot", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "167",
+            "a citation misstating availability, or later than the cutoff",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("168", "UPDATE/DELETE a citation", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "169",
+            "an explanation whose citation_count disagrees with its rows",
+            (Mechanism.TRIGGER,),
+        ),
+        PathSpec("170", "a supported classification with no citation", (Mechanism.CONSTRAINT,)),
+        PathSpec("171", "a job transition absent from the matrix", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "172", "done without an ok result or without an explanation", (Mechanism.TRIGGER,)
+        ),
+        PathSpec(
+            "173",
+            "UPDATE/DELETE a terminal job; an unincremented or excess retry",
+            (Mechanism.TRIGGER,),
+        ),
+        PathSpec("174", "an ok result with no usage or cost", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "175", "binding evidence to a job that is not queued", (Mechanism.PROCEDURE,), race=True
+        ),
+        PathSpec(
+            "176", "binding a second snapshot or packet to a job", (Mechanism.PROCEDURE,), race=True
+        ),
+        PathSpec("177", "a citation added after commit, breaking the count", (Mechanism.TRIGGER,)),
+        PathSpec("178", "citation ordinals that are not contiguous", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "179", "a citation for a job with no committed explanation", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec(
+            "180",
+            "INSERT/UPDATE/DELETE explanations or citations as an application role",
+            (Mechanism.PRIVILEGE,),
+        ),
+        PathSpec(
+            "181",
+            "retry_count changed off running -> queued, or by more than one",
+            (Mechanism.TRIGGER,),
+        ),
+        PathSpec("182", "INSERT/UPDATE/DELETE the job transition matrix", (Mechanism.TRIGGER,)),
+        PathSpec(
+            "183",
+            "a packet claiming zero bytes, or a write to its payload_ref",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec("184", "an attempt citing a packet never registered", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "185", "UPDATE/DELETE a request packet or response artifact", (Mechanism.TRIGGER,)
+        ),
+        PathSpec(
+            "186", "a body-reading outcome with no retained response", (Mechanism.CONSTRAINT,)
+        ),
+        PathSpec("187", "reported usage with no retained response", (Mechanism.CONSTRAINT,)),
+        PathSpec("188", "a timeout carrying a response artifact", (Mechanism.CONSTRAINT,)),
+        PathSpec("189", "a result citing a response with no artifact row", (Mechanism.CONSTRAINT,)),
+        PathSpec(
+            "190",
+            "a snapshot whose declared item_count disagrees with its rows",
+            (Mechanism.TRIGGER,),
+        ),
+        PathSpec(
+            "191", "adding or deleting an item without adjusting item_count", (Mechanism.TRIGGER,)
+        ),
+        PathSpec(
+            "192", "raising item_count with no matching membership change", (Mechanism.TRIGGER,)
+        ),
+        PathSpec(
+            "206",
+            "an analyst whose kind disagrees with its identity columns",
+            (Mechanism.CONSTRAINT,),
+        ),
+        PathSpec(
+            "207", "UPDATE of analyst identity, or DELETE of any analyst", (Mechanism.TRIGGER,)
+        ),
+        PathSpec(
+            "208",
+            "an explanation job created other than queued with no retries",
+            (Mechanism.TRIGGER,),
+        ),
+        PathSpec(
+            "209", "any procedure on a run-scoped job before MR-C's leases", (Mechanism.PROCEDURE,)
+        ),
     )
 }
 
@@ -665,5 +1235,15 @@ STATE_MACHINES: dict[tuple[str, str], dict[str, StateRule]] = {
         "closed": StateRule(
             frozenset({"open"}), terminal=True, entry_predicate="closed_requires_close_fields"
         ),
+    },
+    # Wave 4 MR-A (record §4.1a): the matrix in explanation_job_transitions, made machine-readable.
+    ("explanation_jobs", "state"): {
+        "queued": StateRule(frozenset({"running"})),  # created queued; the retry returns here
+        "running": StateRule(frozenset({"queued"})),
+        "done": StateRule(
+            frozenset({"running"}), terminal=True, entry_predicate="done_requires_ok_result"
+        ),
+        "failed": StateRule(frozenset({"running"}), terminal=True),
+        "deferred": StateRule(frozenset({"queued", "running"}), terminal=True),
     },
 }

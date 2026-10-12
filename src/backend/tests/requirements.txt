@@ -36,3 +36,13 @@ VAL-01 foundation
 DET-02 foundation
 BR-05 foundation
 PROC-03 foundation
+# Wave 4 MR-A (docs/testing/WAVE-04-ACCEPTANCE.md section 11, revision 2.11): each MR registers the
+# IDs its own tests evidence, before any marker uses them.
+FR-16 foundation
+VAL-03 foundation
+VAL-05 foundation
+IN-05 foundation
+BR-07 foundation
+RES-01 foundation
+REP-03 foundation
+OUT-05 foundation
