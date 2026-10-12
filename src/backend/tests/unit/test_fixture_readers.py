@@ -172,11 +172,23 @@ def test_the_default_fixture_reader_serves_the_published_fixtures():
     assert run(reader.get("nope")) is None
 
 
-def test_wave2_reader_model_rejects_fabricated_explanation_state_and_output():
-    with pytest.raises(ValueError, match="do not have explanation jobs"):
-        DiscrepancyRecord(make_summary(1) | {"explanation_state": "queued"})
-    with pytest.raises(ValueError, match="does not produce discrepancy attributions"):
-        DiscrepancyRecord(make_summary(2), attribution={"category": "invented"})
+def test_the_reader_model_holds_a_result_exactly_when_the_job_is_done():
+    """B19: unknown states are refused, and attribution exists exactly when the job is done."""
+    unresolved = {"classification": "unresolved"}
+    with pytest.raises(ValueError, match="unknown explanation_state"):
+        DiscrepancyRecord(make_summary(1) | {"explanation_state": "invented"})
+    with pytest.raises(ValueError, match="exactly when explanation_state is done"):
+        DiscrepancyRecord(make_summary(2), attribution=unresolved)
+    with pytest.raises(ValueError, match="exactly when explanation_state is done"):
+        DiscrepancyRecord(
+            make_summary(3) | {"explanation_state": "deferred"}, attribution=unresolved
+        )
+    with pytest.raises(ValueError, match="exactly when explanation_state is done"):
+        DiscrepancyRecord(make_summary(4) | {"explanation_state": "done"})
+    done = DiscrepancyRecord(
+        make_summary(5) | {"explanation_state": "done"}, attribution=unresolved
+    )
+    assert done.attribution == unresolved
 
 
 def reader_dir():
