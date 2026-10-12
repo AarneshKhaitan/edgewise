@@ -16,6 +16,7 @@ opens a new episode.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 
@@ -70,10 +71,37 @@ def record_qualifying(
     return episode_id, revision
 
 
+def comparable_below_outcomes(rows: Sequence[tuple], threshold: Decimal) -> set[int]:
+    """Outcomes with their OWN comparable evidence below the threshold: at least two distinct
+    venues in the decision's comparison set and a range below ``threshold``.
+
+    ``rows`` have the detector's comparison shape ``(outcome, event, venue, snapshot, p, ...)``.
+    An outcome with one venue (or none) is insufficient coverage for that outcome, whatever the
+    event-level decision says about its other outcomes.
+    """
+    by_outcome: dict[int, dict[int, Decimal]] = {}
+    for row in rows:
+        by_outcome.setdefault(row[0], {})[row[2]] = row[4]
+    return {
+        outcome
+        for outcome, venues in by_outcome.items()
+        if len(venues) >= 2 and max(venues.values()) - min(venues.values()) < threshold
+    }
+
+
 def record_below_threshold(
-    conn: psycopg.Connection, *, scope_id: int, event_id: int, seq: int, stamp: datetime
+    conn: psycopg.Connection,
+    *,
+    scope_id: int,
+    event_id: int,
+    outcome_ids: set[int],
+    seq: int,
+    stamp: datetime,
 ) -> None:
-    """A comparable below-threshold decision: advance and, at three, close."""
+    """Advance, and at three close, only the open episodes whose own outcome was comparable and
+    below threshold in this decision. Every other open episode is left unchanged."""
+    if not outcome_ids:
+        return
     conn.execute(
         "UPDATE episodes SET consecutive_below = consecutive_below + 1, "
         "state = CASE WHEN consecutive_below + 1 >= %(n)s THEN 'closed' ELSE state END, "
@@ -81,8 +109,16 @@ def record_below_threshold(
         "closed_seq = CASE WHEN consecutive_below + 1 >= %(n)s THEN %(seq)s::bigint END, "
         "close_reason = CASE WHEN consecutive_below + 1 >= %(n)s "
         "  THEN 'below_threshold_three_cycles' END "
-        "WHERE scope_id = %(scope)s AND event_id = %(event)s AND state = 'open'",
-        {"n": CLOSE_AFTER, "at": stamp, "seq": seq, "scope": scope_id, "event": event_id},
+        "WHERE scope_id = %(scope)s AND event_id = %(event)s AND state = 'open' "
+        "AND canonical_outcome_id = ANY(%(outcomes)s)",
+        {
+            "n": CLOSE_AFTER,
+            "at": stamp,
+            "seq": seq,
+            "scope": scope_id,
+            "event": event_id,
+            "outcomes": sorted(outcome_ids),
+        },
     )
 
 
@@ -97,9 +133,17 @@ def apply_episode_decision(
     best: tuple | None,
     stamp: datetime,
     threshold_ref: str,
+    comparison_rows: Sequence[tuple] = (),
+    threshold: Decimal | None = None,
 ) -> tuple[int, int] | None:
     """The single §3.3 dispatch used by the detector. Returns the episode binding for a
-    qualifying decision, otherwise None. Coverage gaps and errors change nothing."""
+    qualifying decision, otherwise None.
+
+    Closure is per outcome: ``no_discrepancy`` advances only episodes whose own outcome had at
+    least two venues and a below-threshold range in ``comparison_rows``. A qualifying decision
+    resets only its qualifying outcome and advances nothing. Coverage gaps and errors change
+    nothing. Both rules are reproducible from ``detector_input_quotes`` by the 0015 backfill.
+    """
     if decision == "qualifying":
         statistic, outcome_id, event_id, _ = best
         return record_qualifying(
@@ -114,8 +158,15 @@ def apply_episode_decision(
             threshold_ref=threshold_ref,
         )
     if decision == "no_discrepancy":
+        if threshold is None:
+            raise ValueError("a no_discrepancy decision needs its threshold to close episodes")
         record_below_threshold(
-            conn, scope_id=scope_id, event_id=snapshot_event_id, seq=seq, stamp=stamp
+            conn,
+            scope_id=scope_id,
+            event_id=snapshot_event_id,
+            outcome_ids=comparable_below_outcomes(comparison_rows, threshold),
+            seq=seq,
+            stamp=stamp,
         )
     return None  # insufficient_coverage, detection_error: absence of evidence
 
@@ -126,7 +177,8 @@ class ScopeNotDrained(RuntimeError):
 
 def finalize_scope(conn: psycopg.Connection, *, scope_id: int, stamp: datetime) -> int:
     """Close a fully processed scope's open episodes as ``scope_finalized`` (§3.6), in the
-    caller's transaction. Returns the number of episodes closed."""
+    caller's transaction. Returns the number of episodes the finalization closed; calling it
+    again on a finalized scope returns that recorded number without changing anything."""
     take_detector_lock(conn)
     checkpoint = conn.execute(
         "SELECT c.last_seq, s.derivation_id FROM detector_checkpoints c "
@@ -136,6 +188,14 @@ def finalize_scope(conn: psycopg.Connection, *, scope_id: int, stamp: datetime) 
     if checkpoint is None:
         raise LookupError(f"detector scope {scope_id} has no checkpoint")
     last_seq, derivation_id = checkpoint
+    # Idempotent: under the same lock, a scope already finalized returns its recorded result and
+    # changes nothing (no second row, no episode touched, inputs stay refused by path 64).
+    existing = conn.execute(
+        "SELECT episodes_closed FROM detector_scope_finalizations WHERE scope_id = %s",
+        (scope_id,),
+    ).fetchone()
+    if existing is not None:
+        return existing[0]
     unprocessed = conn.execute(
         "SELECT count(*) FROM market_snapshots ms WHERE ms.derivation_id=%s "
         "AND NOT EXISTS (SELECT 1 FROM detector_inputs di WHERE di.scope_id=%s "
