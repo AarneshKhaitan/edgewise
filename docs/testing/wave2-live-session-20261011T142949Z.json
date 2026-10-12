@@ -1,0 +1,84 @@
+{
+  "report_type": "Wave 2 bounded real session (development)",
+  "generated_at": "2026-10-11T14:34:59+00:00",
+  "screening_label": "experimental",
+  "policy": {
+    "path": "config/wave2/live-policy-v1.json",
+    "sha256": "30d38673740af41ae9f5f879ab9f1eabfd3135ee202b9c27b92066c662aec1e5",
+    "threshold_ref": "wave2-live-policy-v1@b08569f62242",
+    "values": {
+      "poll_cadence_seconds": 30,
+      "freshness_seconds": 70,
+      "alignment_seconds": 15,
+      "health_deadline_seconds": 140,
+      "detector_threshold": "0.05"
+    }
+  },
+  "mapping_version": 1,
+  "minutes": 5,
+  "session": {
+    "id": 2,
+    "state": "sealed",
+    "drain_outcome": "complete",
+    "planned_start": "2026-10-11T14:29:56.456524+00:00",
+    "planned_end": "2026-10-11T14:34:56.456524+00:00",
+    "opened_at": "2026-10-11T14:29:56.525300+00:00",
+    "sealed_at": "2026-10-11T14:34:56.820130+00:00"
+  },
+  "venues": {
+    "kalshi": {
+      "attempt_outcomes": {
+        "ok": 28
+      },
+      "responses": 28,
+      "max_gap_between_responses_seconds": 31.261224,
+      "health": "healthy",
+      "snapshots": 18
+    },
+    "polymarket": {
+      "attempt_outcomes": {
+        "ok": 10
+      },
+      "responses": 10,
+      "max_gap_between_responses_seconds": 30.753185,
+      "health": "healthy",
+      "snapshots": 30
+    }
+  },
+  "derivation": {
+    "id": 1,
+    "state": "complete",
+    "mapping_version": 1,
+    "transform_version": 2,
+    "response_status": {
+      "derived": 38
+    },
+    "market_status": {
+      "derived": 48,
+      "incomplete_outcome_set": 10
+    },
+    "derived_quotes": 96
+  },
+  "detector": {
+    "scope_id": 1,
+    "scope_key": "wave2-live-fomc",
+    "threshold_ref": "wave2-live-policy-v1@b08569f62242",
+    "screening_label": "experimental",
+    "decisions": {
+      "insufficient_coverage": 30,
+      "no_discrepancy": 18
+    },
+    "decision_reasons": {
+      "fewer than two venue observations": 3,
+      "fewer than two venue observations within the freshness/alignment policy": 27,
+      "no_discrepancy": 18
+    },
+    "processing_order_contiguous": true,
+    "checkpoint_last_seq": 48,
+    "discrepancies": []
+  },
+  "notes": [
+    "Raw provider bodies are retained only in the local content-addressed store, not in Git.",
+    "Detector output is an experimental screening flag; no statistical validation is claimed."
+  ]
+}

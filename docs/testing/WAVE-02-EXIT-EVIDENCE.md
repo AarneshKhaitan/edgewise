@@ -275,3 +275,49 @@ PASSED** (exit 0): Ruff lint/format, 875 backend tests passed with 0 skipped, tr
 validation (22 operations, 18 paths, 40 fixtures), 45 frontend tests, production build, 5 Linux
 SIGTERM shutdown tests. Raw output is retained outside the repository at
 `C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T212247.log`. Local run, not a CI pipeline.
+
+## Wave 2 live path — real bounded session and exit (2026-10-11)
+
+Decisions: B1, B11, B13 and G2/B2 signed off by the team for the FOMC exact-pair scope
+(`docs/quality/DECISIONS.md`, "Wave 2 live decisions"). Measurement and policy derivation:
+`G1-EVIDENCE-FOMC-2026-10.md` §10. Branches: `feat/polymarket-batch-books` →
+`feat/g1-fomc-measurement` → `feat/probability-transform` → `feat/fomc-live-policy` →
+`chore/wave2-live-exit` (local only).
+
+**Real session** — [`wave2-live-session-20261011T142949Z.json`](wave2-live-session-20261011T142949Z.json),
+one command (`--wave2-live-session --minutes 5`), development database, mapping v1, transform v2,
+policy `wave2-live-policy-v1@b08569f62242`:
+
+| Stage | Result |
+| --- | --- |
+| Live raw capture | Session 2, 14:29:56–14:34:56 UTC; Polymarket 10 batch reads, Kalshi 28 book reads; 38/38 HTTP 200, 0 failed, 0 without result; raw bodies retained in the local content-addressed store outside Git |
+| Seal | `sealed`, drain `complete`; both venues `healthy` (max gap 31.3 s vs 140 s deadline) |
+| Derivation | Batch, complete; 38/38 responses derived; 48 market snapshots (Polymarket 30, Kalshi 18), 96 derived quotes; 10 markets excluded `incomplete_outcome_set` — all Kalshi `C25` (cut 25), whose YES side had no resting bid, so no YES quote was synthesised |
+| Detector | Live scope, contiguous seq 1–48, checkpoint 48; 18 `no_discrepancy`, 27 `insufficient_coverage` outside the 15 s alignment window (Polymarket snapshots evaluated against the previous cycle's Kalshi quote), 3 `insufficient_coverage` before both venues were seen; 0 qualifying |
+| API | `GET /api/sessions/2` → sealed, 38 attempts/results/responses; `GET /api/discrepancies` → empty, contract-conformant (Postgres readers) |
+| Dashboard | Sessions list and session #2 detail render the sealed session and counts; feed renders the honest empty state |
+
+**No real discrepancy is claimed.** The largest cross-venue implied-probability difference in the
+session was 0.0101 (e.g. hold YES: Kalshi 0.8485 vs Polymarket 0.8384), below the provisional 0.05
+screening reference. The qualifying path is demonstrated only by the clearly labelled SYNTHETIC
+replay test `tests/integration/test_wave2_live_session.py`, which runs the same capture → seal →
+derive → detect → API code with synthetic books and asserts `screening_label = experimental`.
+
+A first session attempt (session 1) stopped before any provider request on a defect — a direct
+caller passed no stop hook; it is fixed with a regression test (`a45dc9f`) and session 1 remains an
+unused `planned` row. The dashboard previously labelled Postgres-backed pages as fixture data; the
+label is now scoped to fixture-backed feed health (`a7dac75`), which remains fixture-backed.
+
+**Final gate**, at `a7dac75`:
+`POSTGRES_PASSWORD=… bash scripts/check --with-services --with-linux-shutdown` — **ALL CHECKS RAN
+AND PASSED** (exit 0): Ruff lint/format (163 files), 940 backend tests passed with 0 skipped,
+traceability (every listed requirement 0 skipped, 0 failed), contract validation, 46 frontend tests,
+production build, 5 Linux SIGTERM shutdown tests. Raw output:
+`C:\Users\HP\Desktop\sc3040\wave2-full-check-20261011T223835.log`. Local run, not a CI pipeline.
+
+**Status.** The Wave 2 completion criteria in this record are met locally: two comparable venues
+(Polymarket + Kalshi) through live raw capture → sealed session → derivation → detector → Postgres
+API → dashboard, with approved decisions and a passing gate. Limits that remain true: all flags are
+`experimental` and no statistical validation is claimed (B7 pending); SCAL-01/PERF-02 stay
+`foundation` (two venues, B13); acceptance-record revision 3.5 (`empty_order_book`) is a proposal;
+feed health is fixture-backed; nothing is merged until peer review and Kelvin's approval.
