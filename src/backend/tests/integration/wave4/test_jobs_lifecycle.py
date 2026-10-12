@@ -51,8 +51,8 @@ def test_one_live_job_per_revision_and_any_number_of_replay_jobs(conn):
         "FROM explanation_jobs WHERE id = %s",
         (live,),
     )
-    x.replay_job(conn, run_id=901, episode=episode)
-    x.replay_job(conn, run_id=902, episode=episode)
+    x.replay_job(conn, episode=episode)
+    x.replay_job(conn, episode=episode)
     assert x.count(conn, "explanation_jobs") == 3
     assert x.count(conn, "explanation_jobs", "run_id IS NULL") == 1
 
@@ -98,20 +98,22 @@ def test_run_cutoff_agrees_with_run_id_and_every_job_has_a_cutoff(conn):
             x.ACCOUNT_REF,
         ),
     )
+    run = x.run_fixture(conn)
     with pytest.raises(CHECK, match="explanation_jobs_run_cutoff_iff_run"):
-        x.direct_job(conn, run_id=903, epoch=1)  # historical with no run cutoff
+        x.direct_job(conn, run_id=run["run"], epoch=1)  # historical with no run cutoff
     with pytest.raises(psycopg.errors.NotNullViolation, match="cutoff_at"):
         x.direct_job(conn, cutoff_at=None)
-    x.replay_job(conn, run_id=903)
-    assert x.count(conn, "explanation_jobs", "run_id = 903") == 1
+    x.replay_job(conn, run=run)
+    assert x.count(conn, "explanation_jobs", "run_id = %s", (run["run"],)) == 1
 
 
 @pytest.mark.path("96", "rejection")
 def test_a_historical_job_cannot_look_past_its_run_cutoff(conn):
+    run = x.run_fixture(conn)
     with pytest.raises(CHECK, match="explanation_jobs_within_run_cutoff"):
-        x.replay_job(conn, run_id=904, cutoff_at=x.AFTER)
-    x.replay_job(conn, run_id=904, cutoff_at=x.BEFORE)
-    assert x.count(conn, "explanation_jobs", "run_id = 904") == 1
+        x.replay_job(conn, run=run, cutoff_at=x.AFTER)
+    x.replay_job(conn, run=run, cutoff_at=x.BEFORE)  # a case may be earlier than its run
+    assert x.count(conn, "explanation_jobs", "run_id = %s", (run["run"],)) == 1
 
 
 @pytest.mark.path("109", "rejection")
@@ -318,8 +320,9 @@ def test_the_transition_matrix_is_frozen_policy(conn):
 
 @pytest.mark.req("REP-03", level="foundation")
 @pytest.mark.path("209", "rejection")
-def test_replay_work_fails_closed_until_run_leases_exist(conn):
-    replay = x.replay_job(conn, run_id=905)
+def test_replay_work_needs_the_current_lease_capability(conn):
+    """Path 209, restated by MR-C: no capability, or a guessed one, is refused by every procedure."""
+    replay = x.replay_job(conn)
     snap = x.snapshot(conn, [x.evidence_item(conn)[0]])
     pkt = x.packet(conn)
     guessed = "ab" * 32
@@ -337,7 +340,7 @@ def test_replay_work_fails_closed_until_run_leases_exist(conn):
         ),
     ]
     for sql, params in calls:
-        x.refuses(conn, DENIED, "run-scoped", sql, params)
+        x.refuses(conn, DENIED, "capability does not match", sql, params)
     assert conn.execute(
         "SELECT state FROM explanation_jobs WHERE id = %s", (replay,)
     ).fetchone() == ("queued",)
