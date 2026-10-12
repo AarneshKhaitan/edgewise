@@ -212,8 +212,8 @@ have. Each was decided by the team before MR-A's code, and each is binding:
 
 | Gate | What it blocks | Status | Owner |
 | --- | --- | --- | --- |
-| **D5** | **any enabled model call, secret, or spend-triggering command** | **OPEN** | Kelvin + Aditi |
-| **B20** | the provider, model and request contract (§4.5) | **recorded, awaiting approval** | Aarnesh |
+| **D5** | **any enabled model call, secret, or spend-triggering command** | **approved 13 Oct 2026 for the explanation model** on the Groq free tier (reported by Aarnesh; DECISIONS.md D5); email and hosting parts open | Kelvin + Aditi |
+| **B20** | the provider, model and request contract (§4.5) | **approved 13 Oct 2026** (reported by Aarnesh; linked from MR-A) | Aarnesh |
 | **B10** | any claim of **FR-16 "multi-agent" compliance** | not recorded | Aarnesh + Aditi |
 | **B7** | any claim of **calibrated significance** | PROPOSED | Sean |
 | **B8** | any claim of **sufficient event groups / cases** | not measured | Sean |
@@ -1420,7 +1420,7 @@ Criteria **A-8**, **A-8b**, **A-8c**, **A-24** to **A-26**; paths `92`, `105`–
 
 ### 4.5 B20 — the provider and request contract
 
-**Recorded 12 Oct 2026. Status: recorded, awaiting approval.** Nothing in this record claims the decision
+**Recorded 12 Oct 2026. Status: approved 13 Oct 2026, as reported by Aarnesh; the approval is linked from MR-A's merge request.** Until 13 Oct nothing in this record claimed the decision
 is baselined.
 
 | Item | Decision |

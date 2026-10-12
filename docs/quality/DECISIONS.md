@@ -302,7 +302,7 @@ It supplies no basis for B1 venue selection, B11 operating values, B13 cadence/c
 
 ## B20 — LLM provider, model and request contract (Wave 4 §4.5)
 
-**Recorded 12 Oct 2026, Aarnesh. Status: RECORDED, awaiting approval.** No model call, secret or
+**Recorded 12 Oct 2026, Aarnesh. Status: APPROVED 13 Oct 2026** (reported by Aarnesh; the approval is to be linked from MR-A's merge request). The controlled cleanup of Build Plan §05/§06/§14/§26 listed below is still pending. Before approval: no model call, secret or
 spend-triggering command is enabled by this record. Supersedes the Anthropic-specific material in Build
 Plan §05, §06, §14 and §26, which remains baselined text and is listed below as controlled cleanup.
 
