@@ -26,9 +26,9 @@ WRITE_SQL = re.compile(
     r"\b(INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|TRUNCATE|CREATE\s+TABLE|ALTER\s+TABLE|DROP\s+TABLE)\b",
     re.IGNORECASE,
 )
-ALLOWED_DRIVER_USERS = {
-    "probes.py"
-}  # Phase 1's /ready SELECT 1 and PING; read-only by construction
+# The only modules that may import a driver: Phase 1's readiness probe (SELECT 1, PING) and the
+# Postgres session reader (SELECTs). Both are checked below for the absence of any write.
+ALLOWED_DRIVER_USERS = {"probes.py", "postgres_readers.py"}
 
 
 def _modules():
@@ -53,10 +53,31 @@ def test_no_api_module_contains_a_data_modifying_statement():
     assert offenders == []
 
 
-def test_the_probe_module_is_the_only_exemption_and_it_only_reads():
-    text = (API / "probes.py").read_text(encoding="utf-8")
-    assert not WRITE_SQL.search(text)
-    assert "SELECT 1" in text
+def test_the_exempt_modules_only_read():
+    for name, marker in (("probes.py", "SELECT 1"), ("postgres_readers.py", "SELECT")):
+        text = (API / name).read_text(encoding="utf-8")
+        assert not WRITE_SQL.search(text), f"{name} contains a data-modifying statement"
+        assert marker in text
+    # Every SQL string the reader contains (docstrings excluded) is a SELECT.
+    tree = ast.parse((API / "postgres_readers.py").read_text(encoding="utf-8"))
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(getattr(node.body[0], "value", None), ast.Constant)
+    }
+    sql = [
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant)
+        and isinstance(n.value, str)
+        and id(n) not in docstrings
+        and re.search(r"\b(SELECT|INSERT|UPDATE|DELETE|FROM)\b", n.value)
+    ]
+    assert sql, "expected the reader to contain SQL"
+    assert not [q for q in sql if re.search(r"\b(INSERT|UPDATE|DELETE|TRUNCATE)\b", q)]
 
 
 def test_api_modules_do_not_open_files_for_writing():

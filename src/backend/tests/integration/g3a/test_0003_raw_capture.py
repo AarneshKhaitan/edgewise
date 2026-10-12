@@ -160,7 +160,37 @@ CONTRADICTIONS = {
     "status above 599": ("http_error", {"http_status": 600}),
     "ok with an error class": ("ok", {"error_class": "oops"}),
     "failure without an error class": ("http_error", {"error_class": None}),
+    # Each of these was accepted while the constraint only required "null exactly when
+    # timeout" and a 100..599 range: three statuses that contradict the outcome they sit on.
+    "ok with a server error": ("ok", {"http_status": 500}),
+    "ok with a client error": ("ok", {"http_status": 404}),
+    "ok with a redirect": ("ok", {"http_status": 301}),
+    "rate_limited with 200": ("rate_limited", {"http_status": 200}),
+    "rate_limited with another 4xx": ("rate_limited", {"http_status": 400}),
+    "http_error with 200": ("http_error", {"http_status": 200}),
+    "http_error with 429, which is rate_limited": ("http_error", {"http_status": 429}),
+    "http_error with a redirect": ("http_error", {"http_status": 302}),
 }
+
+AGREEMENTS = {
+    "ok at 200": ("ok", {"http_status": 200}),
+    "ok at 204": ("ok", {"http_status": 204}),
+    "rate_limited at 429": ("rate_limited", {"http_status": 429}),
+    "http_error at 400": ("http_error", {"http_status": 400}),
+    "http_error at 503": ("http_error", {"http_status": 503}),
+    "timeout with no status": ("timeout", {"http_status": None}),
+}
+
+
+@pytest.mark.parametrize(("outcome", "override"), AGREEMENTS.values(), ids=AGREEMENTS.keys())
+def test_a_status_agreeing_with_its_outcome_is_accepted(
+    conn, session_and_provider, outcome, override
+):
+    """The tightened constraint must not refuse a legitimate pairing: a check that only ever
+    rejects is indistinguishable from one that rejects everything."""
+    sid, pid = session_and_provider
+    aid = rows.new_attempt(conn, sid, pid)
+    rows.new_result(conn, aid, sid, outcome, **override)
 
 
 @pytest.mark.parametrize(

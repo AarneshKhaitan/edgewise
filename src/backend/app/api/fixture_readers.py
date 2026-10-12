@@ -24,6 +24,7 @@ from app.api.readers import FeedFilters, Page
 
 # <repo>/docs/api/fixtures, found from this file: src/backend/app/api/fixture_readers.py
 DEFAULT_FIXTURES = Path(__file__).resolve().parents[4] / "docs" / "api" / "fixtures"
+ID_WIDTH = 20  # shared with app.api.postgres_readers
 NOMINAL_MARKET = "moneyline"  # fixtures publish no market; every record is nominally this one
 
 
@@ -104,8 +105,16 @@ class FixtureDiscrepancyReader:
         return Page([deepcopy(r.summary) for r in chunk], chunk[-1].key if more else None)
 
     async def get(self, discrepancy_id: str) -> dict[str, Any] | None:
+        """Live only, exactly as `page` is.
+
+        BR-08 forbids a replayed discrepancy entering the live feed, the alert path, or being
+        presented as live. The feed filtered on `is_live` while fetching by id did not, so a
+        replay record was reachable through a route that labels nothing -- which is the
+        prohibition, not a near miss. A run-scoped replay route arrives with the wave that
+        produces runs; until then a replay id is simply absent.
+        """
         for record in self._records:
-            if record.id == discrepancy_id:
+            if record.id == discrepancy_id and record.is_live:  # BR-08
                 return {**deepcopy(record.summary), "attribution": deepcopy(record.attribution)}
         return None
 
@@ -165,7 +174,8 @@ class FixtureSessionReader:
 
     @staticmethod
     def _key(session: dict[str, Any]) -> Key:
-        return (normalise_timestamp(session["planned_start"]), session["id"])
+        # Zero-padded so string order is numeric order, exactly as the Postgres reader orders ids.
+        return (normalise_timestamp(session["planned_start"]), session["id"].zfill(ID_WIDTH))
 
     async def page(self, *, after: Key | None, limit: int) -> Page:
         rows = sorted(self._sessions, key=self._key, reverse=True)
