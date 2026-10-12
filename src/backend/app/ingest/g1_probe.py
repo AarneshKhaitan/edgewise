@@ -17,7 +17,6 @@ from typing import Any
 import httpx
 
 from app.core.config import Settings, load_settings
-from app.ingest.capture import redact_url
 from app.ingest.http_transport import AsyncHttpTransport, TransportResult
 from app.ingest.protocol import (
     AdapterContext,
