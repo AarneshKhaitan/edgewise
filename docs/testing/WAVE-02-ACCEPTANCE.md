@@ -436,7 +436,7 @@ mean the market and the response must agree about the venue.
 
 | Level | Reasons |
 | --- | --- |
-| Response | `malformed_payload`, `no_markets_in_payload` |
+| Response | `malformed_payload`, `no_markets_in_payload`, `empty_order_book` (proposed 3.5) |
 | Market | `unmapped_market`, `ambiguous_mapping`, `incomplete_outcome_set`, `unsupported_price_format`, `mixed_timestamp_basis` |
 
 A test asserts both sets and that neither accepts the other's values. A reason column that accepts anything
@@ -1629,6 +1629,13 @@ constraint rejected it. §3.14 has the four cases, and exit criterion 4 carries 
 At this revision, this record is a draft on `chore/wave-1-exit`; it becomes binding after the baseline
 commit is reviewed and approved. The previous revision's instruction to cut a separate MR6 from
 `origin/main` is superseded by revision 3.3 below.
+
+**3.5 (proposed, pending peer review and Kelvin's approval) — 11 Oct 2026.** Response-level vocabulary
+gains `empty_order_book`. Live Kalshi books for multivariate combo markets were well-formed but had no
+resting levels and were recorded as `malformed_response`, conflating a liquidity fact with a format
+defect. Migration `0013` widens the response CHECK (now named
+`response_derivations_exclusion_reason_check`); market-level values remain refused. A structurally
+invalid book is still `malformed_payload`. Not binding until this revision is reviewed.
 
 **3.4 — 10 Oct 2026.** B16 defines Identity v2: v1 remains immutable; Wave 2 observations require
 `identity_version = 2`; the digest includes format and distinct decimal odds; malformed price-less

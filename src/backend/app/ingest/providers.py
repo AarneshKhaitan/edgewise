@@ -12,6 +12,7 @@ from urllib.parse import quote
 from app.ingest.protocol import (
     AdapterContext,
     AdapterError,
+    EmptyOrderBook,
     ParsedMarket,
     ParsedOutcome,
     RawResponse,
@@ -127,7 +128,7 @@ class PolymarketAdapter:
             elif ask is not None:
                 price = ask
             else:
-                raise AdapterError("Polymarket order book has no usable price")
+                raise EmptyOrderBook("Polymarket order book has no levels or last trade")
             depth = sum(
                 (_decimal(level["size"], label="depth") for level in (*bids, *asks)),
                 Decimal(0),
@@ -225,9 +226,15 @@ class KalshiAdapter:
             wrapper = body.get("orderbook_fp") if isinstance(body, dict) else None
             if not isinstance(wrapper, dict):
                 raise AdapterError("Kalshi orderbook response lacks orderbook_fp")
-            yes, no = wrapper.get("yes_dollars"), wrapper.get("no_dollars")
+            # An empty side is omitted or null; any other non-list value is malformed.
+            yes, no = (
+                [] if wrapper.get(side) is None else wrapper[side]
+                for side in ("yes_dollars", "no_dollars")
+            )
             if not isinstance(yes, list) or not isinstance(no, list):
                 raise AdapterError("Kalshi orderbook_fp lacks YES/NO dollar levels")
+            if not yes and not no:
+                raise EmptyOrderBook("Kalshi order book has no resting levels")
 
             def best(levels: list[Any], label: str) -> tuple[Decimal, Decimal] | None:
                 parsed: list[tuple[Decimal, Decimal]] = []
@@ -325,7 +332,11 @@ class OddsApiAdapter:
     venue_slug = "odds-api"
 
     def __init__(self, *, sport: str, region: str = "us", market: str = "h2h") -> None:
-        if not sport or region not in {"us", "us2", "uk", "au", "eu"} or market != "h2h":
+        if (
+            not re.fullmatch(r"[a-z0-9_]+", sport)
+            or region not in {"us", "us2", "uk", "au", "eu"}
+            or market != "h2h"
+        ):
             raise ValueError("G1 initial Odds API scope requires one sport, region, and h2h")
         self.sport, self.region, self.market = sport, region, market
 
@@ -363,10 +374,14 @@ class OddsApiAdapter:
                     outcomes_raw = market.get("outcomes")
                     if not isinstance(outcomes_raw, list) or not outcomes_raw:
                         raise AdapterError("Odds API h2h market has no outcome set")
+                    event_key = str(event["id"])
                     book_key, market_key = str(bookmaker["key"]), str(market["key"])
+                    provider_market_key = ":".join(
+                        quote(part, safe="") for part in (event_key, book_key, market_key)
+                    )
                     outcomes = tuple(
                         ParsedOutcome(
-                            f"{book_key}:{market_key}:{item.get('name', '')}",
+                            f"{provider_market_key}:{quote(str(item.get('name', '')), safe='')}",
                             str(item.get("name", "")),
                             str(item.get("price", "")),
                         )
@@ -379,8 +394,8 @@ class OddsApiAdapter:
                         raise AdapterError("Odds API outcome is malformed")
                     result.append(
                         ParsedMarket(
-                            str(event["id"]),
-                            f"{book_key}:{market_key}",
+                            event_key,
+                            provider_market_key,
                             f"{bookmaker.get('title', book_key)} {market_key}",
                             outcomes,
                             _timestamp(bookmaker.get("last_update")),

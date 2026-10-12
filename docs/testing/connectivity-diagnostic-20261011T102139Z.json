@@ -1,0 +1,168 @@
+[
+  {
+    "errno": null,
+    "exception_class_chain": [
+      "CurlExitCode35"
+    ],
+    "host": "gamma-api.polymarket.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:21:41.370Z",
+    "tls_verification": "enabled",
+    "tool": "curl.exe",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [
+      "TimeoutExpired"
+    ],
+    "host": "gamma-api.polymarket.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:21:42.432Z",
+    "tls_verification": "enabled",
+    "tool": "Test-NetConnection",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [
+      "CurlExitCode35"
+    ],
+    "host": "external-api.kalshi.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:21:51.542Z",
+    "tls_verification": "enabled",
+    "tool": "curl.exe",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [
+      "TimeoutExpired"
+    ],
+    "host": "external-api.kalshi.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:21:51.920Z",
+    "tls_verification": "enabled",
+    "tool": "Test-NetConnection",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "www.example.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T10:22:01.000Z",
+    "tls_verification": "enabled",
+    "tool": "curl.exe",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [
+      "TimeoutExpired"
+    ],
+    "host": "www.example.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:22:01.231Z",
+    "tls_verification": "enabled",
+    "tool": "Test-NetConnection",
+    "winerror": null
+  },
+  {
+    "errno": 22,
+    "exception_class_chain": [
+      "ConnectError",
+      "ConnectError",
+      "BrokenResourceError",
+      "ConnectionResetError",
+      "OSError"
+    ],
+    "host": "gamma-api.polymarket.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:22:10.375Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_true",
+    "winerror": 64
+  },
+  {
+    "errno": 22,
+    "exception_class_chain": [
+      "ConnectError",
+      "ConnectError",
+      "BrokenResourceError",
+      "ConnectionResetError",
+      "OSError"
+    ],
+    "host": "gamma-api.polymarket.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:22:11.772Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_false",
+    "winerror": 64
+  },
+  {
+    "errno": 22,
+    "exception_class_chain": [
+      "ConnectError",
+      "ConnectError",
+      "BrokenResourceError",
+      "ConnectionResetError",
+      "OSError"
+    ],
+    "host": "external-api.kalshi.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:22:12.955Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_true",
+    "winerror": 64
+  },
+  {
+    "errno": 22,
+    "exception_class_chain": [
+      "ConnectError",
+      "ConnectError",
+      "BrokenResourceError",
+      "ConnectionResetError",
+      "OSError"
+    ],
+    "host": "external-api.kalshi.com",
+    "http_status": null,
+    "success": false,
+    "timestamp": "2026-10-11T10:22:13.314Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_false",
+    "winerror": 64
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "www.example.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T10:22:14.406Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_true",
+    "winerror": null
+  },
+  {
+    "errno": null,
+    "exception_class_chain": [],
+    "host": "www.example.com",
+    "http_status": 200,
+    "success": true,
+    "timestamp": "2026-10-11T10:22:14.598Z",
+    "tls_verification": "enabled",
+    "tool": "httpx_trust_env_false",
+    "winerror": null
+  }
+]

@@ -35,6 +35,7 @@ from app.ingest.protocol import (
     TransportError,
 )
 from app.ingest.retry_policy import should_retry
+from app.ingest.session_lifecycle import activate_planned_session, seal_collection_session
 
 log = logging.getLogger(__name__)
 
@@ -175,7 +176,7 @@ def run_scheduled_session(
 
     with conn.transaction():
         session = conn.execute(
-            "SELECT state, planned_start, planned_end FROM collection_sessions WHERE id = %s FOR UPDATE",
+            "SELECT state, planned_start, planned_end FROM collection_sessions WHERE id = %s",
             (session_id,),
         ).fetchone()
         if session is None or session[0] != "planned":
@@ -189,12 +190,10 @@ def run_scheduled_session(
     if stop_requested():
         return
     with conn.transaction():
-        conn.execute(
-            "UPDATE collection_sessions SET state = 'active', opened_at = %s WHERE id = %s",
-            (now(), session_id),
-        )
+        _, planned_end = activate_planned_session(conn, session_id=session_id, opened_at=now())
 
     try:
+        incomplete = False
         last_attempt: dict[str, datetime] = {}
         while now() < planned_end and not stop_requested():
             current = now()
@@ -317,6 +316,7 @@ def run_scheduled_session(
                     (config.max_attempts_per_session, session_id),
                 ).fetchone()[0]
             if ceiling_reached or now() >= planned_end:
+                incomplete = bool(ceiling_reached)
                 break
             next_due = min(
                 (
@@ -333,20 +333,23 @@ def run_scheduled_session(
                 )
             )
 
-        closed_at = now()
+        incomplete = incomplete or stop_requested()
         with conn.transaction():
-            conn.execute(
-                "UPDATE collection_sessions SET state = 'closing', closed_at = %s WHERE id = %s",
-                (closed_at, session_id),
+            seal_collection_session(
+                conn,
+                session_id=session_id,
+                sealed_at=now(),
+                drain_outcome="incomplete" if incomplete else "complete",
             )
-            conn.execute(
-                "UPDATE collection_sessions SET state = 'draining' WHERE id = %s", (session_id,)
+    except KeyboardInterrupt:
+        with conn.transaction():
+            seal_collection_session(
+                conn,
+                session_id=session_id,
+                sealed_at=now(),
+                drain_outcome="incomplete",
             )
-            conn.execute(
-                "UPDATE collection_sessions SET state = 'sealed', sealed_at = %s, "
-                "drain_outcome = 'complete' WHERE id = %s",
-                (now(), session_id),
-            )
+        raise
     except Exception as exc:
         with conn.transaction():
             state = conn.execute(

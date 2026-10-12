@@ -47,6 +47,10 @@ class AdapterError(Exception):
     """A provider adapter could not construct a valid request plan."""
 
 
+class EmptyOrderBook(AdapterError):
+    """A well-formed order book with no resting levels and no last trade: no quote, not malformed."""
+
+
 @dataclass(frozen=True)
 class AdapterContext:
     """A bounded provider query; no cadence or schedule is implied by this value."""
