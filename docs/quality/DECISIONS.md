@@ -128,6 +128,68 @@ Decisions taken while building Wave 1. Binding scope and evidence: `docs/testing
 
 **Decided.** Every requirement level in Wave 1 is `foundation` (acceptance record section 8). `DATA-02` stays `foundation` until the real restore drill (B-16b) against the D6 backup target. The independent clean-clone check of Phase 1 criterion 1 remains open and cannot be author-run.
 
+### W1-08 The review fixes stay as one follow-up commit, cross-referenced
+
+**Decided** (10 Oct 2026, Aarnesh). The seven fixes from the Wave 1 review are commit `f5dbf94` on the `chore/wave-1-exit` tip, and they are **not** redistributed across the five stacked branches, although some of them correct code introduced by A1, B1 and D1.
+
+**Why.** Re-splitting them means five rebases of a stack whose history is itself grading evidence, to gain nothing functional: the fixes are reachable from every later branch in the stack, so no branch is left broken. `AGENTS.md` keeps follow-up commits in the MR, and the repository rule against force-pushing away reviewed history applies to exactly this operation.
+
+**What it costs, stated rather than glossed.** B1's reviewer reads the loose `http_status` constraint and the Wave 1 exit MR is where it is tightened; the same holds for A1's `403` handling and D1's replay-by-id test. Reachability is not attribution, so the cost is paid in the MR descriptions instead:
+
+> **Follow-up fixes.** Part of this branch's code is corrected by `f5dbf94` on `chore/wave-1-exit` (Wave 1 review fixes). Review this branch together with that commit; the defects found here are fixed there, not left open.
+
+That paragraph goes in **every** MR whose code `f5dbf94` touches — A0/`docs/api-contract-v2`, B1/`feat/g3a-data-foundation`, A1/`feat/phase-2-api-contract`, D1/`feat/frontend-views` — and `chore/wave-1-exit` names the four in return. An MR that carries a corrected defect without the pointer is the failure mode this decision accepts, so the pointer is the mitigation and it is not optional.
+
+---
+
+## B15 — Read-contract amendment for the Wave 2 read paths
+
+**Raised 10 Oct 2026, Aarnesh. Approval required before MR9; MR11 is blocked on it.**
+
+Three fields change on `DiscrepancySummary` and `DiscrepancyDetail` in `docs/api/openapi.yaml`, as one
+amendment approved once rather than three drifting edits.
+
+| Field | Change | Why |
+| --- | --- | --- |
+| `screening_label` | new, required, `enum: [experimental]` | B9 forbids an unlabelled flag, and no frozen calibration exists. The database enforces it with a CHECK; the contract had no field to carry it |
+| `threshold_ref` | new, required, string | DET-05 requires the threshold/configuration reference to be retained and reconstructible |
+| `explanation_state` | new enum value **`not_requested`** | The existing five values are `queued`, `running`, `done`, `failed`, `deferred`. **None is true** of a Wave 2 discrepancy, which has no explanation job at all — `deferred` in particular asserts the budget or concurrency guard fired. Without this, a Postgres-backed reader must lie or fail the contract |
+
+**Why a named state rather than making `explanation_state` nullable.** Both were on the table and the
+reviewer preferred nullability. The named state wins on three counts: a non-null required field keeps the
+frontend's handling exhaustive, so a TypeScript `switch` fails to compile when a state is added rather than
+falling into whatever branch catches `null`; "no explanation has been requested" is a state, not an absent
+value, unlike `Classification`'s null which means "no result yet because the job is not done"; and UC2 and
+OUT-05 require every state to be rendered, which a named value makes obvious and `null` leaves to prose.
+The "less invasive" case for nullability is illusory — adding `null` to a required field is at least as
+breaking as adding an enum value and more likely to crash a renderer.
+
+**Nothing fabricates a job to satisfy the schema.** No `explanation_jobs` row is written in Wave 2, and a
+lint asserts no Wave 2 code path emits any of the five in-flight or terminal states (acceptance record
+criterion C-6).
+
+Moving with the amendment, in the same MR: `docs/api/fixtures/*`, `scripts/check_contract.py` assertions,
+and the frontend rendering. A contract change whose fixtures lag is how a reader swap passes its own test
+and breaks the UI.
+
+Affected artefacts: `docs/api/openapi.yaml`, the fixtures, `check_contract.py`, Bernard's §9 work package,
+UC1/UC2 rendering, SRS OUT-05. Recorded in Build Plan §25.
+
+---
+
+## Wave 2 implementation notes — pending controlled cleanup
+
+**Raw polling cadence.** Build Plan §12's adapter example still says `cadence_seconds` is “from B2”. The
+Wave 2 acceptance record §1.2 assigns raw polling cadence, request plan and attempt ceilings to G1/B13/B1;
+B2 remains the later policy for freshness, alignment, comparability, health and late data. Local Wave 2
+implementation follows the acceptance record. This note records the discrepancy; it does not approve B1,
+B2, B13 or any live polling. Update the Build Plan wording through controlled review before treating the
+baseline as reconciled.
+
+**Gate status.** B1, B11, B13, G1 and G2 remain pending external evidence and approval. Local synthetic
+fixtures, configuration validation and tests do not close those gates. Real provider polling remains
+disabled until terms/access, quota/cadence approval and local credentials are in place.
+
 ---
 
 ## D5 — Paid resources: account, caps and keys

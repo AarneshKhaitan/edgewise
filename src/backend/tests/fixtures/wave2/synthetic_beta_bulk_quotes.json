@@ -1,0 +1,21 @@
+{
+  "event_key": "beta-fixture-event-77",
+  "markets": [
+    {
+      "key": "h2h-regulation",
+      "name": "Regulation result",
+      "outcomes": [
+        {"key": "side-a", "name": "Side A", "price": "2.05"},
+        {"key": "side-b", "name": "Side B", "price": "1.82"}
+      ]
+    },
+    {
+      "key": "total-3.5",
+      "name": "Total goals 3.5",
+      "outcomes": [
+        {"key": "over-3-5", "name": "Over 3.5", "price": "2.10"},
+        {"key": "under-3-5", "name": "Under 3.5", "price": "1.78"}
+      ]
+    }
+  ]
+}

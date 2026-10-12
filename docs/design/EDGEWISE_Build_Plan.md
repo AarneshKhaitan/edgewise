@@ -861,6 +861,7 @@ Approval **and baselining** precede any implementation relying on the change.
 | B12 | Notification session-scoping and the three clocks | UC13, FR-11, RES-03, DATA-03, OUT-04, QP-N1, QP M8, T10 |
 | **B13** | **Provider quota disposition** — whether the ≥3-venue commitment survives the 500-credit free tier, and at what cost | PERF-02, SCAL-01, SRS §2 claims, UC5, QP-F1, B1 topology, budget |
 | **B14** | **Dependency and configuration scope**: every dependency installed and locked up front in phase-grouped extras, rather than added per phase; `.env.example` lists every variable the project will require, with credentials named but empty; happy-dom replaces jsdom | §05 stack statuses, §06 configuration surface, Phase 1 plan §3/§4.3, DECISIONS D-01/D-02 |
+| **B15** | **Read-contract amendment for the Wave 2 read paths**: `screening_label` and `threshold_ref` added; `explanation_state` gains `not_requested`, because none of the five existing states is true of a discrepancy with no explanation job | `docs/api/openapi.yaml`, fixtures, `check_contract.py`, UC1/UC2 rendering, OUT-05, Wave 2 acceptance record C-5/C-6/D-19 |
 | — | GitLab corrections | SRS §6.1, §6.2, §11.4, §12.4; QP §8–§10; proposal. Per-item equivalents, not substitution |
 
 ---
