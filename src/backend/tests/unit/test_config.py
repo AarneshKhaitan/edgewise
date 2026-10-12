@@ -38,3 +38,15 @@ def test_the_postgres_session_reader_needs_a_database(monkeypatch):
         Settings(_env_file=None, session_reader="postgres")
     ok = Settings(_env_file=None, session_reader="postgres", database_url="postgresql://u:p@h/d")
     assert ok.session_reader == "postgres"
+
+
+def test_the_postgres_discrepancy_reader_needs_a_database(monkeypatch):
+    monkeypatch.delenv("EDGEWISE_DATABASE_URL", raising=False)
+    with pytest.raises(ValidationError, match="EDGEWISE_DISCREPANCY_READER=postgres needs"):
+        Settings(_env_file=None, discrepancy_reader="postgres")
+    ok = Settings(
+        _env_file=None,
+        discrepancy_reader="postgres",
+        database_url="postgresql://u:p@h/d",
+    )
+    assert ok.discrepancy_reader == "postgres"

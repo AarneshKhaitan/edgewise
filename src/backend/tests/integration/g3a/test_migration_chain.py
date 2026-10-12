@@ -17,6 +17,7 @@ CHAIN = [
     "0007_mapping_layer",
     "0008_derivation_layer",
     "0009_derivation_guards",
+    "0010_detector_state",
 ]
 APP_TABLES = {
     "collection_sessions",
@@ -38,6 +39,11 @@ APP_TABLES = {
     "outcome_quotes",
     "derived_quotes",
     "quote_confirmations",
+    "detector_scopes",
+    "detector_inputs",
+    "detector_checkpoints",
+    "discrepancies",
+    "discrepancy_quotes",
 }
 
 
@@ -109,6 +115,11 @@ def test_schema_at_0005_is_the_0004_schema_plus_grants_only(database_at):
                 "outcome_quotes",
                 "derived_quotes",
                 "quote_confirmations",
+                "detector_scopes",
+                "detector_inputs",
+                "detector_checkpoints",
+                "discrepancies",
+                "discrepancy_quotes",
             }
         ),
     }

@@ -37,6 +37,59 @@ erDiagram
         text failure_reason
         timestamptz created_at
     }
+    derived_quotes {
+        bigint market_snapshot_id PK,FK
+        bigint canonical_outcome_id PK,FK
+        numeric_18,12 raw_implied
+        numeric_18,12 overround
+        numeric_18,12 implied_probability
+        integer transform_version
+    }
+    detector_checkpoints {
+        bigint scope_id PK,FK
+        bigint last_seq
+        bigint epoch
+        timestamptz updated_at
+    }
+    detector_inputs {
+        bigint scope_id PK,FK,UK
+        bigint seq PK
+        bigint market_snapshot_id FK,UK
+        bigint derivation_id FK
+        text decision
+        text decision_reason
+        timestamptz claimed_at
+    }
+    detector_scopes {
+        bigint id PK,UK
+        text scope_key
+        bigint derivation_id FK,UK
+        bigint run_id
+        boolean is_live UK "generated"
+        timestamptz created_at
+    }
+    discrepancies {
+        bigint id PK
+        bigint scope_id FK,UK
+        bigint seq FK,UK
+        bigint event_id FK
+        bigint canonical_outcome_id FK
+        numeric_18,12 statistic
+        text detector_method
+        text threshold_ref
+        text screening_label
+        timestamptz detected_at
+        boolean is_live FK
+    }
+    discrepancy_quotes {
+        bigint discrepancy_id PK,FK
+        bigint venue_id PK,FK
+        bigint market_snapshot_id FK
+        bigint canonical_outcome_id FK
+        numeric_18,12 implied_probability
+        timestamptz provider_ts
+        timestamptz received_ts
+    }
     events {
         bigint id PK
         text slug UK
@@ -45,6 +98,48 @@ erDiagram
         text settlement_basis
         timestamptz created_at
         timestamptz retired_at
+    }
+    market_derivations {
+        bigint derivation_id PK,FK,UK
+        bigint poll_response_id PK,FK,UK
+        bigint provider_market_id PK,FK,UK
+        text provider_market_key FK
+        bigint venue_id FK
+        text status
+        text exclusion_reason
+        timestamptz processed_at
+        boolean is_derived UK "generated"
+        boolean is_resp_derived FK
+    }
+    market_snapshots {
+        bigint id PK,UK
+        bigint derivation_id FK,UK
+        bigint session_id FK
+        bigint poll_response_id FK,UK
+        bigint provider_market_id FK,UK
+        bigint venue_id FK,UK
+        text provider_market_key FK,UK
+        bigint event_id FK,UK
+        integer mapping_version FK
+        integer transform_version
+        boolean is_derived FK
+        timestamptz received_ts
+        timestamptz provider_ts
+        boolean has_provider_ts "generated"
+        timestamptz provider_ts_or_epoch "generated"
+        text ordering_basis
+        text outcome_set_state
+        text exclusion_reason
+    }
+    outcome_quotes {
+        bigint market_snapshot_id PK,FK
+        bigint canonical_outcome_id PK,FK
+        bigint venue_observation_id FK
+        bigint venue_id FK
+        text provider_market_key FK
+        bigint provider_market_id FK
+        text provider_outcome_key FK
+        bigint event_id FK
     }
     poll_attempt_results {
         bigint attempt_id PK,FK,UK
@@ -90,6 +185,67 @@ erDiagram
         text domain
         timestamptz created_at
     }
+    quote_confirmations {
+        bigint id PK
+        bigint derivation_id FK
+        bigint session_id FK
+        bigint market_snapshot_id FK,UK
+        bigint canonical_outcome_id FK,UK
+        bigint poll_response_id FK
+        timestamptz confirmed_at
+        boolean value_changed
+    }
+    response_derivations {
+        bigint derivation_id PK,FK,UK
+        bigint session_id FK
+        bigint poll_response_id PK,FK,UK
+        text status
+        text exclusion_reason
+        timestamptz processed_at
+        boolean is_derived UK "generated"
+    }
+    response_markets {
+        bigint derivation_id PK,FK
+        bigint poll_response_id PK,FK
+        text provider_market_key PK
+        bigint venue_id FK
+        integer parser_version
+        timestamptz enumerated_at
+        boolean is_resp_derived FK
+    }
+    session_derivations {
+        bigint id PK,UK
+        bigint session_id FK,UK
+        integer derivation_version UK
+        text mode
+        integer mapping_version
+        integer transform_version
+        integer identity_version
+        text state
+        timestamptz started_at
+        timestamptz settled_at
+        text abandon_reason
+    }
+    venue_observations {
+        bigint id PK,UK
+        bigint venue_id FK,UK
+        text provider_market_key UK
+        bigint canonical_outcome_id FK,UK
+        text provider_outcome_key
+        timestamptz provider_ts
+        text price_format
+        numeric_18,6 decimal_odds
+        numeric_18,6 bid
+        numeric_18,6 ask
+        numeric_18,6 last
+        numeric_24,6 volume
+        numeric_24,6 depth
+        bytea quote_digest
+        integer identity_version UK
+        bytea observation_identity UK
+        bigint first_seen_response_id FK
+        timestamptz first_seen_at
+    }
     venue_outcome_map {
         bigint id PK
         bigint provider_market_id FK,UK
@@ -108,6 +264,36 @@ erDiagram
         timestamptz created_at
     }
     events ||--o{ canonical_outcomes : "event_id"
+    outcome_quotes ||--o{ derived_quotes : "market_snapshot_id, canonical_outcome_id"
+    detector_scopes ||--o{ detector_checkpoints : "scope_id"
+    detector_scopes ||--o{ detector_inputs : "scope_id, derivation_id"
+    market_snapshots ||--o{ detector_inputs : "market_snapshot_id, derivation_id"
+    session_derivations ||--o{ detector_scopes : "derivation_id"
+    canonical_outcomes ||--o{ discrepancies : "canonical_outcome_id"
+    detector_inputs ||--o{ discrepancies : "scope_id, seq"
+    detector_scopes ||--o{ discrepancies : "scope_id, is_live"
+    events ||--o{ discrepancies : "event_id"
+    derived_quotes ||--o{ discrepancy_quotes : "market_snapshot_id, canonical_outcome_id"
+    discrepancies ||--o{ discrepancy_quotes : "discrepancy_id"
+    market_snapshots ||--o{ discrepancy_quotes : "market_snapshot_id, venue_id"
+    poll_responses ||--o{ market_derivations : "poll_response_id, venue_id"
+    provider_markets ||--o{ market_derivations : "provider_market_id, venue_id"
+    provider_markets ||--o{ market_derivations : "provider_market_id, venue_id, provider_market_key"
+    response_derivations ||--o{ market_derivations : "derivation_id, poll_response_id, is_resp_derived"
+    response_markets ||--o{ market_derivations : "derivation_id, poll_response_id, provider_market_key"
+    market_derivations ||--o{ market_snapshots : "derivation_id, poll_response_id, provider_market_id, is_derived"
+    poll_responses ||--o{ market_snapshots : "poll_response_id, session_id"
+    poll_responses ||--o{ market_snapshots : "poll_response_id, venue_id"
+    provider_markets ||--o{ market_snapshots : "provider_market_id, event_id"
+    provider_markets ||--o{ market_snapshots : "provider_market_id, mapping_version"
+    provider_markets ||--o{ market_snapshots : "provider_market_id, venue_id, provider_market_key"
+    session_derivations ||--o{ market_snapshots : "derivation_id, session_id"
+    canonical_outcomes ||--o{ outcome_quotes : "canonical_outcome_id, event_id"
+    market_snapshots ||--o{ outcome_quotes : "market_snapshot_id, event_id"
+    market_snapshots ||--o{ outcome_quotes : "market_snapshot_id, provider_market_id"
+    market_snapshots ||--o{ outcome_quotes : "market_snapshot_id, venue_id, provider_market_key"
+    venue_observations ||--o{ outcome_quotes : "venue_observation_id, venue_id, provider_market_key, canonical_outcome_id"
+    venue_outcome_map ||--o{ outcome_quotes : "provider_market_id, provider_outcome_key, canonical_outcome_id"
     poll_attempts ||--o{ poll_attempt_results : "attempt_id"
     poll_attempts ||--o{ poll_attempt_results : "attempt_id, session_id"
     collection_sessions ||--o{ poll_attempts : "session_id"
@@ -118,6 +304,18 @@ erDiagram
     poll_attempts ||--o{ poll_responses : "attempt_id, venue_id"
     events ||--o{ provider_markets : "event_id"
     venues ||--o{ provider_markets : "venue_id"
+    market_snapshots ||--o{ quote_confirmations : "market_snapshot_id, derivation_id"
+    market_snapshots ||--o{ quote_confirmations : "market_snapshot_id, poll_response_id"
+    outcome_quotes ||--o{ quote_confirmations : "market_snapshot_id, canonical_outcome_id"
+    session_derivations ||--o{ quote_confirmations : "derivation_id, session_id"
+    poll_responses ||--o{ response_derivations : "poll_response_id, session_id"
+    session_derivations ||--o{ response_derivations : "derivation_id, session_id"
+    poll_responses ||--o{ response_markets : "poll_response_id, venue_id"
+    response_derivations ||--o{ response_markets : "derivation_id, poll_response_id, is_resp_derived"
+    collection_sessions ||--o{ session_derivations : "session_id"
+    canonical_outcomes ||--o{ venue_observations : "canonical_outcome_id"
+    poll_responses ||--o{ venue_observations : "first_seen_response_id"
+    venues ||--o{ venue_observations : "venue_id"
     canonical_outcomes ||--o{ venue_outcome_map : "canonical_outcome_id, event_id"
     provider_markets ||--o{ venue_outcome_map : "provider_market_id, event_id"
     provider_markets ||--o{ venue_outcome_map : "provider_market_id, mapping_version"

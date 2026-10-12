@@ -1,9 +1,8 @@
-"""Fixture-backed readers, for the whole of Wave 1.
+"""Fixture-backed readers used for local contract tests and configured fixture mode.
 
-`episodes` and `discrepancies` do not exist until Wave 3, so the feed and report are served from
-the published fixtures. That is the correct state, not a shim: the readers implement the same
-protocols the Postgres ones will, with the same ordering and the same live-only rule, so what
-the routes and the frontend see does not change when the storage does.
+`episodes` remain later scope; discrepancies can be served from persisted detector evidence or
+the published fixtures. Both readers implement the same ordering and live-only rule, so what the
+routes and frontend see does not change when storage changes.
 
 Records carry a few fields the contract does not publish (is_live, detected_at, market): the
 ordering key and the live filter are properties of storage, and a fixture standing in for

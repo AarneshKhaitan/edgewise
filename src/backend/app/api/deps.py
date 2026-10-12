@@ -1,8 +1,7 @@
 """Where the readers, the verifier and the clock are chosen -- the one place.
 
-A reader is picked by configuration (`EDGEWISE_*_READER`), never by environment. Wave 3 swaps the
-discrepancy and feed-health readers, and the wave-exit unit swaps the session reader, by adding a
-branch below and a value to Settings. No route changes.
+A reader is picked by configuration (`EDGEWISE_*_READER`), never by environment. Wave 2 enables
+the Postgres discrepancy reader; feed-health remains fixture-backed. No route changes.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ from app.api.fixture_readers import (
     FixtureFeedHealthReader,
     FixtureSessionReader,
 )
-from app.api.postgres_readers import PostgresSessionReader
+from app.api.postgres_readers import PostgresDiscrepancyReader, PostgresSessionReader
 from app.api.readers import DiscrepancyReader, FeedHealthReader, SessionReader
 from app.core.config import Settings
 
@@ -58,9 +57,10 @@ def build_dependencies(
     """Explicit arguments win (tests and, later, composition roots); otherwise configuration."""
     directory = Path(settings.fixtures_dir) if settings.fixtures_dir else None
     if discrepancies is None:
-        discrepancies = {"fixture": FixtureDiscrepancyReader.from_directory}[
-            settings.discrepancy_reader
-        ](directory)
+        if settings.discrepancy_reader == "postgres":
+            discrepancies = PostgresDiscrepancyReader(settings.database_url or "")
+        else:
+            discrepancies = FixtureDiscrepancyReader.from_directory(directory)
     if feed_health is None:
         feed_health = {"fixture": FixtureFeedHealthReader.from_directory}[
             settings.feed_health_reader
