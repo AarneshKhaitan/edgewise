@@ -10,7 +10,7 @@
   },
   "items": [
     {
-      "id": "d-1001",
+      "id": "d-1006",
       "event": "Synthetic FC v Example United",
       "outcome": "Synthetic FC to win",
       "venues": [
@@ -30,10 +30,10 @@
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
       "explanation_state": "done",
-      "classification": "unresolved"
+      "classification": "supported"
     },
     {
-      "id": "d-1002",
+      "id": "d-1005",
       "event": "Synthetic FC v Example United",
       "outcome": "Synthetic FC to win",
       "venues": [
@@ -52,30 +52,7 @@
       ],
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "running",
-      "classification": null
-    },
-    {
-      "id": "d-1003",
-      "event": "Synthetic FC v Example United",
-      "outcome": "Synthetic FC to win",
-      "venues": [
-        {
-          "venue": "venue-a",
-          "price": 0.62,
-          "observed_at": "2026-10-08T14:20:55.000000Z",
-          "freshness_seconds": 14
-        },
-        {
-          "venue": "venue-b",
-          "price": 0.55,
-          "observed_at": "2026-10-08T14:20:58.000000Z",
-          "freshness_seconds": 11
-        }
-      ],
-      "divergence": 0.07,
-      "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "queued",
+      "explanation_state": "failed",
       "classification": null
     },
     {
@@ -102,7 +79,7 @@
       "classification": null
     },
     {
-      "id": "d-1005",
+      "id": "d-1003",
       "event": "Synthetic FC v Example United",
       "outcome": "Synthetic FC to win",
       "venues": [
@@ -121,11 +98,34 @@
       ],
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
-      "explanation_state": "failed",
+      "explanation_state": "queued",
       "classification": null
     },
     {
-      "id": "d-1006",
+      "id": "d-1002",
+      "event": "Synthetic FC v Example United",
+      "outcome": "Synthetic FC to win",
+      "venues": [
+        {
+          "venue": "venue-a",
+          "price": 0.62,
+          "observed_at": "2026-10-08T14:20:55.000000Z",
+          "freshness_seconds": 14
+        },
+        {
+          "venue": "venue-b",
+          "price": 0.55,
+          "observed_at": "2026-10-08T14:20:58.000000Z",
+          "freshness_seconds": 11
+        }
+      ],
+      "divergence": 0.07,
+      "observed_at": "2026-10-08T14:20:58.000000Z",
+      "explanation_state": "running",
+      "classification": null
+    },
+    {
+      "id": "d-1001",
       "event": "Synthetic FC v Example United",
       "outcome": "Synthetic FC to win",
       "venues": [
@@ -145,7 +145,7 @@
       "divergence": 0.07,
       "observed_at": "2026-10-08T14:20:58.000000Z",
       "explanation_state": "done",
-      "classification": "supported"
+      "classification": "unresolved"
     }
   ],
   "next_cursor": "Y18xMDA2"

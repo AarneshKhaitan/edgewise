@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "invalid_cursor",
-    "message": "The cursor is invalid or does not match these filters.",
+    "message": "The cursor is invalid or does not match this request.",
     "request_id": "req-0001"
   }
 }

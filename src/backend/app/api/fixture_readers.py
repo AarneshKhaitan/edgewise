@@ -1,0 +1,183 @@
+"""Fixture-backed readers, for the whole of Wave 1.
+
+`episodes` and `discrepancies` do not exist until Wave 3, so the feed and report are served from
+the published fixtures. That is the correct state, not a shim: the readers implement the same
+protocols the Postgres ones will, with the same ordering and the same live-only rule, so what
+the routes and the frontend see does not change when the storage does.
+
+Records carry a few fields the contract does not publish (is_live, detected_at, market): the
+ordering key and the live filter are properties of storage, and a fixture standing in for
+storage has to have them.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from copy import deepcopy
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from app.api.pagination import Key, normalise_timestamp
+from app.api.readers import FeedFilters, Page
+
+# <repo>/docs/api/fixtures, found from this file: src/backend/app/api/fixture_readers.py
+DEFAULT_FIXTURES = Path(__file__).resolve().parents[4] / "docs" / "api" / "fixtures"
+NOMINAL_MARKET = "moneyline"  # fixtures publish no market; every record is nominally this one
+
+
+class FixturesUnavailable(RuntimeError):
+    """The fixture directory or a file in it is missing: a configuration error at startup."""
+
+
+def load_fixture(directory: Path, name: str) -> Any:
+    path = directory / name
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise FixturesUnavailable(f"fixture {path} not found (EDGEWISE_FIXTURES_DIR)") from None
+
+
+def _digest(payload: Any) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:16]
+
+
+# --- discrepancies ---------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DiscrepancyRecord:
+    summary: dict[str, Any]
+    attribution: dict[str, Any] | None = None
+    is_live: bool = True
+    detected_at: str = ""  # normalised; defaults to the summary's observed_at
+    market: str = NOMINAL_MARKET
+
+    @property
+    def id(self) -> str:
+        return self.summary["id"]
+
+    @property
+    def sort_value(self) -> str:
+        return self.detected_at or normalise_timestamp(self.summary["observed_at"])
+
+    @property
+    def key(self) -> Key:
+        return (self.sort_value, self.id)
+
+
+class FixtureDiscrepancyReader:
+    def __init__(self, records: list[DiscrepancyRecord]):
+        self._records = list(records)
+        self.epoch = _digest(
+            [[r.summary, r.attribution, r.is_live, r.detected_at] for r in records]
+        )
+
+    @classmethod
+    def from_directory(cls, directory: Path | None = None) -> FixtureDiscrepancyReader:
+        directory = directory or DEFAULT_FIXTURES
+        page = load_fixture(directory, "discrepancies.page.json")
+        detail = load_fixture(directory, "discrepancy.supported.json")
+        records = []
+        for summary in page["items"]:
+            attribution = detail["attribution"] if summary["id"] == detail["id"] else None
+            records.append(DiscrepancyRecord(deepcopy(summary), deepcopy(attribution)))
+        return cls(records)
+
+    def _matches(self, record: DiscrepancyRecord, filters: FeedFilters) -> bool:
+        if filters.event and record.summary["event"].casefold() != filters.event.casefold():
+            return False
+        if filters.market and record.market.casefold() != filters.market.casefold():
+            return False
+        if filters.from_ and record.sort_value < filters.from_:
+            return False
+        return not (filters.to and record.sort_value > filters.to)
+
+    async def page(self, *, filters: FeedFilters, after: Key | None, limit: int) -> Page:
+        rows = [r for r in self._records if r.is_live and self._matches(r, filters)]  # BR-08
+        rows.sort(key=lambda r: r.key, reverse=True)
+        if after is not None:
+            rows = [r for r in rows if r.key < after]
+        chunk = rows[:limit]
+        more = len(rows) > limit
+        return Page([deepcopy(r.summary) for r in chunk], chunk[-1].key if more else None)
+
+    async def get(self, discrepancy_id: str) -> dict[str, Any] | None:
+        for record in self._records:
+            if record.id == discrepancy_id:
+                return {**deepcopy(record.summary), "attribution": deepcopy(record.attribution)}
+        return None
+
+
+# --- feed health -----------------------------------------------------------------------------------------
+
+
+def without_data_is_unknown(venue: dict[str, Any]) -> dict[str, Any]:
+    """BR-05: a venue that has never succeeded and has no rejection rate has no data to be up or
+    down on. It is `unknown` whatever the record claims."""
+    venue = deepcopy(venue)
+    if venue["last_success_at"] is None and venue["rejection_rate"] is None:
+        venue["state"] = "unknown"
+    return venue
+
+
+class FixtureFeedHealthReader:
+    def __init__(self, venues: list[dict[str, Any]]):
+        self._venues = list(venues)
+
+    @classmethod
+    def from_directory(cls, directory: Path | None = None) -> FixtureFeedHealthReader:
+        return cls(load_fixture(directory or DEFAULT_FIXTURES, "feeds.health.json")["venues"])
+
+    async def all_venues(self) -> list[dict[str, Any]]:
+        return [without_data_is_unknown(v) for v in self._venues]
+
+
+# --- sessions ---------------------------------------------------------------------------------------------
+
+
+def empty_counts(state: str) -> dict[str, Any]:
+    return {
+        "attempts": 0,
+        "results": 0,
+        "responses": 0,
+        "failed_results": 0,
+        "no_result_at_seal": 0 if state == "sealed" else None,
+    }
+
+
+class FixtureSessionReader:
+    def __init__(self, sessions: list[dict[str, Any]], counts: dict[str, dict[str, Any]]):
+        self._sessions = list(sessions)
+        self._counts = counts
+        self.epoch = _digest([self._sessions, counts])
+
+    @classmethod
+    def from_directory(cls, directory: Path | None = None) -> FixtureSessionReader:
+        directory = directory or DEFAULT_FIXTURES
+        sessions = load_fixture(directory, "sessions.list.json")["items"]
+        counts = {}
+        for name in ("sessions.sealed.json", "sessions.failed.json"):
+            detail = load_fixture(directory, name)
+            counts[detail["session"]["id"]] = detail["counts"]
+        return cls(sessions, counts)
+
+    @staticmethod
+    def _key(session: dict[str, Any]) -> Key:
+        return (normalise_timestamp(session["planned_start"]), session["id"])
+
+    async def page(self, *, after: Key | None, limit: int) -> Page:
+        rows = sorted(self._sessions, key=self._key, reverse=True)
+        if after is not None:
+            rows = [s for s in rows if self._key(s) < after]
+        chunk = rows[:limit]
+        more = len(rows) > limit
+        return Page([deepcopy(s) for s in chunk], self._key(chunk[-1]) if more else None)
+
+    async def get(self, session_id: str) -> dict[str, Any] | None:
+        for session in self._sessions:
+            if session["id"] == session_id:
+                counts = self._counts.get(session_id) or empty_counts(session["state"])
+                return {"session": deepcopy(session), "counts": deepcopy(counts)}
+        return None

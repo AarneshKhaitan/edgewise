@@ -1,0 +1,94 @@
+"""Where the readers, the verifier and the clock are chosen -- the one place.
+
+A reader is picked by configuration (`EDGEWISE_*_READER`), never by environment. Wave 3 swaps the
+discrepancy and feed-health readers, and the wave-exit unit swaps the session reader, by adding a
+branch below and a value to Settings. No route changes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from fastapi import Depends, Request
+
+from app.api.auth import (
+    Principal,
+    Verifier,
+    require_privileged,
+    require_provisioned,
+    resolve_principal,
+)
+from app.api.fixture_readers import (
+    FixtureDiscrepancyReader,
+    FixtureFeedHealthReader,
+    FixtureSessionReader,
+)
+from app.api.readers import DiscrepancyReader, FeedHealthReader, SessionReader
+from app.core.config import Settings
+
+Clock = Callable[[], datetime]
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass
+class Dependencies:
+    discrepancies: DiscrepancyReader
+    feed_health: FeedHealthReader
+    sessions: SessionReader
+    verifier: Verifier | None
+    clock: Clock
+
+
+def build_dependencies(
+    settings: Settings,
+    *,
+    discrepancies: DiscrepancyReader | None = None,
+    feed_health: FeedHealthReader | None = None,
+    sessions: SessionReader | None = None,
+    verifier: Verifier | None = None,
+    clock: Clock | None = None,
+) -> Dependencies:
+    """Explicit arguments win (tests and, later, composition roots); otherwise configuration."""
+    directory = Path(settings.fixtures_dir) if settings.fixtures_dir else None
+    if discrepancies is None:
+        discrepancies = {"fixture": FixtureDiscrepancyReader.from_directory}[
+            settings.discrepancy_reader
+        ](directory)
+    if feed_health is None:
+        feed_health = {"fixture": FixtureFeedHealthReader.from_directory}[
+            settings.feed_health_reader
+        ](directory)
+    if sessions is None:
+        sessions = {"fixture": FixtureSessionReader.from_directory}[settings.session_reader](
+            directory
+        )
+    return Dependencies(discrepancies, feed_health, sessions, verifier, clock or utc_now)
+
+
+# --- FastAPI dependencies --------------------------------------------------------------------------------
+
+
+def get_dependencies(request: Request) -> Dependencies:
+    return request.app.state.deps
+
+
+def get_principal(request: Request, deps: Dependencies = Depends(get_dependencies)) -> Principal:
+    """Who is calling. Raises 501 when auth is required and no verifier exists, 401 when the
+    token is absent or does not verify. Runs before any query validation."""
+    return resolve_principal(
+        request.app.state.settings, deps.verifier, request.headers.get("authorization")
+    )
+
+
+def get_provisioned(principal: Principal = Depends(get_principal)) -> Principal:
+    return require_provisioned(principal)
+
+
+def get_privileged(principal: Principal = Depends(get_principal)) -> Principal:
+    return require_privileged(principal)

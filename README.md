@@ -135,6 +135,8 @@ cd ../.. && scripts/check --with-services
 
 The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`; in Phase 1 they log `worker.start`, idle, and exit 0 on SIGTERM (Linux) or Ctrl+C / `CTRL_BREAK_EVENT` (Windows).
 
+The API is **fail-closed**: every `/api/*` route answers `501 not_implemented` until an authentication verifier is configured (Clerk, Phase 10). To work against the fixture-backed routes locally, set `EDGEWISE_AUTH_MODE=disabled` in your `.env`; startup refuses it unless `EDGEWISE_ENVIRONMENT=development`. `EDGEWISE_DEV_IDENTITY` (`analyst`, `privileged` or `pending`) chooses who the development session is, so the frontend can be exercised in each state.
+
 `/ready` reports Postgres as required and Redis as optional: with Redis stopped it answers `degraded` (200); with Postgres stopped it answers `unavailable` (503). `/health` never touches a dependency.
 
 Only `.env.example` is committed, and it lists **every** variable the project will require, grouped by the phase that first reads it — unread keys are ignored, so the file is a map rather than a minimum. The model and email credentials are named but **must stay empty** until D5 settles the provider-side spend cap; a test asserts the committed template carries no credential value.

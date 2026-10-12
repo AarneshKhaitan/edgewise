@@ -27,6 +27,8 @@ async def health(request: Request) -> dict[str, str]:
 
 async def _run_probes(probes: list[Probe], deadline_s: float) -> dict[str, str]:
     """Dispatch every probe together and await them under one shared deadline."""
+    if not probes:
+        return {}  # asyncio.wait rejects an empty set; no dependencies means nothing to be down
     tasks = {p.name: asyncio.ensure_future(p.check()) for p in probes}
     await asyncio.wait(tasks.values(), timeout=deadline_s)
     states: dict[str, str] = {}

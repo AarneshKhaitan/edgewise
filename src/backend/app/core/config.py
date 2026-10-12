@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,6 +19,29 @@ class Settings(BaseSettings):
     git_sha: str = "unknown"
     cors_origins: str = ""  # comma-separated
     blob_uri: str | None = None  # content-addressed store for raw provider payloads
+
+    # Authentication boundary (Wave 1 record 2.4). Fail-closed by default: with no verifier
+    # configured a protected route answers 501, never 200. `disabled` serves the routes
+    # anonymously, is for local development only, and is refused outside development.
+    auth_mode: Literal["required", "disabled"] = "required"
+    # Which identity /api/me and the data routes see when auth is disabled (development only).
+    dev_identity: Literal["analyst", "privileged", "pending"] = "analyst"
+
+    # Readers are chosen by configuration, never by environment: an environment check is how a
+    # stub reaches production. Wave 3 adds Postgres discrepancy and feed-health readers.
+    discrepancy_reader: Literal["fixture"] = "fixture"
+    feed_health_reader: Literal["fixture"] = "fixture"
+    session_reader: Literal["fixture"] = "fixture"
+    fixtures_dir: str | None = None  # defaults to docs/api/fixtures in the repository
+
+    @model_validator(mode="after")
+    def _refuse_disabled_auth_outside_development(self) -> Settings:
+        if self.auth_mode == "disabled" and self.environment != "development":
+            raise ValueError(
+                "EDGEWISE_AUTH_MODE=disabled is for local development only; refusing to start "
+                f"with EDGEWISE_ENVIRONMENT={self.environment!r}"
+            )
+        return self
 
     @model_validator(mode="after")
     def _require_services_outside_development(self) -> Settings:
