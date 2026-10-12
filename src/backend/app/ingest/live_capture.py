@@ -114,6 +114,7 @@ def run_concurrent_live_session(
                                     planned_request.url,
                                     headers=planned_request.headers,
                                     params=planned_request.params,
+                                    body=planned_request.body,
                                 ),
                                 max_attempts_per_session=config.max_attempts_per_session,
                             )

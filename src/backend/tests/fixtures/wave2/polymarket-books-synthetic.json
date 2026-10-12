@@ -1,0 +1,25 @@
+{
+  "_label": "SYNTHETIC fixture shaped like Polymarket CLOB POST /books; not provider data",
+  "instruments": [
+    ["0xcond-hold", "tok-hold-yes", "tok-hold-no"],
+    ["0xcond-hike", "tok-hike-yes", "tok-hike-no"]
+  ],
+  "valid": [
+    {"market": "0xcond-hold", "asset_id": "tok-hold-yes", "timestamp": "1791711000000", "hash": "h1",
+     "bids": [{"price": "0.82", "size": "50"}, {"price": "0.83", "size": "120"}],
+     "asks": [{"price": "0.85", "size": "10"}, {"price": "0.84", "size": "40"}],
+     "last_trade_price": "0.84"},
+    {"market": "0xcond-hold", "asset_id": "tok-hold-no", "timestamp": "1791711002000", "hash": "h2",
+     "bids": [{"price": "0.16", "size": "40"}],
+     "asks": [{"price": "0.17", "size": "120"}],
+     "last_trade_price": "0.16"},
+    {"market": "0xcond-hike", "asset_id": "tok-hike-yes", "timestamp": "1791711001000", "hash": "h3",
+     "bids": [{"price": "0.15", "size": "30"}],
+     "asks": [{"price": "0.16", "size": "25"}],
+     "last_trade_price": "0.15"},
+    {"market": "0xcond-hike", "asset_id": "tok-hike-no", "timestamp": "1791711001500", "hash": "h4",
+     "bids": [{"price": "0.84", "size": "25"}],
+     "asks": [{"price": "0.85", "size": "30"}],
+     "last_trade_price": ""}
+  ]
+}

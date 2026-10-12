@@ -47,6 +47,7 @@ def digest_request(
     *,
     headers: Mapping[str, Any] | None = None,
     params: Mapping[str, Any] | None = None,
+    body: bytes | None = None,
 ) -> bytes:
     """SHA-256 over the REDACTED request description.
 
@@ -61,6 +62,9 @@ def digest_request(
         "headers": redact({k.lower(): v for k, v in (headers or {}).items()}),
         "params": redact(dict(params or {})),
     }
+    if body is not None:
+        # Batch-query bodies carry public identifiers only; bodiless digests are unchanged.
+        canonical["body_sha256"] = hashlib.sha256(body).hexdigest()
     blob = json.dumps(canonical, sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(blob.encode("utf-8")).digest()
 

@@ -239,6 +239,7 @@ def run_scheduled_session(
                                     request.url,
                                     headers=request.headers,
                                     params=request.params,
+                                    body=request.body,
                                 ),
                                 max_attempts_per_session=config.max_attempts_per_session,
                             )

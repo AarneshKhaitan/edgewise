@@ -70,6 +70,127 @@ def _spec(
     )
 
 
+def _polymarket_books_request(
+    clob_url: str, instruments: tuple[tuple[str, ...], ...]
+) -> RequestSpec:
+    """One POST /books read for every approved binary market's Yes and No token books."""
+    tokens: list[str] = []
+    for item in instruments:
+        if len(item) != 3 or not all(item):
+            raise AdapterError("Polymarket instruments must be (condition, yes_token, no_token)")
+        tokens.extend(item[1:])
+    if len(set(tokens)) != len(tokens):
+        raise AdapterError("Polymarket instrument tokens must be distinct")
+    body = json.dumps([{"token_id": token} for token in tokens], separators=(",", ":")).encode()
+    spec = _spec(
+        "polymarket-books",
+        f"{clob_url}/books",
+        context={"instruments": json.dumps([list(item) for item in instruments])},
+    )
+    return RequestSpec(
+        spec.request_id,
+        "depth",
+        "POST",
+        spec.url,
+        {**spec.headers, "Content-Type": "application/json"},
+        {},
+        spec.context,
+        body,
+    )
+
+
+def _best_level(levels: list[Any], *, highest: bool, label: str) -> tuple[Decimal, Decimal] | None:
+    parsed = []
+    for level in levels:
+        if not isinstance(level, dict) or "price" not in level or "size" not in level:
+            raise AdapterError(f"Polymarket {label} level is malformed")
+        price = _decimal(level["price"], label=f"{label} price")
+        size = _decimal(level["size"], label=f"{label} size")
+        if not Decimal(0) <= price <= Decimal(1) or size < 0:
+            raise AdapterError(f"Polymarket {label} level is out of range")
+        parsed.append((price, size))
+    if not parsed:
+        return None
+    return (max if highest else min)(parsed, key=lambda level: level[0])
+
+
+def _parse_polymarket_books(request: RequestSpec, body: Any) -> tuple[ParsedMarket, ...]:
+    """Assemble each binary market from its own Yes and No books returned in one response.
+
+    A market is complete only when both requested token books are present with resting bids; a
+    missing or bid-less side is omitted (never inferred), so normalisation records the market as
+    an incomplete outcome set. Identity mismatches are malformed provider data.
+    """
+    try:
+        instruments = [tuple(item) for item in json.loads(request.context["instruments"])]
+    except (KeyError, TypeError, ValueError):
+        raise AdapterError("Polymarket books request lacks its instrument context") from None
+    if not isinstance(body, list):
+        raise AdapterError("Polymarket books response must be an array")
+    expected = {
+        token: (cond, side)
+        for cond, yes, no in instruments
+        for side, token in (("Yes", yes), ("No", no))
+    }
+    books: dict[str, dict[str, Any]] = {}
+    for book in body:
+        if not isinstance(book, dict) or not isinstance(book.get("asset_id"), str):
+            raise AdapterError("Polymarket book entry lacks asset_id")
+        asset = book["asset_id"]
+        if asset not in expected or asset in books:
+            raise AdapterError("Polymarket books response has an unrequested or duplicate token")
+        if str(book.get("market") or "") != expected[asset][0]:
+            raise AdapterError("Polymarket book market does not match the requested condition")
+        if not all(isinstance(book.get(side), list) for side in ("bids", "asks")):
+            raise AdapterError("Polymarket order book lacks bids or asks")
+        books[asset] = book
+    if books and all(not book["bids"] and not book["asks"] for book in books.values()):
+        raise EmptyOrderBook("Polymarket books have no resting levels")
+
+    markets = []
+    for cond, yes, no in instruments:
+        outcomes, stamps = [], []
+        for side, token in (("Yes", yes), ("No", no)):
+            book = books.get(token)
+            if book is None:
+                continue
+            bid = _best_level(book["bids"], highest=True, label="bid")
+            ask = _best_level(book["asks"], highest=False, label="ask")
+            if bid is not None and ask is not None and bid[0] > ask[0]:
+                raise AdapterError("Polymarket book is crossed")
+            last_raw = book.get("last_trade_price")
+            last = (
+                _decimal(last_raw, label="last trade price") if last_raw not in (None, "") else None
+            )
+            stamp = _timestamp(book.get("timestamp"))
+            if stamp is not None:
+                stamps.append(stamp)
+            if bid is None:
+                continue  # no own bid: this side cannot be quoted
+            outcomes.append(
+                ParsedOutcome(
+                    token,
+                    side,
+                    str(bid[0]),
+                    bid=str(bid[0]),
+                    ask=str(ask[0]) if ask else None,
+                    last=str(last) if last is not None else None,
+                    depth=str(bid[1]),
+                )
+            )
+        markets.append(
+            ParsedMarket(
+                cond,
+                cond,
+                "Polymarket binary market",
+                tuple(outcomes),
+                min(stamps) if len(stamps) == 2 else None,
+                "probability",
+            )
+        )
+    return tuple(markets)
+
+
 class PolymarketAdapter:
     """Gamma discovery plus public CLOB book reads; a token is one market outcome."""
 
@@ -79,6 +200,8 @@ class PolymarketAdapter:
     clob_url = "https://clob.polymarket.com"
 
     def request_plan(self, context: AdapterContext) -> tuple[RequestSpec, ...]:
+        if context.instruments:
+            return (_polymarket_books_request(self.clob_url, context.instruments),)
         if context.event_id:
             # event_id here is the public CLOB asset/token identifier; do not pre-quote
             # query values because the transport performs URL encoding.
@@ -97,6 +220,8 @@ class PolymarketAdapter:
         self, request: RequestSpec, response: RawResponse
     ) -> tuple[ParsedMarket, ...]:
         body = _json(response.body)
+        if request.request_id == "polymarket-books":
+            return _parse_polymarket_books(request, body)
         if request.request_id == "polymarket-book":
             if not isinstance(body, dict) or not all(
                 isinstance(body.get(side), list) for side in ("bids", "asks")
@@ -210,6 +335,16 @@ class KalshiAdapter:
     base_url = "https://external-api.kalshi.com/trade-api/v2"
 
     def request_plan(self, context: AdapterContext) -> tuple[RequestSpec, ...]:
+        if context.instruments:
+            if any(len(item) != 1 or not item[0] for item in context.instruments):
+                raise AdapterError("Kalshi instruments must be single market tickers")
+            return tuple(
+                _spec(
+                    "kalshi-orderbook",
+                    f"{self.base_url}/markets/{quote(ticker, safe='')}/orderbook",
+                )
+                for (ticker,) in context.instruments
+            )
         if context.event_id:
             market = quote(context.event_id, safe="")
             return (_spec("kalshi-orderbook", f"{self.base_url}/markets/{market}/orderbook"),)
@@ -250,34 +385,20 @@ class KalshiAdapter:
                     parsed.append((price, size))
                 return max(parsed, key=lambda level: level[0]) if parsed else None
 
-            yes_bid, no_bid = best(yes, "YES"), best(no, "NO")
-            yes_ask = Decimal(1) - no_bid[0] if no_bid else None
-            yes_mid = (
-                (yes_bid[0] + yes_ask) / 2
-                if yes_bid and yes_ask
-                else yes_bid[0]
-                if yes_bid
-                else yes_ask
-            )
-            if yes_mid is None:
-                raise AdapterError("Kalshi order book has no usable price")
             ticker = request.url.split("/markets/", 1)[-1].split("/", 1)[0]
-            # A binary market is a pair of complementary outcomes, not a YES/NO bid pair.
-            outcomes = (
+            # G2: each outcome is quoted only from its own resting bids. A side with no bids is
+            # omitted, never synthesised as the complement of the other side, so a one-sided
+            # book reaches normalisation as an incomplete outcome set.
+            outcomes = tuple(
                 ParsedOutcome(
-                    f"{ticker}:YES",
-                    "YES",
-                    str(yes_mid),
-                    str(yes_bid[0]) if yes_bid else None,
-                    str(yes_ask) if yes_ask is not None else None,
-                    depth=str(yes_bid[1] if yes_bid else 0),
-                ),
-                ParsedOutcome(
-                    f"{ticker}:NO",
-                    "NO",
-                    str(Decimal(1) - yes_mid),
-                    depth=str(no_bid[1] if no_bid else 0),
-                ),
+                    f"{ticker}:{side}",
+                    side,
+                    str(level[0]),
+                    bid=str(level[0]),
+                    depth=str(level[1]),
+                )
+                for side, level in (("YES", best(yes, "YES")), ("NO", best(no, "NO")))
+                if level is not None
             )
             return (
                 ParsedMarket(ticker, ticker, "Kalshi binary market", outcomes, None, "probability"),
@@ -290,11 +411,13 @@ class KalshiAdapter:
             if not isinstance(row, dict) or not row.get("ticker") or not row.get("event_ticker"):
                 raise AdapterError("Kalshi market lacks ticker or event_ticker")
             ticker = str(row["ticker"])
-            bid, ask = row.get("yes_bid_dollars"), row.get("yes_ask_dollars")
-            outcomes = ()
-            if bid is not None or ask is not None:
-                bid_d = _decimal(bid, label="YES bid") if bid is not None else None
-                ask_d = _decimal(ask, label="YES ask") if ask is not None else None
+            outcomes = []
+            for side, name_key in (("yes", "yes_sub_title"), ("no", "no_sub_title")):
+                bid, ask = row.get(f"{side}_bid_dollars"), row.get(f"{side}_ask_dollars")
+                if bid is None and ask is None:
+                    continue  # never derived from the other side
+                bid_d = _decimal(bid, label=f"{side} bid") if bid is not None else None
+                ask_d = _decimal(ask, label=f"{side} ask") if ask is not None else None
                 mid = (
                     (bid_d + ask_d) / 2
                     if bid_d is not None and ask_d is not None
@@ -302,24 +425,21 @@ class KalshiAdapter:
                     if bid_d is not None
                     else ask_d
                 )
-                outcomes = (
+                outcomes.append(
                     ParsedOutcome(
-                        f"{ticker}:YES",
-                        str(row.get("yes_sub_title") or "YES"),
+                        f"{ticker}:{side.upper()}",
+                        str(row.get(name_key) or side.upper()),
                         str(mid),
                         str(bid_d) if bid_d is not None else None,
                         str(ask_d) if ask_d is not None else None,
-                    ),
-                    ParsedOutcome(
-                        f"{ticker}:NO", str(row.get("no_sub_title") or "NO"), str(Decimal(1) - mid)
-                    ),
+                    )
                 )
             result.append(
                 ParsedMarket(
                     str(row["event_ticker"]),
                     ticker,
                     str(row.get("title") or ""),
-                    outcomes,
+                    tuple(outcomes),
                     _timestamp(row.get("updated_time")),
                     "probability",
                 )

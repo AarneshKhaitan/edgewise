@@ -34,6 +34,9 @@ class AsyncHttpTransport:
         }
     )
 
+    # Public read-only batch queries that providers expose only as POST.
+    READ_ONLY_POSTS = frozenset({("POST", "clob.polymarket.com", "/books")})
+
     def __init__(
         self, sender: AsyncSender, *, connect_timeout: float = 3.0, read_timeout: float = 5.0
     ):
@@ -56,6 +59,14 @@ class AsyncHttpTransport:
             or endpoint.port not in {None, 443}
         ):
             raise TransportError("endpoint_rejected")
+        method = request.method.upper()
+        if (
+            method != "GET"
+            and (method, endpoint.hostname, endpoint.path) not in self.READ_ONLY_POSTS
+        ):
+            raise TransportError("endpoint_rejected")
+        if (request.body is not None) != (method == "POST"):
+            raise TransportError("endpoint_rejected")
         headers = {
             key: value for key, value in request.headers.items() if key.lower() != "accept-encoding"
         }
@@ -75,6 +86,7 @@ class AsyncHttpTransport:
                     headers=headers,
                     timeout=self._timeout,
                     follow_redirects=False,
+                    **({"content": request.body} if request.body is not None else {}),
                 )
             else:
                 response = await self._sender.request(
@@ -84,6 +96,7 @@ class AsyncHttpTransport:
                     headers=headers,
                     timeout=self._timeout,
                     follow_redirects=False,
+                    **({"content": request.body} if request.body is not None else {}),
                 )
         except httpx.TimeoutException as exc:
             category = {
