@@ -1,0 +1,37 @@
+import { NavLink, Outlet } from "react-router-dom";
+import { useCurrentUser } from "./auth/AuthGate";
+
+// Until Wave 3 every discrepancy comes from published fixtures, not live venues (BR-08: demo and
+// cached data are labelled on screen). Switch off with VITE_DEMO_DATA=false when real data lands.
+export const DEMO_DATA = (import.meta.env.VITE_DEMO_DATA as string | undefined) !== "false";
+
+export function Layout() {
+  const me = useCurrentUser();
+  return (
+    <div className="app">
+      {DEMO_DATA && (
+        <p className="demo-banner" role="note" data-testid="demo-banner">
+          Demonstration data: shown from published fixtures, not from live venues.
+        </p>
+      )}
+      <header>
+        <strong>EDGEWISE</strong>
+        <nav aria-label="Main">
+          <NavLink to="/" end>
+            Feed
+          </NavLink>
+          <NavLink to="/health">Feed health</NavLink>
+          <NavLink to="/sessions">Sessions</NavLink>
+        </nav>
+        <span data-testid="current-user">
+          {me.display_name}
+          {me.privileged ? " (administrator)" : ""}
+        </span>
+      </header>
+      <main>
+        <Outlet />
+      </main>
+      <footer className="muted">Research and analytics only.</footer>
+    </div>
+  );
+}
