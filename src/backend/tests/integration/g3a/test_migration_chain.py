@@ -24,6 +24,7 @@ CHAIN = [
     "0014_b1_venues_fomc_mapping_v1",
     "0015_episodes_and_finalization",
     "0016_feed_health",
+    "0017_explanation_layer",
 ]
 APP_TABLES = {
     "collection_sessions",

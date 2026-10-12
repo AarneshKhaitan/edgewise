@@ -57,6 +57,15 @@ def create_disposable(configured: str) -> tuple[str, str]:
     return name, with_database(configured, name)
 
 
+def clone_disposable(configured: str, template: str) -> tuple[str, str]:
+    """Create `edgewise_test_<suffix>` as a copy of another disposable database."""
+    assert_disposable(with_database(configured, template))
+    name = f"{DISPOSABLE_PREFIX}{uuid.uuid4().hex[:12]}"
+    with psycopg.connect(admin_url(configured), connect_timeout=5, autocommit=True) as conn:
+        conn.execute(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
+    return name, with_database(configured, name)
+
+
 def drop_disposable(configured: str, name: str) -> None:
     assert_disposable(with_database(configured, name))
     with psycopg.connect(admin_url(configured), connect_timeout=5, autocommit=True) as conn:

@@ -2,7 +2,27 @@
 // contract-types.test.ts assigns every fixture to its type (tsc fails the build on drift), and
 // the backend tests validate the same fixtures against the contract itself.
 
-export type ExplanationState = "not_requested";
+// B19 (WAVE-04-ACCEPTANCE §8): the live explanation job's operational state. `deferred` and
+// `failed` are operational states, never results; `unresolved` is a result, not a fourth category.
+export type ExplanationState = "not_requested" | "queued" | "running" | "done" | "failed" | "deferred";
+export type Classification =
+  | "information_driven"
+  | "liquidity_driven"
+  | "stale_pricing"
+  | "unresolved";
+
+export interface CitedEvidence {
+  source_id: string;
+  source_ref: string;
+  available_at: string;
+}
+
+export interface ExplanationAttribution {
+  classification: Classification;
+  confidence: number | null;
+  narrative: string;
+  evidence: CitedEvidence[];
+}
 export type ScreeningLabel = "experimental";
 export type EpisodeState = "open" | "closed";
 export type EpisodeCloseReason = "below_threshold_three_cycles" | "scope_finalized";
@@ -53,7 +73,7 @@ export interface DiscrepancyPage {
 
 export interface DiscrepancyDetail extends DiscrepancySummary {
   metadata: ResponseMetadata;
-  attribution: null;
+  attribution: ExplanationAttribution | null;
 }
 
 export type VenueState = "up" | "degraded" | "down" | "unknown";

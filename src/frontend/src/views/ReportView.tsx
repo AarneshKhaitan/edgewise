@@ -1,12 +1,12 @@
 import { Link, useParams } from "react-router-dom";
-import type { DiscrepancyDetail } from "../api/types";
+import type { DiscrepancyDetail, ExplanationAttribution } from "../api/types";
 import { useDiscrepancy } from "../api/queries";
 import { ErrorState, LoadingState } from "../components/ErrorState";
 import { EpisodeBadge } from "../components/EpisodeBadge";
 import { ScreeningBadge } from "../components/ScreeningBadge";
 import { formatPoints, formatTime } from "../lib/format";
 
-/** UC2: the report. Screening provenance remains visible; Wave 2 requests no explanation. */
+/** UC2: the report. Screening provenance stays visible; an explanation appears only once committed. */
 export function ReportView() {
   const { id = "" } = useParams();
   const report = useDiscrepancy(id);
@@ -67,6 +67,37 @@ function Report({ d }: { d: DiscrepancyDetail }) {
         thresholdRef={d.threshold_ref}
         explanationState={d.explanation_state}
       />
+      {d.attribution && <Explanation a={d.attribution} />}
     </article>
+  );
+}
+
+const CATEGORY: Record<ExplanationAttribution["classification"], string> = {
+  information_driven: "Information-driven",
+  liquidity_driven: "Liquidity-driven",
+  stale_pricing: "Stale pricing",
+  unresolved: "Unresolved — the evidence does not support a cause",
+};
+
+/** B19: the committed result. The evidence list is the persisted citations, in cited order. */
+function Explanation({ a }: { a: ExplanationAttribution }) {
+  return (
+    <section aria-label="Explanation">
+      <h2>Explanation</h2>
+      <p data-testid="classification">
+        {CATEGORY[a.classification]}
+        {a.confidence !== null && ` · confidence ${(a.confidence * 100).toFixed(0)}% (experimental)`}
+      </p>
+      <p>{a.narrative}</p>
+      {a.evidence.length > 0 && (
+        <ol aria-label="Evidence">
+          {a.evidence.map((e) => (
+            <li key={`${e.source_id}:${e.source_ref}`}>
+              {e.source_id} · {e.source_ref} · available {formatTime(e.available_at)}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

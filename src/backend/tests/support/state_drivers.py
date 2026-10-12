@@ -99,7 +99,53 @@ EPISODES = MachineDriver(
     violation_refused=(psycopg.errors.CheckViolation,),
 )
 
+
+def _new_job(conn: psycopg.Connection, state: str) -> int:
+    """A live explanation job in `state`, reached through the record's procedures."""
+    from tests.support import explain as x
+
+    x.ensure_money(conn)
+    built = x.bound_job(conn)
+    job = built["job"]
+    if state == "deferred":
+        x.transition(conn, job, "deferred", "budget_exhausted")
+    elif state != "queued":
+        x.transition(conn, job, "running")
+        if state == "failed":
+            x.transition(conn, job, "failed")
+        elif state == "done":
+            attempt = x.ok_attempt(conn, job, x.PRICE_REF)
+            x.commit(conn, job, attempt, citations=built["items"][:1])
+    return job
+
+
+def _advance_job(conn: psycopg.Connection, job: int, to_state: str) -> None:
+    """Set the state with every CHECK-bound column consistent, so only the lifecycle can refuse."""
+    conn.execute(
+        "UPDATE explanation_jobs SET state = %(s)s, "
+        "settled_at = CASE WHEN %(s)s IN ('done','failed','deferred') THEN now() END, "
+        "defer_reason = CASE WHEN %(s)s = 'deferred' THEN 'budget_exhausted' END WHERE id = %(j)s",
+        {"s": to_state, "j": job},
+    )
+
+
+def _violate_done_requires_ok(conn: psycopg.Connection) -> None:
+    """A running job with no ok attempt result, moved to done."""
+    job = _new_job(conn, "running")
+    _advance_job(conn, job, "done")
+
+
+JOBS = MachineDriver(
+    new=_new_job,
+    advance=_advance_job,
+    touch_column="prompt_ref",
+    refused=TRANSITION_REFUSED,
+    violators={"done_requires_ok_result": _violate_done_requires_ok},
+    violation_refused=TRANSITION_REFUSED,
+)
+
 DRIVERS: dict[tuple[str, str], MachineDriver] = {
     ("collection_sessions", "state"): SESSIONS,
     ("episodes", "state"): EPISODES,
+    ("explanation_jobs", "state"): JOBS,
 }

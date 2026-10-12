@@ -17,6 +17,57 @@ makes a rule structural (for example `is_ok` ties a response to a *successful* r
 
 ```mermaid
 erDiagram
+    analysts {
+        bigint id PK
+        text analyst_kind
+        text system_key UK
+        text clerk_user_id UK
+        text state
+        boolean is_privileged
+        timestamptz created_at
+        timestamptz activated_at
+    }
+    budget_daily_usage {
+        text budget_ref PK,FK
+        date utc_date PK
+        integer calls_cap
+        integer calls_used
+        timestamptz created_at
+    }
+    budget_ledger {
+        text budget_ref PK,UK
+        text scope UK
+        bigint account_id FK
+        numeric_12,4 cap_cents
+        numeric_12,4 reserved_cents
+        numeric_12,4 spent_cents
+        integer daily_calls_cap
+        text fault_state
+        timestamptz updated_at
+    }
+    budget_reservation_settlements {
+        bigint reservation_id PK,FK
+        numeric_12,4 amount_cents FK
+        bigint job_id FK
+        integer attempt_no FK
+        text disposition
+        numeric_12,4 provider_reported_cents FK
+        numeric_12,4 ledger_charge_cents
+        text note
+        timestamptz settled_at
+    }
+    budget_reservations {
+        bigint id PK,UK
+        bigint job_id FK,UK
+        integer attempt_no FK,UK
+        text system_budget_ref FK
+        text account_budget_ref FK
+        text system_scope FK "generated"
+        text account_scope FK "generated"
+        numeric_12,4 amount_cents FK,UK
+        timestamptz reserved_at
+        timestamptz expires_at
+    }
     canonical_outcomes {
         bigint id PK,UK
         bigint event_id FK,UK
@@ -143,6 +194,142 @@ erDiagram
         timestamptz created_at
         timestamptz retired_at
     }
+    evidence_items {
+        bigint id PK,UK
+        text source_id UK
+        text source_ref UK
+        timestamptz published_at
+        timestamptz first_observed_at
+        timestamptz available_at UK "generated"
+        text title
+        bytea body_sha256
+        text payload_ref
+    }
+    evidence_snapshot_items {
+        bigint snapshot_id PK,FK
+        bigint evidence_item_id PK,FK
+        timestamptz cutoff_at FK
+        timestamptz available_at FK
+    }
+    evidence_snapshots {
+        bigint id PK,UK
+        timestamptz cutoff_at UK
+        timestamptz built_at
+        timestamptz bound_at
+        boolean is_bound UK "generated"
+        integer item_count
+        text query_ref
+    }
+    explanation_attempt_results {
+        bigint job_id PK,FK,UK
+        integer attempt_no PK,FK,UK
+        timestamptz finished_at
+        integer latency_ms
+        text outcome
+        bytea response_sha256 FK
+        boolean is_ok UK "generated"
+        text stop_reason
+        integer input_tokens
+        integer output_tokens
+        integer reasoning_tokens
+        text price_ref FK
+        numeric_12,4 input_cents_per_mtok FK
+        numeric_12,4 output_cents_per_mtok FK
+        integer max_tokens FK
+        numeric_12,4 reserved_cents FK
+        numeric_12,4 provider_reported_cents UK
+        boolean exceeds_bound "generated"
+    }
+    explanation_attempts {
+        bigint job_id PK,FK,UK
+        integer attempt_no PK,UK
+        text stage
+        timestamptz started_at
+        text provider FK
+        text model_id FK
+        text deployment_id
+        text schema_ref
+        text prompt_ref
+        bytea request_sha256
+        text price_ref FK,UK
+        numeric_12,4 input_cents_per_mtok FK,UK
+        numeric_12,4 output_cents_per_mtok FK,UK
+        bytea packet_sha256 FK
+        text tokenizer_ref FK
+        integer input_tokens_counted FK
+        integer input_margin_tokens
+        integer max_tokens UK
+        numeric_12,4 reserved_cents UK
+    }
+    explanation_evidence {
+        bigint job_id PK,FK,UK
+        bigint evidence_snapshot_id FK
+        bigint evidence_item_id PK,FK
+        timestamptz available_at FK
+        timestamptz cutoff_at FK
+        integer cited_ordinal UK
+        text quoted_span
+    }
+    explanation_job_evidence {
+        bigint job_id PK,FK,UK
+        bigint evidence_snapshot_id FK,UK
+        timestamptz cutoff_at FK
+        timestamptz bound_at
+        bytea packet_sha256 FK,UK
+        boolean is_bound FK
+    }
+    explanation_job_transitions {
+        text from_state PK
+        text to_state PK
+    }
+    explanation_jobs {
+        bigint id PK,UK
+        bigint episode_id FK
+        integer episode_revision FK
+        bigint requested_by FK
+        bigint run_id UK
+        timestamptz run_cutoff_at
+        bigint epoch
+        boolean is_live "generated"
+        text state
+        boolean is_done UK "generated"
+        boolean is_terminal "generated"
+        integer retry_count
+        text defer_reason
+        timestamptz cutoff_at UK
+        text system_budget_ref FK
+        text account_budget_ref FK
+        text system_scope FK "generated"
+        text account_scope FK "generated"
+        text prompt_ref
+        text model_ref
+        text schema_ref
+        timestamptz created_at
+        timestamptz settled_at
+    }
+    explanation_request_packets {
+        bytea packet_sha256 PK,UK
+        text payload_ref UK "generated"
+        integer canonical_bytes UK
+        text tokenizer_ref UK
+        integer token_count UK
+        text prompt_ref
+        text schema_ref
+        text model_ref
+        timestamptz counted_at
+    }
+    explanations {
+        bigint job_id PK,FK,UK
+        boolean is_done FK
+        integer attempt_no FK
+        boolean is_ok FK
+        text classification
+        numeric_5,4 confidence
+        text narrative
+        bigint evidence_snapshot_id FK,UK
+        integer citation_count
+        timestamptz committed_at
+    }
     feed_health_events {
         bigint id PK,UK
         bigint venue_id FK,UK
@@ -168,6 +355,22 @@ erDiagram
         integer rejection_window_seconds
         numeric_6,5 rejection_rate
         bigint last_event_id FK
+    }
+    llm_prices {
+        text price_ref PK,UK
+        text provider UK
+        text model_id UK
+        numeric_12,4 input_cents_per_mtok UK
+        numeric_12,4 output_cents_per_mtok UK
+        timestamptz recorded_at
+        text source
+    }
+    llm_response_artifacts {
+        bytea response_sha256 PK
+        text payload_ref UK "generated"
+        integer byte_length
+        integer http_status
+        timestamptz received_at
     }
     market_derivations {
         bigint derivation_id PK,FK,UK
@@ -338,6 +541,13 @@ erDiagram
         text b1_reference
         timestamptz created_at
     }
+    budget_ledger ||--o{ budget_daily_usage : "budget_ref"
+    analysts ||--o{ budget_ledger : "account_id"
+    budget_ledger ||--o{ budget_reservations : "account_budget_ref, account_scope"
+    budget_ledger ||--o{ budget_reservations : "system_budget_ref, system_scope"
+    explanation_attempts ||--o{ budget_reservations : "job_id, attempt_no, amount_cents"
+    budget_reservations ||--o{ budget_reservation_settlements : "reservation_id, amount_cents"
+    explanation_attempt_results ||--o{ budget_reservation_settlements : "job_id, attempt_no, provider_reported_cents"
     events ||--o{ canonical_outcomes : "event_id"
     market_snapshots ||--o{ derived_quotes : "market_snapshot_id, derivation_id, transform_version"
     outcome_quotes ||--o{ derived_quotes : "market_snapshot_id, canonical_outcome_id"
@@ -364,6 +574,33 @@ erDiagram
     detector_scopes ||--o{ episodes : "scope_id"
     detector_scopes ||--o{ episodes : "scope_id, is_live"
     events ||--o{ episodes : "event_id"
+    evidence_items ||--o{ evidence_snapshot_items : "evidence_item_id, available_at"
+    evidence_snapshots ||--o{ evidence_snapshot_items : "snapshot_id, cutoff_at"
+    explanation_attempts ||--o{ explanation_attempt_results : "job_id, attempt_no"
+    explanation_attempts ||--o{ explanation_attempt_results : "job_id, attempt_no, input_cents_per_mtok, output_cents_per_mtok"
+    explanation_attempts ||--o{ explanation_attempt_results : "job_id, attempt_no, max_tokens, reserved_cents"
+    explanation_attempts ||--o{ explanation_attempt_results : "job_id, attempt_no, price_ref"
+    llm_response_artifacts ||--o{ explanation_attempt_results : "response_sha256"
+    explanation_job_evidence ||--o{ explanation_attempts : "job_id, packet_sha256"
+    explanation_jobs ||--o{ explanation_attempts : "job_id"
+    explanation_request_packets ||--o{ explanation_attempts : "packet_sha256, tokenizer_ref, input_tokens_counted"
+    llm_prices ||--o{ explanation_attempts : "price_ref, provider, model_id, input_cents_per_mtok, output_cents_per_mtok"
+    evidence_items ||--o{ explanation_evidence : "evidence_item_id, available_at"
+    evidence_snapshot_items ||--o{ explanation_evidence : "evidence_snapshot_id, evidence_item_id"
+    explanation_jobs ||--o{ explanation_evidence : "job_id, cutoff_at"
+    explanations ||--o{ explanation_evidence : "job_id, evidence_snapshot_id"
+    evidence_snapshots ||--o{ explanation_job_evidence : "evidence_snapshot_id, cutoff_at"
+    evidence_snapshots ||--o{ explanation_job_evidence : "evidence_snapshot_id, is_bound"
+    explanation_jobs ||--o{ explanation_job_evidence : "job_id"
+    explanation_jobs ||--o{ explanation_job_evidence : "job_id, cutoff_at"
+    explanation_request_packets ||--o{ explanation_job_evidence : "packet_sha256"
+    analysts ||--o{ explanation_jobs : "requested_by"
+    budget_ledger ||--o{ explanation_jobs : "account_budget_ref, account_scope"
+    budget_ledger ||--o{ explanation_jobs : "system_budget_ref, system_scope"
+    episode_revisions ||--o{ explanation_jobs : "episode_id, episode_revision"
+    explanation_attempt_results ||--o{ explanations : "job_id, attempt_no, is_ok"
+    explanation_job_evidence ||--o{ explanations : "job_id, evidence_snapshot_id"
+    explanation_jobs ||--o{ explanations : "job_id, is_done"
     collection_sessions ||--o{ feed_health_events : "session_id"
     venues ||--o{ feed_health_events : "venue_id"
     collection_sessions ||--o{ feed_health_state : "session_id"

@@ -1,0 +1,31 @@
+{
+  "dataset": "g5a-dev-fixtures-v1",
+  "held_out": false,
+  "label": "SYNTHETIC development evidence for the G5a provider spike. Not real news; never part of an evaluation dataset.",
+  "items": [
+    {
+      "source_id": "synthetic-newswire",
+      "source_ref": "g5a-dev-001",
+      "title": "Synthetic: central bank statement scheduled",
+      "body": "SYNTHETIC FIXTURE. A central bank announced its policy statement would be released at 14:00 local time. Analysts in the item expect no change, with a minority expecting a 25 basis point cut.",
+      "published_at": "2026-10-01T08:00:00Z",
+      "first_observed_at": "2026-10-01T08:05:00Z"
+    },
+    {
+      "source_id": "synthetic-newswire",
+      "source_ref": "g5a-dev-002",
+      "title": "Synthetic: thin order book on one venue",
+      "body": "SYNTHETIC FIXTURE. One prediction venue showed a top-of-book depth under 200 contracts on the hold outcome for most of the morning, while the other venue showed depth above 5,000.",
+      "published_at": null,
+      "first_observed_at": "2026-10-01T09:30:00Z"
+    },
+    {
+      "source_id": "synthetic-newswire",
+      "source_ref": "g5a-dev-003",
+      "title": "Synthetic: quote not refreshed",
+      "body": "SYNTHETIC FIXTURE. The last quote on the hold outcome at one venue was 40 minutes old at the time of the comparison; the other venue's quote was under one minute old.",
+      "published_at": "2026-10-01T10:00:00Z",
+      "first_observed_at": "2026-10-01T10:00:00Z"
+    }
+  ]
+}

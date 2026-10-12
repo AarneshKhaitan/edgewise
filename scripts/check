@@ -44,7 +44,7 @@ touches() { [ -z "$SCOPE" ] || echo "$SCOPE" | grep -qE "$1"; }
 echo "== host: $(hostname) | $(uname -s) | $(date -u +%Y-%m-%dT%H:%M:%SZ) | git $(git rev-parse --short HEAD)"
 
 # 1. No provider/paid credential in this shell (SEC-07; defence in depth with the meta test).
-if env | grep -Ei '^(ANTHROPIC|OPENAI|EDGEWISE_(LLM|EMAIL))[A-Z_]*(KEY|TOKEN|SECRET)=.+' >/dev/null; then
+if env | grep -Ei '^(ANTHROPIC|OPENAI|GROQ|EDGEWISE_(LLM|EMAIL))[A-Z_]*(KEY|TOKEN|SECRET)=.+' >/dev/null; then
   fail "a provider credential is set in this shell"
 fi
 

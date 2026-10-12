@@ -40,3 +40,28 @@ def database_at(server_url):
 @pytest.fixture(scope="module")
 def head_db(database_at) -> str:
     return database_at("head")
+
+
+@pytest.fixture(scope="session")
+def _head_template(server_url):
+    """One database migrated to head, used only as a CREATE DATABASE template."""
+    name, url = db.create_disposable(server_url)
+    try:
+        db.run_alembic(url, "upgrade", "head")
+        yield name
+    finally:
+        db.drop_disposable(server_url, name)
+
+
+@pytest.fixture
+def fresh_db(server_url, _head_template) -> str:
+    """A pristine head database per test, cloned from the template in a fraction of a migration.
+
+    For tests whose assertions depend on state a module-shared database would carry: the one
+    system budget ledger, a ledger's exact totals, or the analysts table.
+    """
+    name, url = db.clone_disposable(server_url, _head_template)
+    try:
+        yield url
+    finally:
+        db.drop_disposable(server_url, name)

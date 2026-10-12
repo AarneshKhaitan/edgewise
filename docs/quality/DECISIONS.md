@@ -300,9 +300,188 @@ It supplies no basis for B1 venue selection, B11 operating values, B13 cadence/c
 
 ---
 
+## B20 — LLM provider, model and request contract (Wave 4 §4.5)
+
+**Recorded 12 Oct 2026, Aarnesh. Status: APPROVED 13 Oct 2026** (reported by Aarnesh; the approval is to be linked from MR-A's merge request). The controlled cleanup of Build Plan §05/§06/§14/§26 listed below is still pending. Before approval: no model call, secret or
+spend-triggering command is enabled by this record. Supersedes the Anthropic-specific material in Build
+Plan §05, §06, §14 and §26, which remains baselined text and is listed below as controlled cleanup.
+
+| Item | Decision |
+| --- | --- |
+| Provider | **Groq** |
+| Interface | **OpenAI-compatible** API |
+| Base URL | `https://api.groq.com/openai/v1` |
+| Default model | `openai/gpt-oss-120b` |
+| Output | **strict JSON Schema**: `json_schema` with strict mode, all fields required, closed objects (`additionalProperties: false`), nullable fields explicit |
+| Max concurrency | **1** (configured; enforced across workers only from MR-D — see D5) |
+| Max tokens per attempt | **4096** initially |
+| Application daily-call guard | **25** |
+| Initial application spend cap (G5a and demo) | **1000 cents** |
+| Secret | **`GROQ_API_KEY` only** |
+| Enabled | **`false` by default** until D5 is recorded and the local secret exists |
+
+**No provider-hosted tools.** No hosted web search, code execution or browser tooling; **Groq Compound,
+provider-hosted tools and autonomous model agents are out of scope.** EDGEWISE retrieves, time-filters,
+freezes and binds evidence itself; the model receives only the immutable evidence packet and returns
+structured attribution JSON.
+
+The reason is BR-07, not caution. A model that can fetch decides what evidence it may see *after* the
+cutoff has been applied, which breaks temporal integrity, reproducibility (a replay would retrieve
+different pages), provenance (it could cite material absent from the stored snapshot), injection
+resistance, and cost control (calls outside the reservation ledger). The pipeline's tools — retrieval,
+cutoff filtering, evidence binding, citation validation, budget reservation — are deterministic
+application stages, not model-controlled ones.
+
+If model tool-calling is ever needed, the only admissible form is an internal read-only
+`get_bound_evidence(id)` restricted to items already in that job's bound snapshot: no network, no database
+search, no provider call. That would be a **new controlled decision**, not an extension of B20.
+
+**Deterministic validation remains mandatory** even with a guaranteed schema shape: citation ids must be in
+the job's bound snapshot, each cited item's `available_at` must be at or before the job's cutoff, the
+category must be one of the three or `unresolved`, and a supported category must carry the configured
+minimum evidence (VAL-05). A schema constrains shape, not truth.
+
+**Removed from the configuration surface:** `EDGEWISE_LLM_API_KEY` and `EDGEWISE_LLM_EFFORT`, together with
+the thinking-effort, prompt-caching, per-MTok pricing, model-lifecycle and retirement material those
+settings existed to serve. The surface becomes exactly: `EDGEWISE_LLM_PROVIDER`, `EDGEWISE_LLM_URL`,
+`EDGEWISE_LLM_MODEL`, `EDGEWISE_LLM_MAX_CONCURRENCY`, `EDGEWISE_LLM_MAX_TOKENS`,
+`EDGEWISE_LLM_DAILY_CALLS`, `EDGEWISE_ESCALATION_BAND`, `EDGEWISE_BUDGET_CENTS_TOTAL`,
+`EDGEWISE_LLM_ENABLED`, `GROQ_API_KEY`. Secrets stay empty in examples.
+
+**Amendment, 12 Oct 2026 (Wave 4 revision 2.3) — lease authority.** Wave 4 revision 2.2 described a
+session-local `edgewise.worker_id`, compared against the run lease's `owner`, as preventing a stale
+worker from spending. **That is retracted.** `SET edgewise.worker_id` is executable by any session holding
+the application role, so the comparison was a consistency check, not a control. Lease authority is now an
+**unguessable capability**: 256 random bits returned once by a `SECURITY DEFINER` lease-acquisition
+function, stored only as a SHA-256 digest in a column the application role has no `SELECT` on, and
+required by the definer procedures through which every spend and every run-scoped write passes. The
+application role holds no INSERT, UPDATE or DELETE on those tables. This extends the privilege model
+already used for `analysts.is_privileged` (SEC-02, SEC-03) and adds a migration step granting the new
+procedures and revoking the direct writes. The residual exposure — process memory, environment, a log
+that echoed the token, a superuser — is recorded in `WAVE-04-ACCEPTANCE.md` §7.1a rather than implied
+away, and the capability must never be logged or formatted into an error message.
+
+**Amendment, 12 Oct 2026 (Wave 4 revision 2.2).** B20 removed the previous provider's per-MTok pricing,
+which left no data from which to compute an attempt's actual cost from returned token usage. Pricing is
+restored not as a constant but as an **append-only `llm_prices` row** carrying `price_ref`, the two
+per-MTok rates, `recorded_at` and the `source` the figures were read from. An attempt stores the
+`price_ref` it is priced with, and a committed cost must be the figure the stored usage and those stored
+rates derive — enforced by foreign key and CHECK, not by the caller. **A price change is a new
+`price_ref`, never an edit**, so a historical attempt keeps the figures it was actually priced with.
+
+The price key is `(price_ref, provider, model_id, input_cents_per_mtok, output_cents_per_mtok)`, not
+`price_ref` alone, so an attempt cannot name one provider and price from another's row. **`output_tokens`
+means the provider's total billable completion tokens, reasoning included** where Groq bills them that
+way; without that definition `EDGEWISE_LLM_MAX_TOKENS` caps nothing and the reservation is not a bound.
+
+The reservation is a **conservative upper bound**, enforced as a CHECK on the attempt row rather than
+applied by the caller:
+
+```
+reserved_cents = round(((input_tokens_counted + input_margin_tokens) × input_rate
+                      +  max_tokens                                  × output_rate) ÷ 10⁶, 4)
+```
+
+`input_tokens_counted` is the count of the **exact canonical request packet**, tied to that packet's
+digest by a foreign key, and `EDGEWISE_LLM_INPUT_MARGIN_TOKENS` covers residual disagreement with the
+provider's tokenizer. A settlement may never exceed the reservation; a derived cost above it settles as
+`capped` with a note and halts further calls on that budget. **Groq's published rates are not yet recorded**: the figures used in the
+Wave 4 record's arithmetic are placeholders, and the real `llm_prices` row with its source is created
+under D5. Until it exists the bound cannot be computed and `EDGEWISE_LLM_ENABLED` stays `false`.
+
+**D5's second condition is weakened deliberately.** Build Plan §14 and the existing D5 entry assume a
+provider whose workspace cap is a hard control. **No provider-side hard cap is claimed unless Groq offers
+one and the team configures it**, with evidence. Where it is unavailable, the application's transactional
+reservation ledger is the only enforcing control, which raises its importance rather than lowering it.
+
+**G5a** benchmarks this one model on **fixture-based development data with no held-out leakage**. No other
+model is introduced unless a later controlled decision requires a fallback.
+
+**Controlled cleanup, not yet applied:** Build Plan §05's `LLM client` row (`anthropic` SDK), §06's
+configuration list (`EDGEWISE_LLM_API_KEY`), §14's model-configuration block (`claude-sonnet-5-5`, effort,
+cache rates, per-MTok pricing, retirement date) and §26's verification note. These are baselined and are
+amended through review, following the B2 cadence-wording precedent. Until then this record governs and the
+divergence is recorded rather than silent.
+
+Affected artefacts: Build Plan §05/§06/§14/§25/§26, `src/backend/.env.example`, `requirements.lock` and
+the `explain` extra, `docs/testing/WAVE-04-ACCEPTANCE.md` §4.5–§4.7, D5.
+
+---
+
+## B19 — Read-contract re-expansion for explanations (Wave 4 §8)
+
+**Raised 13 Oct 2026, Aarnesh. Status: APPROVED 13 Oct 2026** (reported by Aarnesh; the approval is
+linked from MR-A's merge request). Implemented in MR-A. B18 narrowed `ExplanationState` to `not_requested` and typed `attribution` as
+literal `null`, which was right while nothing produced explanations; MR-A produces them, so both are
+re-expanded through change control rather than populated silently.
+
+| Field | Before | MR-A |
+| --- | --- | --- |
+| `ExplanationState` | `[not_requested]` | `[not_requested, queued, running, done, failed, deferred]` |
+| `attribution` | `null` | `ExplanationAttribution` or `null`: `classification`, `confidence` (null exactly when unresolved), `narrative`, `evidence[]` of `source_id`, `source_ref`, `available_at` |
+| `Classification` | — | `[information_driven, liquidity_driven, stale_pricing, unresolved]` |
+
+`deferred` and `failed` are operational states and never carry a result; `unresolved` is a committed
+result, not a fourth causal category (FR-16). The evidence list is read from the persisted citations,
+never from model output (A-33). OpenAPI, fixtures, `scripts/check_contract.py`, both readers, the
+frontend types and the report and feed rendering moved in one MR (D-1). The pre-existing `Attribution`
+and `EvidenceItem` schemas used by the dataset routes are unchanged; no `501` route was implemented.
+
+## B10 — The FR-16 pipeline interpretation (Wave 4 §3.2; criterion B10-1)
+
+**Recorded 13 Oct 2026, Aarnesh. Status: design APPROVED 13 Oct 2026** (reported by Aarnesh), **not
+implemented.** Owners Aarnesh and Aditi. Approval does not license a compliance claim: until the approved
+design is implemented and evidenced, **no FR-16 "multi-agent" compliance is claimed** anywhere — code,
+tests, requirement levels, reports, dashboard strings or demo narrative — and FR-16 stays
+`foundation`. Criterion B10-2 is a lint over the code, frontend and test names.
+
+What MR-A builds is a **single-model, deterministic-stage pipeline**: retrieve evidence → apply the
+cutoff → freeze and bind the snapshot → one strict-schema model call on the bound packet →
+deterministic validation of citations and claims → commit or bounded retry. The stages are application
+code, not agents, and one provider with one model is not an adjudication panel (B20).
+
+The design to be decided under B10:
+
+| Element | Proposal |
+| --- | --- |
+| Stages | the deterministic stages above, plus an optional second, independent assessment of the same bound packet |
+| Adjudication condition | the first assessment's confidence falls inside `EDGEWISE_ESCALATION_BAND`, or two assessments disagree on the category |
+| Adjudicator | a further model call on the same bound packet and both assessments, under the same budget ledger and the same no-tools rule |
+| What "multi-agent" would mean | two or more independently prompted assessments of one frozen packet with a recorded adjudication rule — never a model with tools, never retrieval after the cutoff |
+
+None of this is implemented: `EDGEWISE_ESCALATION_BAND` is reserved and unused, and the second
+assessment and adjudicator do not exist.
+
+---
+
 ## D5 — Paid resources: account, caps and keys
 
-**Open. Required before G5a, which is the first thing in this project that spends money.** Owners: Kelvin and Aditi.
+**13 Oct 2026 — the explanation-model part of D5 is APPROVED** (reported by Aarnesh on 13 Oct 2026;
+the approval itself is to be linked from MR-A's merge request). The email-provider and hosting parts
+below remain **open**. Owners: Kelvin and Aditi.
+
+| Item | Decision |
+| --- | --- |
+| Account | Groq, on the **free tier**: no payment method and no billing, so no money can be spent |
+| Provider limits for `openai/gpt-oss-120b` (as stated by the team) | **30 requests/minute, 1,000 requests/day, 8,000 tokens/minute, 200,000 tokens/day** |
+| Provider-side hard cap | not applicable: the free tier is unbilled; the limits above are enforced by the provider |
+| Application guard | the B20 reservation ledger, unchanged, as a **usage** guard: `EDGEWISE_BUDGET_CENTS_TOTAL=1000` notional cents, `EDGEWISE_LLM_DAILY_CALLS=25`, both enforced in the database. Concurrency 1 is **configured, not yet enforced across workers**: MR-A is serial by construction (G5a, one process, one call at a time); MR-D enforces one in-flight explanation when it adds the automatic worker |
+| Price row | **notional**, at Groq's published paid rate, because the schema requires a positive bound: `input 15`, `output 60` cents per million tokens, source `https://console.groq.com/docs/model/openai/gpt-oss-120b`, read 13 Oct 2026. The record's 15/75 were placeholders; 60 is the published output rate |
+| Key | `GROQ_API_KEY`, only in the ignored local `src/backend/.env`; never in CI, a log, a report or the repository |
+| G5a | `python -m app.explain.g5a --execute …`: at most 3 episode revisions, 12 calls, one call every 65 s, synthetic development evidence marked not held out, figures-only report |
+
+**How the free-tier limits sit against the configuration.** 25 calls a day is well inside 1,000; one
+call at a time is inside 30 a minute. The binding limits are tokens: a request of up to ~3,900 input
+tokens plus 4,096 output tokens fits 8,000 a minute only at about one call per minute, which is why G5a
+paces at 65 s; and 25 full-size calls (~8,000 tokens each) would reach 200,000 a day. A limit the
+provider enforces surfaces as an HTTP 429, which the pipeline records as `provider_error` and retries
+within its bound — an operational outcome, never a result and never a cost. Lowering
+`EDGEWISE_LLM_MAX_TOKENS` is the lever if that proves noisy.
+
+**Moving to a paid tier later** is a data change, not a code change: record a new `llm_prices` row
+(the rates become real) and set a provider-side cap with evidence, as conditions 1–2 below require.
+
+**History — the paid-provider plan, before the free tier was chosen:**
 
 **Yes, an Anthropic API key is needed** — by **Phase 9** (UC7, the explanation pipeline), first used at **G5a**, the configuration spike. Nothing before that can consume one: there is no `anthropic` dependency, no prompt and no call site, so a key issued today would sit unused on six machines with no cap behind it. That is the whole of D-02.
 

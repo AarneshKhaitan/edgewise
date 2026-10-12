@@ -64,6 +64,25 @@ TABLES = {
     "detector_scope_finalizations",
     "feed_health_events",
     "feed_health_state",
+    # Wave 4 MR-A (WAVE-04-ACCEPTANCE §17)
+    "analysts",
+    "llm_prices",
+    "explanation_request_packets",
+    "llm_response_artifacts",
+    "budget_ledger",
+    "budget_daily_usage",
+    "evidence_items",
+    "evidence_snapshots",
+    "evidence_snapshot_items",
+    "explanation_job_transitions",
+    "explanation_jobs",
+    "explanation_job_evidence",
+    "explanation_attempts",
+    "explanation_attempt_results",
+    "budget_reservations",
+    "budget_reservation_settlements",
+    "explanations",
+    "explanation_evidence",
     "alembic_version",
 }
 
@@ -79,6 +98,8 @@ def _live() -> LiveSchema:
             "episodes",
             "episode_revisions",
             "feed_health_events",
+            "analysts",
+            "budget_ledger",
         },
     )
     for table in GUARDED:
@@ -209,10 +230,12 @@ DB_STATES = {
         "failed",
     },
     ("episodes", "state"): {"open", "closed"},
+    ("explanation_jobs", "state"): {"queued", "running", "done", "failed", "deferred"},
 }
 VIOLATORS = {
     "sealed_requires_every_ok_response": object(),
     "closed_requires_close_fields": object(),
+    "done_requires_ok_result": object(),
 }
 
 

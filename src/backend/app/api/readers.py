@@ -36,7 +36,8 @@ class DiscrepancyItem(TypedDict):
     observed_at: str
     screening_label: Literal["experimental"]
     threshold_ref: str
-    explanation_state: Literal["not_requested"]
+    # B19 (WAVE-04-ACCEPTANCE §8): the live explanation job's operational state
+    explanation_state: Literal["not_requested", "queued", "running", "done", "failed", "deferred"]
     episode_id: str
     episode_revision: int
     episode_state: Literal["open", "closed"]

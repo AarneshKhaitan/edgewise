@@ -98,10 +98,7 @@ METADATA_REF = "#/components/schemas/ResponseMetadata"
 
 def operations(spec):
     return {
-        (m, p): op
-        for p, item in spec["paths"].items()
-        for m, op in item.items()
-        if m in METHODS
+        (m, p): op for p, item in spec["paths"].items() for m, op in item.items() if m in METHODS
     }
 
 
@@ -116,9 +113,7 @@ def reaches(spec, node, target, seen=None):
             if ref in seen or not ref.startswith("#/components/schemas/"):
                 return False
             seen.add(ref)
-            return reaches(
-                spec, spec["components"]["schemas"][ref.rsplit("/", 1)[1]], target, seen
-            )
+            return reaches(spec, spec["components"]["schemas"][ref.rsplit("/", 1)[1]], target, seen)
         return any(reaches(spec, v, target, seen) for v in node.values())
     if isinstance(node, list):
         return any(reaches(spec, v, target, seen) for v in node)
@@ -139,17 +134,13 @@ def check_inventory(spec, errors):
     ops = operations(spec)
     got = set(ops)
     errors += [
-        f"A0-0 missing operation: {m.upper()} {p}"
-        for m, p in sorted(EXPECTED_OPERATIONS - got)
+        f"A0-0 missing operation: {m.upper()} {p}" for m, p in sorted(EXPECTED_OPERATIONS - got)
     ]
     errors += [
-        f"A0-0 unexpected operation: {m.upper()} {p}"
-        for m, p in sorted(got - EXPECTED_OPERATIONS)
+        f"A0-0 unexpected operation: {m.upper()} {p}" for m, p in sorted(got - EXPECTED_OPERATIONS)
     ]
     if len(spec["paths"]) != EXPECTED_PATH_COUNT:
-        errors.append(
-            f"A0-0 expected {EXPECTED_PATH_COUNT} paths, found {len(spec['paths'])}"
-        )
+        errors.append(f"A0-0 expected {EXPECTED_PATH_COUNT} paths, found {len(spec['paths'])}")
     return ops
 
 
@@ -186,9 +177,7 @@ def check_metadata(spec, ops, errors):
         return
     fields = set(schemas["ResponseMetadata"]["properties"])
     for name, schema in schemas.items():
-        if name != "ResponseMetadata" and "config_version" in schema.get(
-            "properties", {}
-        ):
+        if name != "ResponseMetadata" and "config_version" in schema.get("properties", {}):
             errors.append(
                 f"A0-5 {name} redefines ResponseMetadata fields instead of referencing it"
             )
@@ -261,8 +250,7 @@ def check_errors(spec, ops, errors, fixture_codes):
         if status not in documented:
             errors.append(f"A0-7 no operation documents {status}")
     errors += [
-        f"A0-7 no fixture carries error code {c}"
-        for c in sorted(ERROR_CODES - fixture_codes)
+        f"A0-7 no fixture carries error code {c}" for c in sorted(ERROR_CODES - fixture_codes)
     ]
 
 
@@ -285,13 +273,53 @@ def check_wave2_discrepancy_contract(spec, errors):
             != "#/components/schemas/ExplanationState"
         ):
             errors.append(f"B15 {name}.explanation_state must use ExplanationState")
-    if schemas.get("ExplanationState", {}).get("enum") != ["not_requested"]:
-        errors.append("B15 ExplanationState must contain only not_requested")
-    attribution = (
-        schemas.get("DiscrepancyDetail", {}).get("properties", {}).get("attribution", {})
-    )
-    if attribution.get("type") != "null":
-        errors.append("B15 DiscrepancyDetail.attribution must be null until explanations are in scope")
+    # B19 (WAVE-04-ACCEPTANCE §8) re-expands what B15/B18 narrowed, through change control.
+    if schemas.get("ExplanationState", {}).get("enum") != B19_STATES:
+        errors.append(f"B19 ExplanationState must be exactly {B19_STATES}")
+    if schemas.get("Classification", {}).get("enum") != B19_CLASSIFICATIONS:
+        errors.append(f"B19 Classification must be exactly {B19_CLASSIFICATIONS}")
+    attribution = schemas.get("DiscrepancyDetail", {}).get("properties", {}).get("attribution", {})
+    if attribution.get("anyOf") != [
+        {"$ref": "#/components/schemas/ExplanationAttribution"},
+        {"type": "null"},
+    ]:
+        errors.append("B19 DiscrepancyDetail.attribution must be ExplanationAttribution or null")
+    explained = schemas.get("ExplanationAttribution", {})
+    if set(explained.get("required", [])) != {
+        "classification",
+        "confidence",
+        "narrative",
+        "evidence",
+    }:
+        errors.append(
+            "B19 ExplanationAttribution must require classification, confidence, narrative, evidence"
+        )
+    if set(schemas.get("CitedEvidence", {}).get("required", [])) != {
+        "source_id",
+        "source_ref",
+        "available_at",
+    }:
+        errors.append("B19 CitedEvidence must require source_id, source_ref, available_at")
+
+
+B19_STATES = ["not_requested", "queued", "running", "done", "failed", "deferred"]
+B19_CLASSIFICATIONS = ["information_driven", "liquidity_driven", "stale_pricing", "unresolved"]
+
+
+def check_explanation_fixture(name, item, errors):
+    """B19: attribution exists exactly when the job is done, and its result rules hold."""
+    state = item.get("explanation_state")
+    attribution = item.get("attribution")
+    if (state == "done") != (attribution is not None):
+        errors.append(
+            f"B19 {name}: attribution must be present exactly when explanation_state is done"
+        )
+    if attribution is not None:
+        unresolved = attribution["classification"] == "unresolved"
+        if unresolved != (attribution["confidence"] is None):
+            errors.append(f"B19 {name}: confidence is null exactly when unresolved")
+        if not unresolved and not attribution["evidence"]:
+            errors.append(f"B19 {name}: a supported classification cites evidence (VAL-05)")
 
 
 B18_FIELDS = {
@@ -321,7 +349,9 @@ def check_wave3_episode_contract(spec, errors):
             actual = props.get(field, {})
             for key, value in expected.items():
                 if actual.get(key) != value:
-                    errors.append(f"B18 {name}.{field}.{key} is {actual.get(key)!r}, expected {value!r}")
+                    errors.append(
+                        f"B18 {name}.{field}.{key} is {actual.get(key)!r}, expected {value!r}"
+                    )
 
 
 def check_episode_fixture(name, item, errors, *, live_only):
@@ -350,12 +380,8 @@ def main() -> int:
 
     listed = {entry["file"] for entry in spec["x-fixtures"]}
     on_disk = {p.name for p in (API / "fixtures").glob("*.json")}
-    errors += [
-        f"fixture not listed in x-fixtures: {n}" for n in sorted(on_disk - listed)
-    ]
-    errors += [
-        f"x-fixtures lists a missing file: {n}" for n in sorted(listed - on_disk)
-    ]
+    errors += [f"fixture not listed in x-fixtures: {n}" for n in sorted(on_disk - listed)]
+    errors += [f"x-fixtures lists a missing file: {n}" for n in sorted(listed - on_disk)]
 
     covered: set[str] = set()
     fixture_codes: set[str] = set()
@@ -368,32 +394,22 @@ def main() -> int:
             "$ref": f"#/components/schemas/{entry['schema']}",
             "components": spec["components"],
         }
-        for err in Draft202012Validator(
-            schema, format_checker=FormatChecker()
-        ).iter_errors(data):
+        for err in Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(data):
             errors.append(f"A0-2 {entry['file']}: {err.message}")
         covered.update(entry["states"])
         if entry["schema"] == "DiscrepancyPage":
             for item in data.get("items", []):
-                if item.get("explanation_state") != "not_requested":
-                    errors.append(f"B15 {entry['file']} fabricates explanation_state")
-                if (
-                    item.get("screening_label") != "experimental"
-                    or not item.get("threshold_ref")
-                ):
+                if item.get("screening_label") != "experimental" or not item.get("threshold_ref"):
                     errors.append(f"B15 {entry['file']} omits screening provenance")
                 check_episode_fixture(entry["file"], item, errors, live_only=True)
         if entry["schema"] == "DiscrepancyDetail":
-            if data.get("explanation_state") != "not_requested" or data.get("attribution") is not None:
-                errors.append(f"B15 {entry['file']} fabricates explanation output")
+            check_explanation_fixture(entry["file"], data, errors)
             check_episode_fixture(entry["file"], data, errors, live_only=False)
         if entry["schema"] == "Error":
             code = data["error"]["code"]
             fixture_codes.add(code)
             if f"code_{code}" not in entry["states"]:
-                errors.append(
-                    f"A0-7 {entry['file']} carries {code} but is not tagged code_{code}"
-                )
+                errors.append(f"A0-7 {entry['file']} carries {code} but is not tagged code_{code}")
     check_errors(spec, ops, errors, fixture_codes)
 
     errors += [

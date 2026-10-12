@@ -1,0 +1,107 @@
+{
+  "metadata": {
+    "generated_at": "2026-10-09T09:00:00.000000Z",
+    "config_version": "cfg-1",
+    "derivation_version": null,
+    "identity_version": null,
+    "detector_version": null,
+    "run_id": null,
+    "manifest_ref": null
+  },
+  "items": [
+    {
+      "id": "d-2101",
+      "event": "Synthetic FC v Example United",
+      "outcome": "Synthetic FC to win",
+      "venues": [
+        {
+          "venue": "venue-a",
+          "price": 0.62,
+          "observed_at": "2026-10-08T14:20:55.000000Z",
+          "freshness_seconds": 14
+        },
+        {
+          "venue": "venue-b",
+          "price": 0.55,
+          "observed_at": "2026-10-08T14:20:58.000000Z",
+          "freshness_seconds": 11
+        }
+      ],
+      "divergence": 0.07,
+      "observed_at": "2026-10-08T14:20:58.000000Z",
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "queued",
+      "episode_id": "e-11",
+      "episode_revision": 1,
+      "episode_state": "open",
+      "episode_close_reason": null,
+      "episode_opened_at": "2026-10-08T14:20:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
+    },
+    {
+      "id": "d-2102",
+      "event": "Synthetic FC v Example United",
+      "outcome": "Synthetic FC to win",
+      "venues": [
+        {
+          "venue": "venue-a",
+          "price": 0.62,
+          "observed_at": "2026-10-08T14:20:55.000000Z",
+          "freshness_seconds": 14
+        },
+        {
+          "venue": "venue-b",
+          "price": 0.55,
+          "observed_at": "2026-10-08T14:20:58.000000Z",
+          "freshness_seconds": 11
+        }
+      ],
+      "divergence": 0.07,
+      "observed_at": "2026-10-08T14:20:58.000000Z",
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "running",
+      "episode_id": "e-11",
+      "episode_revision": 1,
+      "episode_state": "open",
+      "episode_close_reason": null,
+      "episode_opened_at": "2026-10-08T14:20:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
+    },
+    {
+      "id": "d-2103",
+      "event": "Synthetic FC v Example United",
+      "outcome": "Synthetic FC to win",
+      "venues": [
+        {
+          "venue": "venue-a",
+          "price": 0.62,
+          "observed_at": "2026-10-08T14:20:55.000000Z",
+          "freshness_seconds": 14
+        },
+        {
+          "venue": "venue-b",
+          "price": 0.55,
+          "observed_at": "2026-10-08T14:20:58.000000Z",
+          "freshness_seconds": 11
+        }
+      ],
+      "divergence": 0.07,
+      "observed_at": "2026-10-08T14:20:58.000000Z",
+      "screening_label": "experimental",
+      "threshold_ref": "synthetic-wave2-v1",
+      "explanation_state": "failed",
+      "episode_id": "e-11",
+      "episode_revision": 1,
+      "episode_state": "open",
+      "episode_close_reason": null,
+      "episode_opened_at": "2026-10-08T14:20:28.000000Z",
+      "revision_count": 1,
+      "mode": "live"
+    }
+  ],
+  "next_cursor": "Y18xMDA2"
+}

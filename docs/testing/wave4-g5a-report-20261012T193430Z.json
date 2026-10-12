@@ -1,0 +1,94 @@
+{
+  "report_type": "G5a bounded structured-output spike",
+  "screening_label": "experimental",
+  "started_at": "2026-10-12T19:34:36.429196+00:00",
+  "finished_at": "2026-10-12T19:35:44.125519+00:00",
+  "provider": "groq",
+  "model": "openai/gpt-oss-120b",
+  "max_tokens": 4096,
+  "evidence_dataset": "g5a-dev-fixtures-v1",
+  "held_out": false,
+  "price": {
+    "price_ref": "groq-gpt-oss-120b-2026-10-13",
+    "input_cents_per_mtok": "15.0000",
+    "output_cents_per_mtok": "60.0000",
+    "source": "https://console.groq.com/docs/model/openai/gpt-oss-120b (published paid rate, read 13 Oct 2026; NOTIONAL on the free tier, which is unbilled)"
+  },
+  "provider_calls": 2,
+  "call_cap": 12,
+  "cases": [
+    {
+      "job_id": 1,
+      "episode_id": 1,
+      "episode_revision": 1,
+      "state": "done",
+      "defer_reason": null,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "ok",
+          "http_status": 200,
+          "latency_ms": 3046,
+          "input_tokens": 700,
+          "output_tokens": 674,
+          "reasoning_tokens": 588,
+          "reserved_cents": "0.2876",
+          "provider_reported_cents": "0.0509",
+          "exceeds_bound": false,
+          "stop_reason": "stop"
+        }
+      ],
+      "explanation": {
+        "classification": "stale_pricing",
+        "confidence": "0.9000",
+        "citation_count": 1
+      }
+    },
+    {
+      "job_id": 2,
+      "episode_id": 2,
+      "episode_revision": 1,
+      "state": "done",
+      "defer_reason": null,
+      "attempts": [
+        {
+          "attempt": 1,
+          "outcome": "ok",
+          "http_status": 200,
+          "latency_ms": 2093,
+          "input_tokens": 700,
+          "output_tokens": 702,
+          "reasoning_tokens": 578,
+          "reserved_cents": "0.2876",
+          "provider_reported_cents": "0.0526",
+          "exceeds_bound": false,
+          "stop_reason": "stop"
+        }
+      ],
+      "explanation": {
+        "classification": "stale_pricing",
+        "confidence": "0.9000",
+        "citation_count": 1
+      }
+    }
+  ],
+  "ledgers": {
+    "account:system": {
+      "reserved_cents": "0.0000",
+      "spent_cents": "0.1035",
+      "cap_cents": "1000.0000",
+      "fault_state": "none"
+    },
+    "system": {
+      "reserved_cents": "0.0000",
+      "spent_cents": "0.1035",
+      "cap_cents": "1000.0000",
+      "fault_state": "none"
+    }
+  },
+  "notes": [
+    "Figures only: no response body, evidence text or credential is in this report.",
+    "Retained request and response bytes are in the local content-addressed store.",
+    "Experimental screening; no accuracy or calibration is claimed (B7, B8)."
+  ]
+}
