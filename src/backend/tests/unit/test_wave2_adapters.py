@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from app.ingest.derivation import parse_retained_response
 from app.ingest.fixture_recorder import read_fixture, write_fixture
 from app.ingest.protocol import AdapterContext, RawResponse, RequestSpec
 from app.ingest.synthetic_adapters import (
@@ -86,6 +87,67 @@ def test_retained_multi_market_fixture_parses_all_markets_and_outcomes(adapter):
     assert all(market.provider_event_key for market in markets)
     expected_counts = [3, 2] if isinstance(adapter, SyntheticAlphaAdapter) else [2, 2]
     assert [len(market.outcomes) for market in markets] == expected_counts
+
+
+def test_repeatable_derivation_parser_enumerates_every_market_without_mutating_body(adapter):
+    bulk = next(
+        item
+        for item in adapter.request_plan(AdapterContext("football", "cup"))
+        if item.kind == "bulk_quotes"
+    )
+    body = _bulk_fixture(adapter)
+    response = _response(bulk, body)
+    parsed = parse_retained_response(adapter, bulk, response)
+    repeated = parse_retained_response(adapter, bulk, response)
+
+    expected = tuple(m.provider_market_key for m in adapter.parse_response(bulk, response))
+    assert parsed.status == repeated.status == "derived"
+    assert parsed.exclusion_reason is repeated.exclusion_reason is None
+    assert tuple(m.provider_market_key for m in parsed.markets) == expected
+    assert tuple(m.provider_market_key for m in repeated.markets) == expected
+    assert response.body == body
+
+
+def test_repeatable_derivation_parser_records_empty_and_malformed_responses(adapter):
+    bulk = next(
+        item
+        for item in adapter.request_plan(AdapterContext("football", "cup"))
+        if item.kind == "bulk_quotes"
+    )
+    empty = parse_retained_response(
+        adapter, bulk, _response(bulk, b'{"event_key":"e","markets":[]}')
+    )
+    malformed = parse_retained_response(adapter, bulk, _response(bulk, b"not-json"))
+    assert (empty.status, empty.exclusion_reason, empty.markets) == (
+        "excluded",
+        "no_markets_in_payload",
+        (),
+    )
+    assert (malformed.status, malformed.exclusion_reason, malformed.markets) == (
+        "excluded",
+        "malformed_payload",
+        (),
+    )
+
+
+def test_provider_market_timestamp_is_timezone_checked_and_preserved():
+    adapter = SyntheticAlphaAdapter()
+    request = next(
+        item
+        for item in adapter.request_plan(AdapterContext("football", "cup"))
+        if item.kind == "bulk_quotes"
+    )
+    body = (
+        b'{"event_key":"e","markets":[{"key":"winner","name":"Winner",'
+        b'"provider_ts":"2026-10-10T10:00:00+02:00","outcomes":'
+        b'[{"key":"home","name":"Home","price":"1.72"}]}]}'
+    )
+    parsed = adapter.parse_response(request, _response(request, body))
+    assert parsed[0].provider_ts == datetime.fromisoformat("2026-10-10T10:00:00+02:00")
+
+    malformed = body.replace(b"+02:00", b"")
+    with pytest.raises(FixtureAdapterError, match="timezone"):
+        adapter.parse_response(request, _response(request, malformed))
 
 
 def test_parser_rejects_non_decimal_or_invalid_odds(adapter):

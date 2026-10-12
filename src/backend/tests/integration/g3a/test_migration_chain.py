@@ -15,6 +15,8 @@ CHAIN = [
     "0005_privilege_separation",
     "0006_venues_and_seed",
     "0007_mapping_layer",
+    "0008_derivation_layer",
+    "0009_derivation_guards",
 ]
 APP_TABLES = {
     "collection_sessions",
@@ -27,6 +29,15 @@ APP_TABLES = {
     "canonical_outcomes",
     "provider_markets",
     "venue_outcome_map",
+    "session_derivations",
+    "response_derivations",
+    "response_markets",
+    "market_derivations",
+    "market_snapshots",
+    "venue_observations",
+    "outcome_quotes",
+    "derived_quotes",
+    "quote_confirmations",
 }
 
 
@@ -65,7 +76,7 @@ def test_full_round_trip_twice_leaves_nothing_behind(database_at):
 
 
 def test_every_step_reverses_on_its_own(database_at):
-    """Four revisions rather than one so each reverts independently (the agreed split points)."""
+    """Every revision reverses independently, preserving the agreed implementation boundaries."""
     url = database_at("head")
     for revision in reversed(CHAIN[1:]):
         before = _objects(url)
@@ -83,6 +94,21 @@ def test_schema_at_0005_is_the_0004_schema_plus_grants_only(database_at):
         "alembic_version",
         *(
             APP_TABLES
-            - {"venues", "events", "canonical_outcomes", "provider_markets", "venue_outcome_map"}
+            - {
+                "venues",
+                "events",
+                "canonical_outcomes",
+                "provider_markets",
+                "venue_outcome_map",
+                "session_derivations",
+                "response_derivations",
+                "response_markets",
+                "market_derivations",
+                "market_snapshots",
+                "venue_observations",
+                "outcome_quotes",
+                "derived_quotes",
+                "quote_confirmations",
+            }
         ),
     }
