@@ -15,6 +15,13 @@ def test_development_defaults(monkeypatch):
     assert s.git_sha == "unknown"
 
 
+def test_provider_key_setting_is_redacted_by_secret_type():
+    secret = "provider-key-must-not-print"
+    settings = Settings(_env_file=None, odds_api_key=secret)
+    assert settings.odds_api_key.get_secret_value() == secret
+    assert secret not in repr(settings)
+
+
 def test_fails_fast_outside_development_when_required_missing(monkeypatch):
     monkeypatch.setenv("EDGEWISE_ENVIRONMENT", "production")
     monkeypatch.delenv("EDGEWISE_DATABASE_URL", raising=False)

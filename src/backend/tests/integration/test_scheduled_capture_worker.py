@@ -1,11 +1,13 @@
 """Scheduled worker tests use only an in-memory fake transport and synthetic adapters."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from app.ingest.capture_config import parse_capture_config
 from app.ingest.capture_worker import VenueRuntime, run_scheduled_session
+from app.ingest.live_capture import run_concurrent_live_session
 from app.ingest.payload_store import PayloadStore
 from app.ingest.protocol import AdapterContext, RawResponse
 from app.ingest.synthetic_adapters import SyntheticAlphaAdapter, SyntheticBetaAdapter
@@ -55,6 +57,7 @@ def _config(adapters, *, attempt_ceiling, max_retries=0):
     return parse_capture_config(
         {
             "live_enabled": True,
+            "active_session_id": 1,
             "gate_references": {
                 "G1": "synthetic-test-only",
                 "B1": "synthetic-test-only",
@@ -214,3 +217,44 @@ def test_rate_limit_retry_is_a_new_attempt_and_remains_within_session_budget(dat
             (session_id,),
         ).fetchone() == (5, 5, 4, 1, 0)
         assert len(transport.calls) == 5
+
+
+def test_concurrent_live_loops_isolate_provider_failure_and_seal(database_at, tmp_path):
+    url = database_at("head")
+    adapters = [SyntheticAlphaAdapter(), SyntheticBetaAdapter()]
+    config = _config(adapters, attempt_ceiling=8)
+    transport = FixtureTransport(failing_provider="alpha.synthetic.invalid")
+    now = datetime.now(UTC)
+    with connect(url, autocommit=True) as conn:
+        session_id = rows.new_session(conn, "planned")
+        conn.execute(
+            "UPDATE collection_sessions SET planned_start=%s, planned_end=%s WHERE id=%s",
+            (now - timedelta(seconds=1), now + timedelta(seconds=10), session_id),
+        )
+        runtimes = [
+            _seed_runtime(conn, adapter, schedule)
+            for adapter, schedule in zip(adapters, config.schedules, strict=True)
+        ]
+    live_config = replace(config, active_session_id=session_id)
+    run_concurrent_live_session(
+        url,
+        PayloadStore(tmp_path / "concurrent-live"),
+        config=live_config,
+        runtimes=runtimes,
+        transport=transport,
+        environ={schedule.credential_env: "synthetic-test-token" for schedule in config.schedules},
+    )
+    with connect(url, autocommit=True) as conn:
+        rows_by_venue = conn.execute(
+            "SELECT v.slug, c.attempts, c.responses, c.failed_results "
+            "FROM venue_capture_counts c JOIN venues v ON v.id=c.venue_id "
+            "WHERE c.session_id=%s ORDER BY v.slug",
+            (session_id,),
+        ).fetchall()
+        assert conn.execute(
+            "SELECT state, drain_outcome FROM collection_sessions WHERE id=%s", (session_id,)
+        ).fetchone() == ("sealed", "complete")
+        assert rows_by_venue == [
+            (adapters[0].venue_slug, 4, 0, 4),
+            (adapters[1].venue_slug, 4, 4, 0),
+        ]

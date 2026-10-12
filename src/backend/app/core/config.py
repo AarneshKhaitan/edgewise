@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -19,6 +20,7 @@ class Settings(BaseSettings):
     git_sha: str = "unknown"
     cors_origins: str = ""  # comma-separated
     blob_uri: str | None = None  # content-addressed store for raw provider payloads
+    odds_api_key: SecretStr | None = None
 
     # Authentication boundary (Wave 1 record 2.4). Fail-closed by default: with no verifier
     # configured a protected route answers 501, never 200. `disabled` serves the routes
