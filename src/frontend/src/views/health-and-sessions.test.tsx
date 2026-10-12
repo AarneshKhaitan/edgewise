@@ -10,7 +10,7 @@ import { fail, mockApi, ok, renderAt } from "../test/harness";
 describe("feed health (UC10)", () => {
   it("shows each venue's state, and a venue with no data as no data (BR-05)", async () => {
     mockApi({ "/api/feeds/health": ok(feeds) });
-    renderAt("/health");
+    renderAt("/feed-health");
     const rows = await screen.findAllByTestId("venue");
     expect(rows.map((r) => r.getAttribute("data-state"))).toEqual(["up", "down", "unknown"]);
     const unknown = rows[2];
@@ -20,7 +20,7 @@ describe("feed health (UC10)", () => {
 
   it("never renders an unavailable figure as zero (D-3)", async () => {
     mockApi({ "/api/feeds/health": ok(feeds) });
-    renderAt("/health");
+    renderAt("/feed-health");
     const unknown = (await screen.findAllByTestId("venue"))[2];
     const cells = within(unknown).getAllByRole("cell");
     expect(cells[1]).toHaveTextContent("Unavailable"); // last success
@@ -32,25 +32,25 @@ describe("feed health (UC10)", () => {
     const data: FeedsHealth = structuredClone(feeds) as FeedsHealth;
     data.venues[0].rejection_rate = 0;
     mockApi({ "/api/feeds/health": ok(data) });
-    renderAt("/health");
+    renderAt("/feed-health");
     expect((await screen.findAllByTestId("venue"))[0]).toHaveTextContent("0.0%");
   });
 
   it("renders the API's own liveness alongside", async () => {
     mockApi({ "/api/feeds/health": ok(feeds) });
-    renderAt("/health");
+    renderAt("/feed-health");
     expect(await screen.findByText("All systems operational")).toBeInTheDocument();
   });
 
   it("renders an empty venue list as a state", async () => {
     mockApi({ "/api/feeds/health": ok({ ...feeds, venues: [] }) });
-    renderAt("/health");
+    renderAt("/feed-health");
     expect(await screen.findByTestId("empty")).toHaveTextContent("No venues are configured yet");
   });
 
   it("renders a failing dependency as an error state", async () => {
     mockApi({ "/api/feeds/health": fail(503) });
-    renderAt("/health");
+    renderAt("/feed-health");
     expect(await screen.findByRole("alert")).toHaveTextContent("A service is unavailable");
   });
 });
@@ -110,19 +110,19 @@ describe("sessions", () => {
 describe("demonstration label scope (BR-08)", () => {
   it("keeps the label on fixture-backed feed health even when live data is enabled", async () => {
     const { showsDemoBanner } = await import("../Layout");
-    expect(showsDemoBanner("/health", false)).toBe(true);
+    expect(showsDemoBanner("/feed-health", false)).toBe(true);
     expect(showsDemoBanner("/", false)).toBe(false);
     expect(showsDemoBanner("/sessions/2", false)).toBe(false);
     expect(showsDemoBanner("/sessions", true)).toBe(true);
     // With the Postgres health reader the health page is live data too.
-    expect(showsDemoBanner("/health", false, false)).toBe(false);
+    expect(showsDemoBanner("/feed-health", false, false)).toBe(false);
   });
 });
 
 describe("persisted feed health (Wave 3 H-14, R-2)", () => {
   it("states the rejection rate's market-level meaning", async () => {
     mockApi({ "/api/feeds/health": ok(feeds) });
-    renderAt("/health");
+    renderAt("/feed-health");
     const note = await screen.findByTestId("rejection-rate-meaning");
     expect(note).toHaveTextContent("market-level");
     expect(note).toHaveTextContent("not a per-quote");
@@ -146,7 +146,7 @@ describe("persisted feed health (Wave 3 H-14, R-2)", () => {
       ],
     };
     mockApi({ "/api/feeds/health": ok(data) });
-    renderAt("/health");
+    renderAt("/feed-health");
     const row = await screen.findByTestId("venue");
     expect(row).toHaveAttribute("data-state", "down");
     expect(row).toHaveTextContent("Down");

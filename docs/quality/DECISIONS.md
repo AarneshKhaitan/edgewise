@@ -356,3 +356,22 @@ this record is what prevents that.
 
 **Coverage diagnosis (C-1, C-2).** Recorded in `docs/testing/WAVE-03-COVERAGE-DIAGNOSIS.md`; the
 alignment sweep is reported, not adopted. Any retuning is a B2 revision.
+
+## B7 — Detector methodology gate (Wave 3 §7; criteria B7-1, B7-2)
+
+**Recorded 12 Oct 2026, Aarnesh. Status: PROPOSED methodology for review by the statistics owner
+(Sean) and the team; NOT approved. Implementation is unchanged:** `cross-venue-range-v1` stays exactly
+as Wave 2 shipped it (a test pins its SHA-256), with `screening_label = 'experimental'` on every
+surface and the provisional 0.05 screening reference. Nothing in Wave 3 claims validated
+significance; DET-01, DET-03 and DET-05 stay `foundation`.
+
+| # | Item | Proposal (not a decision) |
+| --- | --- | --- |
+| 1 | **Statistic for release**, and the divergence from Build Plan §13 | Wave 3 releases nothing new. The candidate for release is §13's **clipped log-odds difference** between venues' normalised probabilities. `cross-venue-range-v1` (absolute probability-point range) diverges from it: equal point gaps near 0.5 and near 0.02 are treated alike, whereas log-odds weights the tail. Either choice must be stated on the dashboard when adopted |
+| 2 | **Clipping epsilon and out-of-domain routing** | Clip probabilities to [ε, 1−ε] with ε = 1e-4 before log-odds; a probability outside (0, 1) is routed to `detection_error` with its reason (DET-03), which `cross-venue-range-v1` already does |
+| 3 | **Calibration procedure, data and freeze point** | Calibrate the null distribution of the statistic on same-cycle comparable pairs from sealed, frozen sessions only; freeze the dataset (session ids and derivation ids) before any threshold is computed; the Wave 2 session alone (18 comparable decisions) is far too small, so calibration needs further bounded sessions under B11 |
+| 4 | **FDR family and what multiplicity is corrected over** | Benjamini–Hochberg over all comparable decisions in one frozen run (every event × outcome × evaluation), at a q to be set by Sean; per-episode reporting, not per-cycle |
+| 5 | **Rule that retires `experimental`** | Only a baselined B7 decision with a frozen calibration set, a documented false-positive rate on held-out sessions, and the release statistic implemented behind a new `detector_method` id (never by changing `cross-venue-range-v1` in place, which would reinterpret the Wave 2 evidence) |
+
+Until this record is approved, the threshold remains a screening reference and every flag remains
+`experimental`.

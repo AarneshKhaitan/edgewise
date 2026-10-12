@@ -9,7 +9,8 @@ export const DEMO_DATA = (import.meta.env.VITE_DEMO_DATA as string | undefined) 
 // while it is, its route keeps the label even when the feed and sessions are live.
 export const FEED_HEALTH_IS_FIXTURE =
   (import.meta.env.VITE_FEED_HEALTH_SOURCE as string | undefined) !== "postgres";
-const FIXTURE_HEALTH_ROUTES = ["/health"];
+export const FEED_HEALTH_ROUTE = "/feed-health";
+const FIXTURE_HEALTH_ROUTES = [FEED_HEALTH_ROUTE];
 
 export function showsDemoBanner(
   pathname: string,
@@ -37,7 +38,7 @@ export function Layout() {
           <NavLink to="/" end>
             Feed
           </NavLink>
-          <NavLink to="/health">Feed health</NavLink>
+          <NavLink to={FEED_HEALTH_ROUTE}>Feed health</NavLink>
           <NavLink to="/sessions">Sessions</NavLink>
         </nav>
         <span data-testid="current-user">

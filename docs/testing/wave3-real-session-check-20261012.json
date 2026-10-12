@@ -1,0 +1,89 @@
+{
+ "source": "copy of the sealed Wave 2 database (original left at 0014)",
+ "provider_calls": 0,
+ "alembic_version": "0016_feed_health",
+ "finalized_scopes": [
+  [
+   1,
+   48,
+   0
+  ],
+  [
+   3,
+   48,
+   0
+  ]
+ ],
+ "discrepancies": 0,
+ "episodes_backfilled": 0,
+ "live_scope_decisions": [
+  [
+   "insufficient_coverage",
+   30
+  ],
+  [
+   "no_discrepancy",
+   18
+  ]
+ ],
+ "replay_scope_decisions": [
+  [
+   "insufficient_coverage",
+   30
+  ],
+  [
+   "no_discrepancy",
+   18
+  ]
+ ],
+ "replay_episodes": 0,
+ "replay_vs_live_decision_sequence_identical": true,
+ "health_policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+ "health": {
+  "mid_session": {
+   "kalshi": "up",
+   "polymarket": "up"
+  },
+  "end_of_session": {
+   "kalshi": "up",
+   "polymarket": "up"
+  },
+  "after_seal": {
+   "kalshi": "unknown",
+   "polymarket": "unknown"
+  }
+ },
+ "kalshi_window_end_of_session": {
+  "attempts": 27,
+  "failures": 0,
+  "markets_parsed": 27,
+  "markets_rejected": 9,
+  "rejection_rate": "0.33333"
+ },
+ "health_events": [
+  [
+   "kalshi",
+   null,
+   "up",
+   "first_evaluation"
+  ],
+  [
+   "polymarket",
+   null,
+   "up",
+   "first_evaluation"
+  ],
+  [
+   "kalshi",
+   "up",
+   "unknown",
+   "session_drained"
+  ],
+  [
+   "polymarket",
+   "up",
+   "unknown",
+   "session_drained"
+  ]
+ ]
+}

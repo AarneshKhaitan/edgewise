@@ -117,3 +117,16 @@ describe("episode binding (B18)", () => {
     expect(badge).toHaveTextContent("not a resolution");
   });
 });
+
+describe("episode-level feed (Wave 3 §8.2)", () => {
+  it("lists one card per episode with its qualifying observations inside", async () => {
+    mockApi({ "/api/discrepancies": ok({ ...page, next_cursor: null }) });
+    renderAt("/");
+    const cards = await screen.findAllByTestId("episode-card");
+    expect(cards).toHaveLength(2); // six observations, two episodes
+    expect(cards[0]).toHaveTextContent("Episode e-11: 2 qualifying observations");
+    expect(within(cards[0]).getAllByTestId("discrepancy")).toHaveLength(2);
+    expect(within(cards[1]).getAllByTestId("discrepancy")).toHaveLength(4);
+    expect(within(cards[1]).getAllByTestId("episode")[0]).toHaveAttribute("data-state", "closed");
+  });
+});
