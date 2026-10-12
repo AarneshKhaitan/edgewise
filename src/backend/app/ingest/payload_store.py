@@ -201,7 +201,15 @@ def sweep_orphans(
             f"{live} session(s) could still be writing; sweep only a quiescent store"
         )
 
-    referenced = {r[0] for r in conn.execute("SELECT payload_ref FROM poll_responses").fetchall()}
+    referenced = {
+        r[0]
+        for r in conn.execute(
+            "SELECT payload_ref FROM poll_responses "
+            "UNION ALL SELECT payload_ref FROM evidence_items "
+            "UNION ALL SELECT payload_ref FROM explanation_request_packets "
+            "UNION ALL SELECT payload_ref FROM llm_response_artifacts"
+        ).fetchall()
+    }
     cutoff = (time.time() if now is None else now) - min_age.total_seconds()
     deleted: list[str] = []
     for ref, path, mtime in list(store.iter_blobs()):
