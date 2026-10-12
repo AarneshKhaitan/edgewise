@@ -16,7 +16,31 @@ RequestKind = Literal["discovery", "pagination", "bulk_quotes", "depth"]
 
 
 class TransportError(Exception):
-    """An injected transport's request failure, safe to persist as a timeout attempt."""
+    """A provider transport failure with a safe, allow-listed diagnostic category."""
+
+    CATEGORIES = frozenset(
+        {
+            "dns_failure",
+            "tls_certificate_failure",
+            "proxy_failure",
+            "connection_refused",
+            "connection_timeout",
+            "read_timeout",
+            "write_timeout",
+            "pool_timeout",
+            "connect_failure",
+            "transport_failure",
+            "redirect_rejected",
+            "endpoint_rejected",
+            "credential_missing",
+        }
+    )
+
+    def __init__(self, category: str):
+        if category not in self.CATEGORIES:
+            category = "transport_failure"
+        self.category = category
+        super().__init__(category)
 
 
 class AdapterError(Exception):

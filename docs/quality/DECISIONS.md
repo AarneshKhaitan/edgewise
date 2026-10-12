@@ -216,6 +216,8 @@ or settlement rules were measured; Odds cost is unknown, not zero. The safe repo
 `docs/testing/g1-probe-report.json`. This is a failed measurement attempt, not G1 evidence or approval.
 It supplies no basis for B1 venue selection, B11 operating values, B13 cadence/ceiling, or G2/B2 policy.
 
+**Connectivity retry (2026-10-11 UTC).** A new three-attempt smoke probe reserved one request for each provider and recorded `connect_failure` with no HTTP response for all three; the prior report remains unchanged. DNS resolved all provider hosts, the Python `certifi` bundle was present, no proxy environment variables or WinHTTP proxy were configured, and bounded TCP/443 checks failed for all three. The safe reports are `docs/testing/g1-probe-report-20261011T073140Z.json` and `docs/testing/g1-connectivity-diagnostic-20261011T073408Z.json`. This confirms no provider measurement was obtained; it does not identify which firewall/VPN/network policy denied egress and does not approve any gate or policy.
+
 ---
 
 ## D5 — Paid resources: account, caps and keys

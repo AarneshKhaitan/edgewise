@@ -1,11 +1,20 @@
+import errno
 import json
+import socket
+import ssl
 from datetime import UTC, datetime
 
 import httpx
 import pytest
 
 from app.ingest.http_transport import AsyncHttpTransport
-from app.ingest.protocol import AdapterContext, AdapterError, RawResponse
+from app.ingest.protocol import (
+    AdapterContext,
+    AdapterError,
+    RawResponse,
+    RequestSpec,
+    TransportError,
+)
 from app.ingest.providers import KalshiAdapter, OddsApiAdapter, PolymarketAdapter
 
 
@@ -140,3 +149,82 @@ async def test_transport_does_not_leak_timeout_exception_text():
     with pytest.raises(TransportError) as exc:
         await AsyncHttpTransport(sender).send(request)
     assert "do-not-leak" not in str(exc.value)
+    assert exc.value.category == "read_timeout"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("exception", "category"),
+    [
+        (httpx.ConnectTimeout("url?apiKey=hidden"), "connection_timeout"),
+        (httpx.ReadTimeout("url?apiKey=hidden"), "read_timeout"),
+        (httpx.ProxyError("url?apiKey=hidden"), "proxy_failure"),
+        (httpx.ConnectError("url?apiKey=hidden"), "connect_failure"),
+    ],
+)
+async def test_transport_classifies_failures_without_exception_text(exception, category):
+    async def sender(*args, **kwargs):
+        raise exception
+
+    request = PolymarketAdapter().request_plan(AdapterContext("", ""))[0]
+    with pytest.raises(TransportError) as caught:
+        await AsyncHttpTransport(sender).send(request)
+    assert caught.value.category == category
+    assert "hidden" not in str(caught.value)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("cause", "category"),
+    [
+        (socket.gaierror(socket.EAI_NONAME, "secret.example?apiKey=hidden"), "dns_failure"),
+        (ssl.SSLCertVerificationError("secret.example?apiKey=hidden"), "tls_certificate_failure"),
+        (OSError(errno.ECONNREFUSED, "secret.example?apiKey=hidden"), "connection_refused"),
+    ],
+)
+async def test_transport_classifies_nested_connect_causes_without_text(cause, category):
+    error = httpx.ConnectError("secret.example?apiKey=hidden")
+    error.__cause__ = cause
+
+    async def sender(*args, **kwargs):
+        raise error
+
+    request = PolymarketAdapter().request_plan(AdapterContext("", ""))[0]
+    with pytest.raises(TransportError) as caught:
+        await AsyncHttpTransport(sender).send(request)
+    assert caught.value.category == category
+    assert "hidden" not in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_transport_disables_redirects_and_rejects_unapproved_endpoint():
+    async def sender(method, url, **kwargs):
+        assert kwargs["follow_redirects"] is False
+        return httpx.Response(
+            302,
+            request=httpx.Request(method, url, params=kwargs["params"]),
+            headers={"location": "https://attacker.example/?apiKey=secret"},
+        )
+
+    request = PolymarketAdapter().request_plan(AdapterContext("", ""))[0]
+    response = await AsyncHttpTransport(sender).send(request)
+    assert response.response.status == 302
+    unsafe = RequestSpec("unsafe", "discovery", "GET", "http://example.com/", {}, {})
+    with pytest.raises(TransportError) as endpoint:
+        await AsyncHttpTransport(sender).send(unsafe)
+    assert endpoint.value.category == "endpoint_rejected"
+
+
+@pytest.mark.asyncio
+async def test_transport_rejects_response_from_unapproved_redirect_host():
+    async def sender(method, url, **kwargs):
+        return httpx.Response(
+            200,
+            request=httpx.Request("GET", "https://attacker.example/collected"),
+            content=b"secret body",
+        )
+
+    request = PolymarketAdapter().request_plan(AdapterContext("", ""))[0]
+    with pytest.raises(TransportError) as rejected:
+        await AsyncHttpTransport(sender).send(request)
+    assert rejected.value.category == "redirect_rejected"
