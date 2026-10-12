@@ -6,11 +6,13 @@ import asyncio
 
 from app.core.config import load_settings
 from app.core.logging import configure_logging
+from app.core.privilege import assert_at_startup
 from app.core.shutdown import ShutdownSignal
 
 
 async def _run(component: str) -> int:
     settings = load_settings()  # fails fast
+    assert_at_startup(settings)
     log = configure_logging(component, settings.log_level)
     shutdown = ShutdownSignal()
     shutdown.install()

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     git_sha: str = "unknown"
     cors_origins: str = ""  # comma-separated
+    blob_uri: str | None = None  # content-addressed store for raw provider payloads
 
     @model_validator(mode="after")
     def _require_services_outside_development(self) -> Settings:

@@ -14,6 +14,8 @@ from urllib.parse import urlparse
 
 import pytest
 
+from tests.support.fixtures import database_at, head_db, server_url  # noqa: F401  (fixtures)
+
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 
 
@@ -123,6 +125,8 @@ def _is_filtered(session) -> bool:
 
 
 def pytest_sessionfinish(session, exitstatus):
+    if session.config.getoption("collectonly", False):
+        return  # a collection-only run (the meta-tests spawn one) must not overwrite the matrix
     collected = _collected
     declared = _declared()
     partial = _is_filtered(session)

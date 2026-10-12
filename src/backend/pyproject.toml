@@ -36,6 +36,7 @@ pythonpath = ["."]
 asyncio_mode = "auto"
 markers = [
   "requires_services: needs Postgres or Redis",
+  "path(id, kind): an integrity-registry path this test evidences; kind is rejection or race",
   "req(*ids, level): requirement ids a test evidences, and whether it covers them\n    or only builds their foundation. level is mandatory (traceability matrix, QP M11)",
 ]
 
