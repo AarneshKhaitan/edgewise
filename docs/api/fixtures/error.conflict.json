@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "The dataset is already frozen.",
+    "request_id": "req-0001"
+  }
+}

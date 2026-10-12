@@ -1,0 +1,32 @@
+{
+  "metadata": {
+    "generated_at": "2026-10-09T09:00:00.000000Z",
+    "config_version": "cfg-1",
+    "derivation_version": null,
+    "identity_version": null,
+    "detector_version": null,
+    "run_id": null,
+    "manifest_ref": null
+  },
+  "items": [
+    {
+      "id": "ds-2",
+      "name": "Frozen holdout",
+      "state": "frozen",
+      "case_count": 3,
+      "created_at": "2026-10-08T10:00:00.000000Z",
+      "frozen_at": "2026-10-08T12:00:00.000000Z",
+      "manifest_digest": "sha256:abababababababababababababababababababababababababababababababab"
+    },
+    {
+      "id": "ds-1",
+      "name": "Holdout candidates",
+      "state": "draft",
+      "case_count": 3,
+      "created_at": "2026-10-08T10:00:00.000000Z",
+      "frozen_at": null,
+      "manifest_digest": null
+    }
+  ],
+  "next_cursor": null
+}

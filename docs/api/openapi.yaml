@@ -1,20 +1,43 @@
 openapi: 3.1.0
 info:
   title: EDGEWISE API contract
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Contract document, not an implementation. Versioned and change-controlled from the
     moment it lands: a change is a merge request with a reason, not an edit.
-    Phase 1 implements only /health and /ready; every other path is contract-only and
-    Phase 1 serves no discrepancy data. The remaining surface (backtests, analytics, exports,
-    config, prefs, datasets, sessions) is specified in Phase 2 (Build Plan section 16).
-    Every /api route is behind authentication (Phase 10); /health and /ready are not.
+
+    Binding scope: docs/testing/WAVE-01-ACCEPTANCE.md. 22 operations across 18 paths.
+    Phase 1 implements /health and /ready. Wave 1 (A1) implements the live-read routes
+    (discrepancies, feeds/health, sessions, me). Everything else is contract-only.
+
+    Authentication (Record 2.4). Every /api/* operation declares bearerAuth. With
+    EDGEWISE_AUTH_MODE=required (the default) and no verifier configured, a protected
+    route answers 501 not_implemented, never 200. /health and /ready are unauthenticated.
+
+    Pagination (Record 2.1). limit defaults to 50 and is at most 200; a larger value is 422
+    limit_too_large, never silently clamped. Order is (detected_at DESC, id DESC) for the feed
+    and (planned_start DESC, id DESC) for sessions, the id being the tie-breaker. The cursor
+    is opaque: clients must not parse it. A cursor is bound to the filter set and ordering
+    that produced it, and presenting it with different filters is 422 invalid_cursor, as is a
+    stale or malformed cursor. An invalid cursor is never an empty page. The feed is live only
+    (is_live): replay is never paginated into it (BR-08).
+
+    ResponseMetadata (Record 2.2) is carried by exactly twelve operations. Liveness, identity,
+    a user's own preferences and mutating calls do not carry it; the CSV export carries the
+    same fields inside the file.
 servers:
-  - url: http://localhost:8000
+  - url: http://127.0.0.1:8000
 tags:
   - name: ops
   - name: discrepancies
   - name: feeds
+  - name: sessions
+  - name: identity
+  - name: backtests
+  - name: analytics
+  - name: exports
+  - name: config
+  - name: datasets
 paths:
   /health:
     get:
@@ -51,24 +74,31 @@ paths:
       tags: [discrepancies]
       operationId: listDiscrepancies
       summary: Live discrepancy feed (UC1)
+      security: [{ bearerAuth: [] }]
       parameters:
         - { name: event, in: query, schema: { type: string } }
         - { name: market, in: query, schema: { type: string } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
-        - { name: cursor, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
       responses:
         "200":
           description: A page of live discrepancies; an empty feed is a valid, expected state
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DiscrepancyPage" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/discrepancies/{id}:
     get:
       tags: [discrepancies]
       operationId: getDiscrepancy
       summary: Discrepancy report (UC2)
+      security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
@@ -77,28 +107,432 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/DiscrepancyDetail" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "404":
-          description: Not found
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Error" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/feeds/health:
     get:
       tags: [feeds]
       operationId: getFeedsHealth
       summary: Per-venue feed health (UC10)
+      description: A venue with no data reports unknown, never down and never a stale up (BR-05).
+      security: [{ bearerAuth: [] }]
       responses:
         "200":
           description: Per-venue state
           content:
             application/json:
               schema: { $ref: "#/components/schemas/FeedsHealth" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/sessions:
+    get:
+      tags: [sessions]
+      operationId: listSessions
+      summary: Collection sessions, newest planned first
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: A page of sessions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionPage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/sessions/{id}:
+    get:
+      tags: [sessions]
+      operationId: getSession
+      summary: One collection session with capture counts
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Session and counts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionDetail" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/me:
+    get:
+      tags: [identity]
+      operationId: getMe
+      summary: The resolved analyst (UC14)
+      description: |
+        pending means a valid token with no usable profile; protected data is denied rather than
+        treated as an error to retry (PROC-04, SEC-08). Privilege is as the server sees it and is
+        never client-asserted (SEC-02).
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Identity and provisioning state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/backtests:
+    get:
+      tags: [backtests]
+      operationId: listBacktests
+      summary: Backtest runs (UC3)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: A page of runs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BacktestPage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [backtests]
+      operationId: createBacktest
+      summary: Request a backtest (UC3). Request shape only; implemented in Wave 4.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BacktestRequest" }
+      responses:
+        "202":
+          description: Accepted. The run is queued; validation (PROC-06) precedes any cost-incurring work
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BacktestSummary" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/backtests/{id}:
+    get:
+      tags: [backtests]
+      operationId: getBacktest
+      summary: Run state, manifest reference and bound, attempted and unfinished counts
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Run detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BacktestDetail" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/analytics:
+    get:
+      tags: [analytics]
+      operationId: getAnalytics
+      summary: Coverage, accuracy, ambiguity and CLV (UC4)
+      description: |
+        Coverage and accuracy are separate figures, each with its denominator, never combined
+        (EVAL-11). A figure with no data is unavailable, never zero (EVAL-08). Incompatible
+        runs are never merged.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Figures and their denominators
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Analytics" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/exports/{run_id}.csv:
+    get:
+      tags: [exports]
+      operationId: exportRunCsv
+      summary: Aggregate-only CSV export of a run (UC9)
+      description: |
+        Aggregate-only under BR-01. A downloaded file must be self-describing once separated from
+        its response, so the ResponseMetadata fields appear inside the CSV as leading comment
+        lines "# <field>: <value>", one per field, followed by the column header.
+      security: [{ bearerAuth: [] }]
+      x-csv-metadata-fields:
+        [generated_at, config_version, derivation_version, identity_version, detector_version, run_id, manifest_ref]
+      parameters:
+        - { name: run_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/config:
+    get:
+      tags: [config]
+      operationId: getConfig
+      summary: Global configuration (UC8). Privileged.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Current versioned configuration
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Config" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    put:
+      tags: [config]
+      operationId: updateConfig
+      summary: Replace configuration (UC8). Privileged; validated and versioned before activation. Wave 5.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfigUpdate" }
+      responses:
+        "200":
+          description: Activated. A change applies only to analysis started after it (CFG-01)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigActivation" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/prefs:
+    get:
+      tags: [config]
+      operationId: getPrefs
+      summary: The caller's own notification preferences (UC16)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Preferences
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Prefs" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    put:
+      tags: [config]
+      operationId: updatePrefs
+      summary: Replace the caller's own preferences. Own account only, enforced server-side. Wave 5.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Prefs" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Prefs" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/eval-datasets:
+    get:
+      tags: [datasets]
+      operationId: listEvalDatasets
+      summary: Evaluation datasets (UC12). Privileged.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/Cursor" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: A page of datasets
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalDatasetPage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [datasets]
+      operationId: createEvalDataset
+      summary: Import a dataset as a draft (UC12). Privileged; import-first. Wave 4.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvalDatasetCreate" }
+      responses:
+        "201":
+          description: Created in the draft state
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalDataset" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/eval-datasets/{id}:
+    get:
+      tags: [datasets]
+      operationId: getEvalDataset
+      summary: One dataset, draft or frozen. Privileged.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Dataset detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalDatasetDetail" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/eval-datasets/{id}/freeze:
+    post:
+      tags: [datasets]
+      operationId: freezeEvalDataset
+      summary: Freeze a dataset. Irreversible (EVAL-01). Privileged. Wave 4.
+      description: |
+        The request must carry confirm=true and the case count the caller was shown, so a
+        single click cannot freeze a dataset whose contents changed. Freezing an already
+        frozen dataset is 409 conflict.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EvalDatasetFreeze" }
+      responses:
+        "200":
+          description: Frozen
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalDataset" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/eval-datasets/{id}/packet:
+    get:
+      tags: [datasets]
+      operationId: getEvalDatasetPacket
+      summary: The blinded annotation packet. Privileged.
+      description: |
+        Attribution and confidence are excluded. The manifest records the excluded fields, the
+        case set and a digest, because hiding predictions on a screen proves nothing.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Packet with its manifest
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvalDatasetPacket" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Clerk-issued JWT (Build Plan section 16). Verification is Phase 10; until a verifier is
+        configured a protected route answers 501 not_implemented.
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      description: Page size. Default 50, maximum 200. A larger value is 422 limit_too_large, not clamped.
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque. Bound to the filters and ordering that produced it; otherwise 422 invalid_cursor.
+      schema: { type: string }
   responses:
-    Unauthorized:
-      description: Missing or invalid credentials
+    Unauthenticated:
+      description: No token, or a token that does not verify (code unauthenticated)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Authenticated but not privileged (code forbidden). Reveals nothing about whether the resource exists
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: No such resource (code not_found)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Transition already done or not permitted (code conflict)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unprocessable:
+      description: Malformed or inadmissible request (codes validation_failed, unknown_filter, invalid_cursor, limit_too_large)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotImplemented:
+      description: AUTH_MODE=required with no verifier configured, or a write route not yet implemented (code not_implemented)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: A required dependency is down (code dependency_unavailable). Carries no host, port or driver detail
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -130,6 +564,19 @@ components:
           type: object
           additionalProperties: { $ref: "#/components/schemas/DependencyState" }
         checked_at: { type: string, format: date-time }
+    ErrorCode:
+      type: string
+      enum:
+        - unauthenticated
+        - forbidden
+        - not_found
+        - conflict
+        - validation_failed
+        - unknown_filter
+        - invalid_cursor
+        - limit_too_large
+        - not_implemented
+        - dependency_unavailable
     Error:
       type: object
       additionalProperties: false
@@ -140,9 +587,21 @@ components:
           additionalProperties: false
           required: [code, message, request_id]
           properties:
-            code: { type: string, enum: [unauthorized, forbidden, not_found, validation_failed, internal] }
-            message: { type: string }
+            code: { $ref: "#/components/schemas/ErrorCode" }
+            message: { type: string, description: Human text. Clients switch on code, never on this }
             request_id: { type: string }
+    ResponseMetadata:
+      type: object
+      additionalProperties: false
+      required: [generated_at, config_version, derivation_version, identity_version, detector_version, run_id, manifest_ref]
+      properties:
+        generated_at: { type: string, format: date-time }
+        config_version: { type: string }
+        derivation_version: { type: [string, "null"], description: Null until Wave 2 }
+        identity_version: { type: [string, "null"], description: Null until Wave 2 }
+        detector_version: { type: [string, "null"], description: Null until Wave 3 }
+        run_id: { type: [integer, "null"], description: Present on run-scoped responses }
+        manifest_ref: { type: [string, "null"], description: Present on run-scoped responses }
     VenuePrice:
       type: object
       additionalProperties: false
@@ -181,8 +640,9 @@ components:
     DiscrepancyPage:
       type: object
       additionalProperties: false
-      required: [items, next_cursor]
+      required: [metadata, items, next_cursor]
       properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         items:
           type: array
           items: { $ref: "#/components/schemas/DiscrepancySummary" }
@@ -223,8 +683,9 @@ components:
     DiscrepancyDetail:
       type: object
       additionalProperties: false
-      required: [id, event, outcome, venues, divergence, observed_at, explanation_state, classification, attribution]
+      required: [metadata, id, event, outcome, venues, divergence, observed_at, explanation_state, classification, attribution]
       properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         id: { type: string }
         event: { type: string }
         outcome: { type: string }
@@ -261,12 +722,259 @@ components:
     FeedsHealth:
       type: object
       additionalProperties: false
-      required: [venues]
+      required: [metadata, venues]
       properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         venues:
           type: array
           items: { $ref: "#/components/schemas/VenueHealth" }
-# Which fixture validates against which schema, and which required UI state each covers.
+    SessionState:
+      type: string
+      enum: [planned, active, closing, draining, sealed, failed]
+    SessionSummary:
+      type: object
+      additionalProperties: false
+      required: [id, state, planned_start, planned_end, opened_at, closed_at, sealed_at, drain_outcome, failure_reason]
+      properties:
+        id: { type: string }
+        state: { $ref: "#/components/schemas/SessionState" }
+        planned_start: { type: string, format: date-time }
+        planned_end: { type: string, format: date-time }
+        opened_at: { type: [string, "null"], format: date-time }
+        closed_at: { type: [string, "null"], format: date-time }
+        sealed_at: { type: [string, "null"], format: date-time }
+        drain_outcome: { type: [string, "null"], enum: [complete, incomplete, null], description: Set only on sealed }
+        failure_reason: { type: [string, "null"], description: Set only on failed }
+    SessionCounts:
+      type: object
+      additionalProperties: false
+      required: [attempts, results, responses, failed_results, no_result_at_seal]
+      properties:
+        attempts: { type: integer, minimum: 0, description: Every initiated request; the MON-01 denominator }
+        results: { type: integer, minimum: 0 }
+        responses: { type: integer, minimum: 0 }
+        failed_results: { type: integer, minimum: 0, description: Results with an outcome other than ok }
+        no_result_at_seal:
+          type: [integer, "null"]
+          minimum: 0
+          description: Attempts with no result when the session sealed; null until sealed. Distinct from a provider failure
+    SessionPage:
+      type: object
+      additionalProperties: false
+      required: [metadata, items, next_cursor]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SessionSummary" }
+        next_cursor: { type: [string, "null"] }
+    SessionDetail:
+      type: object
+      additionalProperties: false
+      required: [metadata, session, counts]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        session: { $ref: "#/components/schemas/SessionSummary" }
+        counts: { $ref: "#/components/schemas/SessionCounts" }
+    Me:
+      type: object
+      additionalProperties: false
+      required: [state, user_id, display_name, privileged]
+      properties:
+        state: { type: string, enum: [provisioned, pending] }
+        user_id: { type: [string, "null"] }
+        display_name: { type: [string, "null"] }
+        privileged: { type: boolean, description: As the server sees it; never client-asserted }
+    BacktestState:
+      type: string
+      enum: [queued, running, completed, partial, failed, aborted]
+    BacktestRequest:
+      type: object
+      additionalProperties: false
+      required: [dataset_id]
+      properties:
+        dataset_id: { type: string, description: A frozen evaluation dataset }
+        note: { type: [string, "null"] }
+    BacktestSummary:
+      type: object
+      additionalProperties: false
+      required: [id, state, created_at, dataset_id, bound_count, attempted_count, unfinished_count]
+      properties:
+        id: { type: string }
+        state: { $ref: "#/components/schemas/BacktestState" }
+        created_at: { type: string, format: date-time }
+        dataset_id: { type: string }
+        bound_count: { type: integer, minimum: 0, description: Cases bound to sealed inputs }
+        attempted_count: { type: integer, minimum: 0 }
+        unfinished_count: { type: integer, minimum: 0, description: Reported distinctly, never counted as unresolved }
+    BacktestPage:
+      type: object
+      additionalProperties: false
+      required: [metadata, items, next_cursor]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BacktestSummary" }
+        next_cursor: { type: [string, "null"] }
+    BacktestDetail:
+      type: object
+      additionalProperties: false
+      required: [metadata, backtest, failure_reason, analytics]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        backtest: { $ref: "#/components/schemas/BacktestSummary" }
+        failure_reason: { type: [string, "null"], description: Set on failed and aborted }
+        analytics:
+          oneOf:
+            - { $ref: "#/components/schemas/AnalyticsFigures" }
+            - { type: "null" }
+    Figure:
+      type: object
+      additionalProperties: false
+      required: [state, value, numerator, denominator, reason]
+      properties:
+        state: { type: string, enum: [available, insufficient, unavailable] }
+        value: { type: [number, "null"], description: Null unless state is available }
+        numerator: { type: [integer, "null"] }
+        denominator: { type: integer, minimum: 0, description: Always published, including when insufficient or zero }
+        reason: { type: [string, "null"] }
+    AnalyticsFigures:
+      type: object
+      additionalProperties: false
+      required: [coverage, accuracy, ambiguity, clv]
+      properties:
+        coverage: { $ref: "#/components/schemas/Figure" }
+        accuracy: { $ref: "#/components/schemas/Figure" }
+        ambiguity: { $ref: "#/components/schemas/Figure" }
+        clv: { $ref: "#/components/schemas/Figure" }
+    Analytics:
+      type: object
+      additionalProperties: false
+      required: [metadata, figures]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        figures: { $ref: "#/components/schemas/AnalyticsFigures" }
+    Config:
+      type: object
+      additionalProperties: false
+      required: [metadata, version, values]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        version: { type: string }
+        values: { type: object, additionalProperties: true }
+    ConfigUpdate:
+      type: object
+      additionalProperties: false
+      required: [expected_version, values]
+      properties:
+        expected_version: { type: string, description: A stale version is 409 conflict }
+        values: { type: object, additionalProperties: true }
+    ConfigActivation:
+      type: object
+      additionalProperties: false
+      required: [version, activated_at]
+      properties:
+        version: { type: string }
+        activated_at: { type: string, format: date-time }
+    Prefs:
+      type: object
+      additionalProperties: false
+      required: [email_enabled, min_divergence, venues]
+      properties:
+        email_enabled: { type: boolean }
+        min_divergence: { type: [number, "null"], minimum: 0, maximum: 1 }
+        venues:
+          type: array
+          items: { type: string }
+    EvalDatasetState:
+      type: string
+      enum: [draft, frozen]
+    EvalDataset:
+      type: object
+      additionalProperties: false
+      required: [id, name, state, case_count, created_at, frozen_at, manifest_digest]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        state: { $ref: "#/components/schemas/EvalDatasetState" }
+        case_count: { type: integer, minimum: 0 }
+        created_at: { type: string, format: date-time }
+        frozen_at: { type: [string, "null"], format: date-time }
+        manifest_digest: { type: [string, "null"], pattern: "^sha256:[0-9a-f]{64}$", description: Set on freeze }
+    EvalDatasetCreate:
+      type: object
+      additionalProperties: false
+      required: [name, cases]
+      properties:
+        name: { type: string, minLength: 1 }
+        cases:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [discrepancy_id, label]
+            properties:
+              discrepancy_id: { type: string }
+              label: { type: string }
+    EvalDatasetFreeze:
+      type: object
+      additionalProperties: false
+      required: [confirm, expected_case_count]
+      properties:
+        confirm: { type: boolean, const: true }
+        expected_case_count: { type: integer, minimum: 0, description: The count the caller was shown }
+    EvalDatasetPage:
+      type: object
+      additionalProperties: false
+      required: [metadata, items, next_cursor]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/EvalDataset" }
+        next_cursor: { type: [string, "null"] }
+    EvalDatasetDetail:
+      type: object
+      additionalProperties: false
+      required: [metadata, dataset, case_ids]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        dataset: { $ref: "#/components/schemas/EvalDataset" }
+        case_ids:
+          type: array
+          items: { type: string }
+    EvalDatasetPacket:
+      type: object
+      additionalProperties: false
+      required: [metadata, dataset_id, excluded_fields, case_count, manifest_digest, cases]
+      properties:
+        metadata: { $ref: "#/components/schemas/ResponseMetadata" }
+        dataset_id: { type: string }
+        excluded_fields:
+          type: array
+          items: { type: string }
+          description: Fields withheld from annotators, the evidence that blinding happened
+        case_count: { type: integer, minimum: 0 }
+        manifest_digest: { type: string, pattern: "^sha256:[0-9a-f]{64}$" }
+        cases:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [case_id, event, outcome, venues, evidence]
+            properties:
+              case_id: { type: string }
+              event: { type: string }
+              outcome: { type: string }
+              venues:
+                type: array
+                items: { $ref: "#/components/schemas/VenuePrice" }
+              evidence:
+                type: array
+                items: { $ref: "#/components/schemas/EvidenceItem" }
+# Which fixture validates against which schema, and which required state each covers.
 # scripts/check_contract.py fails if a file is missing or invalid, or a required state is uncovered.
 x-fixtures:
   - { file: health.ok.json, schema: Health, states: [] }
@@ -274,12 +982,80 @@ x-fixtures:
   - { file: ready.degraded.json, schema: Ready, states: [] }
   - { file: ready.unavailable.json, schema: Ready, states: [] }
   - { file: discrepancies.empty.json, schema: DiscrepancyPage, states: [empty] }
-  - { file: discrepancies.page.json, schema: DiscrepancyPage, states: [in_flight, deferred, failed, unresolved] }
+  - { file: discrepancies.page.json, schema: DiscrepancyPage, states: [job_queued, job_running, job_done, job_deferred, job_failed, class_supported, class_unresolved] }
   - { file: discrepancy.supported.json, schema: DiscrepancyDetail, states: [] }
-  - { file: discrepancy.unresolved.json, schema: DiscrepancyDetail, states: [unresolved] }
-  - { file: discrepancy.in_flight.json, schema: DiscrepancyDetail, states: [in_flight] }
-  - { file: discrepancy.deferred.json, schema: DiscrepancyDetail, states: [deferred] }
-  - { file: discrepancy.failed.json, schema: DiscrepancyDetail, states: [failed] }
+  - { file: discrepancy.unresolved.json, schema: DiscrepancyDetail, states: [] }
+  - { file: discrepancy.in_flight.json, schema: DiscrepancyDetail, states: [] }
+  - { file: discrepancy.deferred.json, schema: DiscrepancyDetail, states: [] }
+  - { file: discrepancy.failed.json, schema: DiscrepancyDetail, states: [] }
   - { file: feeds.health.json, schema: FeedsHealth, states: [venue_unavailable] }
-  - { file: error.unauthorized.json, schema: Error, states: [authorization_failure] }
-x-required-states: [empty, in_flight, deferred, failed, unresolved, venue_unavailable, authorization_failure]
+  - { file: sessions.list.json, schema: SessionPage, states: [sessions_list] }
+  - { file: sessions.sealed.json, schema: SessionDetail, states: [sessions_sealed] }
+  - { file: sessions.failed.json, schema: SessionDetail, states: [sessions_failed] }
+  - { file: me.analyst.json, schema: Me, states: [me_analyst] }
+  - { file: me.privileged.json, schema: Me, states: [me_privileged] }
+  - { file: me.pending.json, schema: Me, states: [me_pending] }
+  - { file: backtests.list.json, schema: BacktestPage, states: [] }
+  - { file: backtest.queued.json, schema: BacktestDetail, states: [backtest_queued] }
+  - { file: backtest.running.json, schema: BacktestDetail, states: [backtest_running] }
+  - { file: backtest.completed.json, schema: BacktestDetail, states: [backtest_completed] }
+  - { file: backtest.partial.json, schema: BacktestDetail, states: [backtest_partial] }
+  - { file: backtest.failed.json, schema: BacktestDetail, states: [backtest_failed] }
+  - { file: backtest.aborted.json, schema: BacktestDetail, states: [backtest_aborted] }
+  - { file: analytics.ok.json, schema: Analytics, states: [analytics_ok] }
+  - { file: analytics.insufficient.json, schema: Analytics, states: [analytics_insufficient] }
+  - { file: analytics.unavailable.json, schema: Analytics, states: [analytics_unavailable] }
+  - { file: config.current.json, schema: Config, states: [] }
+  - { file: prefs.defaults.json, schema: Prefs, states: [] }
+  - { file: evaldatasets.list.json, schema: EvalDatasetPage, states: [] }
+  - { file: evaldataset.draft.json, schema: EvalDatasetDetail, states: [dataset_draft] }
+  - { file: evaldataset.frozen.json, schema: EvalDatasetDetail, states: [dataset_frozen] }
+  - { file: evaldataset.packet.json, schema: EvalDatasetPacket, states: [dataset_packet] }
+  - { file: error.unauthenticated.json, schema: Error, states: [code_unauthenticated] }
+  - { file: error.forbidden.json, schema: Error, states: [code_forbidden] }
+  - { file: error.not_found.json, schema: Error, states: [code_not_found] }
+  - { file: error.conflict.json, schema: Error, states: [code_conflict] }
+  - { file: error.validation.json, schema: Error, states: [code_validation_failed] }
+  - { file: error.unknown_filter.json, schema: Error, states: [code_unknown_filter] }
+  - { file: error.invalid_cursor.json, schema: Error, states: [code_invalid_cursor] }
+  - { file: error.limit_too_large.json, schema: Error, states: [code_limit_too_large] }
+  - { file: error.not_implemented.json, schema: Error, states: [code_not_implemented] }
+  - { file: error.unavailable.json, schema: Error, states: [code_dependency_unavailable] }
+x-required-states:
+  - empty
+  - job_queued
+  - job_running
+  - job_done
+  - job_deferred
+  - job_failed
+  - class_supported
+  - class_unresolved
+  - venue_unavailable
+  - sessions_list
+  - sessions_sealed
+  - sessions_failed
+  - me_analyst
+  - me_privileged
+  - me_pending
+  - backtest_queued
+  - backtest_running
+  - backtest_completed
+  - backtest_partial
+  - backtest_failed
+  - backtest_aborted
+  - analytics_ok
+  - analytics_insufficient
+  - analytics_unavailable
+  - dataset_draft
+  - dataset_frozen
+  - dataset_packet
+  - code_unauthenticated
+  - code_forbidden
+  - code_not_found
+  - code_conflict
+  - code_validation_failed
+  - code_unknown_filter
+  - code_invalid_cursor
+  - code_limit_too_large
+  - code_not_implemented
+  - code_dependency_unavailable
