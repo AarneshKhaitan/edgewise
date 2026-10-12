@@ -214,10 +214,10 @@ have. Each was decided by the team before MR-A's code, and each is binding:
 | --- | --- | --- | --- |
 | **D5** | **any enabled model call, secret, or spend-triggering command** | **approved 13 Oct 2026 for the explanation model** on the Groq free tier (reported by Aarnesh; DECISIONS.md D5); email and hosting parts open | Kelvin + Aditi |
 | **B20** | the provider, model and request contract (§4.5) | **approved 13 Oct 2026** (reported by Aarnesh; linked from MR-A) | Aarnesh |
-| **B10** | any claim of **FR-16 "multi-agent" compliance** | not recorded | Aarnesh + Aditi |
+| **B10** | any claim of **FR-16 "multi-agent" compliance** | design **approved 13 Oct 2026** (reported by Aarnesh); **not implemented**, so still no compliance claim | Aarnesh + Aditi |
 | **B7** | any claim of **calibrated significance** | PROPOSED | Sean |
 | **B8** | any claim of **sufficient event groups / cases** | not measured | Sean |
-| **B19** | the re-expanded read contract (§8) | raised here | Aarnesh |
+| **B19** | the re-expanded read contract (§8) | **approved 13 Oct 2026** (reported by Aarnesh); implemented in MR-A | Aarnesh |
 | Frozen held-out dataset | any **final accuracy** figure | does not exist | Sean |
 | Compliant full-workload benchmark | any **PERF-06 compliance** claim | not measured | Aarnesh |
 
@@ -1430,12 +1430,14 @@ is baselined.
 | Base URL | `https://api.groq.com/openai/v1` |
 | Default model | `openai/gpt-oss-120b` |
 | Output | **strict JSON Schema** (§4.6) |
-| Max concurrency | **1** |
+| Max concurrency | **1** — see the enforcement note below |
 | Max tokens per attempt | **4096** initially |
 | Application daily-call guard | **25** |
 | Initial application spend cap for G5a and the demo | **1000 cents** |
 | Secret | **`GROQ_API_KEY` only** |
 | Enabled | **`false` by default** until D5 is recorded and the local secret exists |
+
+**Concurrency enforcement, stated honestly (revision 2.11).** MR-A enforces the budget caps and the daily-call limit in the database, under row locks, against any number of workers. It does **not** enforce `EDGEWISE_LLM_MAX_CONCURRENCY = 1` across workers: the setting is read, and nothing yet stops two processes from each holding a call in flight. MR-A is serial by construction instead — the only command that calls the model is G5a, a single process making one call at a time, paced and capped. **Cross-worker concurrency enforcement is deferred to MR-D**, which adds the automatic explanation worker and must enforce one worker and one in-flight explanation for the demo. Until then no document describes the setting as a database-level control.
 
 **Removed from the configuration surface**: `EDGEWISE_LLM_API_KEY`, and the Anthropic-specific
 `EDGEWISE_LLM_EFFORT`, together with the thinking-effort, prompt-caching, per-MTok pricing, model-lifecycle
@@ -3075,7 +3077,7 @@ Wave 3 (E-13) is what proves each is really registered. Criterion **D-5**.
 | **D-6** | Every path in §9 has a rejection test **paired with its acceptance case**, each asserting which constraint fired; every lock-guarded path has a race test | the suite |
 | **B20-1** | **B20** is recorded in `DECISIONS.md` with the provider, model, request contract, the no-tools rule and the removed configuration; Build Plan §05/§06/§14/§26 are listed as controlled cleanup, not silently diverged from | `DECISIONS.md` entry plus a Build Plan §25 change-register row |
 | **B10-1** | The **B10** design is recorded: stages, the adjudication condition, and what "multi-agent" will mean when approved | `DECISIONS.md` |
-| **B10-2** | **No FR-16 multi-agent compliance claim** anywhere until B10 is approved (§3.2) | lint over code, tests, docs and dashboard strings |
+| **B10-2** | **No FR-16 multi-agent compliance claim** anywhere until B10 is approved **and its design is implemented and evidenced** (§3.2); approval alone (13 Oct 2026) does not license the claim | lint over code, tests, docs and dashboard strings |
 | **D-7** | Requirement IDs registered **before** any marker uses them (§11) | each MR registers the IDs its own tests use (revision 2.11) |
 | **D-8** | The §10↔§14 criterion-coverage check passes | the Wave 3 check, re-run |
 | **G-1** | `scripts/check --with-services --with-linux-shutdown` passes with all of Wave 4 merged | attached output |
@@ -3430,7 +3432,7 @@ of the gate's contract.
 | --- | --- | --- | --- | --- |
 | **MR-A** | **1st** | `feat/wave4-explanation-pipeline` | MR-A's requirement IDs registered (§11); **`0017_explanation_layer`** as written in §17 — the `edgewise_worker` role, **`analysts` with `analyst_kind` and the one seeded system analyst** (§6.0), `budget_ledger`, jobs with `run_id` **unconstrained**, the transition matrix, attempts, the evidence layer, `explanation_job_evidence`, `explanations`, `explanation_evidence`, `llm_prices`, `explanation_request_packets`, `llm_response_artifacts`, `explanation_attempt_results`, `budget_daily_usage`, `budget_reservations`, `budget_reservation_settlements`; the `bind_job_evidence`, `begin_attempt`, `settle_attempt`, `commit_explanation`, transition and reclaim procedures with **replay work fail-closed**; MR-A's three payload sources registered in the existing sweep (§8.2); the Groq client behind `EDGEWISE_LLM_ENABLED=false`; the strict-schema request and validator; the two-ledger reservation and the reclaimer; `.env.example`; **B19** and **B20** records; **B10** record; **G5a** after D5; paths `74`–`83`, `88`–`90`, `92`–`96`, `103`–`111`, `124`–`130`, `138`–`143`, `150`–`155`, `160`–`192`, `206`–`209` | **A-1 to A-27** (including **A-8b**, **A-8c**), **A-31 to A-42**, **A-49**, **A-50**, **B-7**, **B10-1**, **B10-2**, **B20-1**, **D-1** |
 | **MR-C** | **2nd** | `feat/wave4-evaluation-and-analytics` | the **evaluation migration** (runs, leases, manifests, run inputs, case inputs, **`run_case_results`**, results, datasets, cases) **plus the four additions of §2.1**, the **shared lease fence**, the **fence-through-job spend guard** under **capability authority** (replacing MR-A's fail-closed `assert_capability` body), and the **run-lifecycle, manifest-freeze and membership-freeze triggers**; the runner; the 9 implemented operations; analytics; paths `84`–`87`, `97`–`102`, `112`–`123`, `131`–`137`, `144`–`149`, `156`–`159`, `199`–`205`; the **lease-capability procedures**, the **`edgewise_owner` role and three-role grants** and the **definer hardening** | **C-1 to C-20**, **C-1b**, **A-24b**, **A-28**, **A-29**, **A-30**, **A-47**, **A-48** |
-| **MR-D** | **3rd** | `chore/wave4-integration-exit` | replay reproducibility, the `501` boundary lint, the three meta-test drivers, **the payload-store lifecycle (§8.2) beyond MR-A's three sources: the five-source restore inventory, the widened liveness gate, the reference-column meta-test and the extended restore drill — including the `poll_attempt_results.response_payload_ref` repair, which is a Wave 2 defect**, paths `193`–`198`; exit evidence, level promotions, lessons | **D-2 to D-8**, **A-43 to A-46**, **G-1** |
+| **MR-D** | **3rd** | `chore/wave4-integration-exit` | **cross-worker enforcement of one in-flight explanation (B20 concurrency 1), deferred from MR-A**; replay reproducibility, the `501` boundary lint, the three meta-test drivers, **the payload-store lifecycle (§8.2) beyond MR-A's three sources: the five-source restore inventory, the widened liveness gate, the reference-column meta-test and the extended restore drill — including the `poll_attempt_results.response_payload_ref` repair, which is a Wave 2 defect**, paths `193`–`198`; exit evidence, level promotions, lessons | **D-2 to D-8**, **A-43 to A-46**, **G-1** |
 | **MR-E** | **4th** | `feat/wave4-identity-boundary` | Clerk JWKS verifier, algorithm/issuer/audience allowlists, idempotent **human**-analyst provisioning from Clerk `user_…` identifiers into §6.0's table, frontend integration, privileged checks; no change to MR-A's system actor | **B-1 to B-6**, **B-8** |
 
 **Ordering constraints inside MRs**, each a case where the test is the specification:
@@ -3550,6 +3552,8 @@ the five decisions it forced, recorded before any MR-A code.
 | 9 | **A job is created `queued`** (path `208`), and `settle_attempt` derives the cost and classifies `over_bound` itself, so no caller-supplied figure can make the post-call insert fail | §4.4, §17.10, §17.11 |
 | 10 | **Each MR registers its own requirement IDs**, because the traceability run fails a registered ID with no test | §11, D-7 |
 | 11 | **§17 is MR-A's executable DDL**, and the DDL-as-written gate applies it and compares catalogs; procedure signatures the record left as `(...)` — `begin_attempt`, `commit_explanation`, the transition and reclaim procedures — are now written out | §15 (11), §17 |
+| 12 | **Cross-worker concurrency enforcement is deferred to MR-D.** MR-A enforces caps and daily calls in the database and is serial by construction (G5a only); it does not claim `EDGEWISE_LLM_MAX_CONCURRENCY` is enforced across workers | §4.5, §14.2 |
+| 13 | **B10 and B19 approved 13 Oct 2026** (reported by Aarnesh). B10's design is not implemented, so B10-2's no-claim lint stays in force | §3, §10 |
 
 **Why this round is a record change and not an implementation detail.** Every one of the five decisions
 is a place where implementing the record literally would have meant either inventing a rule (a fake

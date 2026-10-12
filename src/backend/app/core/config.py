@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     llm_provider: Literal["groq"] = "groq"
     llm_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-120b"
+    # Configured, NOT yet enforced across workers: MR-A is serial by construction (only G5a calls the
+    # model, one call at a time). MR-D enforces one in-flight explanation (record §4.5).
     llm_max_concurrency: int = Field(default=1, ge=1)
     llm_max_tokens: int = Field(default=4096, gt=0)
     llm_input_margin_tokens: int = Field(default=256, ge=0)

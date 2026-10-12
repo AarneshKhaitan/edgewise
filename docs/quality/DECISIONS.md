@@ -313,7 +313,7 @@ Plan §05, §06, §14 and §26, which remains baselined text and is listed below
 | Base URL | `https://api.groq.com/openai/v1` |
 | Default model | `openai/gpt-oss-120b` |
 | Output | **strict JSON Schema**: `json_schema` with strict mode, all fields required, closed objects (`additionalProperties: false`), nullable fields explicit |
-| Max concurrency | **1** |
+| Max concurrency | **1** (configured; enforced across workers only from MR-D — see D5) |
 | Max tokens per attempt | **4096** initially |
 | Application daily-call guard | **25** |
 | Initial application spend cap (G5a and demo) | **1000 cents** |
@@ -410,8 +410,8 @@ the `explain` extra, `docs/testing/WAVE-04-ACCEPTANCE.md` §4.5–§4.7, D5.
 
 ## B19 — Read-contract re-expansion for explanations (Wave 4 §8)
 
-**Raised 13 Oct 2026, Aarnesh. Status: RAISED in MR-A, awaiting approval.** Nothing here claims the
-change is baselined. B18 narrowed `ExplanationState` to `not_requested` and typed `attribution` as
+**Raised 13 Oct 2026, Aarnesh. Status: APPROVED 13 Oct 2026** (reported by Aarnesh; the approval is
+linked from MR-A's merge request). Implemented in MR-A. B18 narrowed `ExplanationState` to `not_requested` and typed `attribution` as
 literal `null`, which was right while nothing produced explanations; MR-A produces them, so both are
 re-expanded through change control rather than populated silently.
 
@@ -429,8 +429,9 @@ and `EvidenceItem` schemas used by the dataset routes are unchanged; no `501` ro
 
 ## B10 — The FR-16 pipeline interpretation (Wave 4 §3.2; criterion B10-1)
 
-**Recorded 13 Oct 2026, Aarnesh. Status: DESIGN RECORDED, not approved.** Owners Aarnesh and Aditi.
-Until B10 is approved and baselined, **no FR-16 "multi-agent" compliance is claimed** anywhere — code,
+**Recorded 13 Oct 2026, Aarnesh. Status: design APPROVED 13 Oct 2026** (reported by Aarnesh), **not
+implemented.** Owners Aarnesh and Aditi. Approval does not license a compliance claim: until the approved
+design is implemented and evidenced, **no FR-16 "multi-agent" compliance is claimed** anywhere — code,
 tests, requirement levels, reports, dashboard strings or demo narrative — and FR-16 stays
 `foundation`. Criterion B10-2 is a lint over the code, frontend and test names.
 
@@ -464,7 +465,7 @@ below remain **open**. Owners: Kelvin and Aditi.
 | Account | Groq, on the **free tier**: no payment method and no billing, so no money can be spent |
 | Provider limits for `openai/gpt-oss-120b` (as stated by the team) | **30 requests/minute, 1,000 requests/day, 8,000 tokens/minute, 200,000 tokens/day** |
 | Provider-side hard cap | not applicable: the free tier is unbilled; the limits above are enforced by the provider |
-| Application guard | the B20 reservation ledger, unchanged, as a **usage** guard: `EDGEWISE_BUDGET_CENTS_TOTAL=1000` notional cents, `EDGEWISE_LLM_DAILY_CALLS=25`, concurrency 1 |
+| Application guard | the B20 reservation ledger, unchanged, as a **usage** guard: `EDGEWISE_BUDGET_CENTS_TOTAL=1000` notional cents, `EDGEWISE_LLM_DAILY_CALLS=25`, both enforced in the database. Concurrency 1 is **configured, not yet enforced across workers**: MR-A is serial by construction (G5a, one process, one call at a time); MR-D enforces one in-flight explanation when it adds the automatic worker |
 | Price row | **notional**, at Groq's published paid rate, because the schema requires a positive bound: `input 15`, `output 60` cents per million tokens, source `https://console.groq.com/docs/model/openai/gpt-oss-120b`, read 13 Oct 2026. The record's 15/75 were placeholders; 60 is the published output rate |
 | Key | `GROQ_API_KEY`, only in the ignored local `src/backend/.env`; never in CI, a log, a report or the repository |
 | G5a | `python -m app.explain.g5a --execute …`: at most 3 episode revisions, 12 calls, one call every 65 s, synthetic development evidence marked not held out, figures-only report |
