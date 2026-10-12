@@ -10,10 +10,12 @@
   },
   "dataset_id": "ds-2",
   "excluded_fields": [
+    "reference",
+    "rationale",
+    "evidence_ref",
+    "labeller_id",
     "attribution",
-    "confidence",
-    "candidates",
-    "rationale"
+    "confidence"
   ],
   "case_count": 1,
   "manifest_digest": "sha256:abababababababababababababababababababababababababababababababab",

@@ -367,6 +367,49 @@ def check_episode_fixture(name, item, errors, *, live_only):
         errors.append(f"B18 {name} item {item['id']}: the live feed carries a replay record")
 
 
+# B21 (WAVE-04-ACCEPTANCE §2.3, criterion B21-1): a dataset case carries every IN-04 field.
+B21_CASE_FIELDS = [
+    "discrepancy_id",
+    "reference",
+    "rationale",
+    "evidence_ref",
+    "labelled_at",
+    "case_version",
+]
+B21_REFERENCES = [
+    "information_driven",
+    "liquidity_driven",
+    "stale_pricing",
+    "unresolved",
+    "ambiguous",
+]
+
+
+def check_b21_dataset_contract(spec, errors):
+    schemas = spec["components"]["schemas"]
+    if schemas.get("EvalCaseInput", {}).get("required") != B21_CASE_FIELDS:
+        errors.append(f"B21 EvalCaseInput must require exactly {B21_CASE_FIELDS}")
+    stored = [*B21_CASE_FIELDS[:-1], "labeller_id", "case_version"]
+    if schemas.get("EvalCase", {}).get("required") != stored:
+        errors.append("B21 EvalCase must carry the IN-04 fields and the labeller")
+    if schemas.get("ReferenceLabel", {}).get("enum") != B21_REFERENCES:
+        errors.append(f"B21 ReferenceLabel must be exactly {B21_REFERENCES}")
+    create = schemas.get("EvalDatasetCreate", {}).get("properties", {})
+    if create.get("cases", {}).get("items", {}).get("$ref") != "#/components/schemas/EvalCaseInput":
+        errors.append("B21 EvalDatasetCreate.cases must be EvalCaseInput")
+    if "cases" not in schemas.get("EvalDatasetDetail", {}).get("required", []):
+        errors.append("B21 EvalDatasetDetail must carry its cases")
+
+
+def check_clv_fixture(name, data, errors):
+    """Revision 2.12, decision 5: CLV is unavailable with its reason in Wave 4, never a number."""
+    figures = data.get("figures") or data.get("analytics")
+    if isinstance(figures, dict) and "clv" in figures:
+        clv = figures["clv"]
+        if clv["state"] != "unavailable" or clv["value"] is not None or not clv["reason"]:
+            errors.append(f"decision 5 {name}: clv must be unavailable with a reason")
+
+
 def main() -> int:
     spec = yaml.safe_load((API / "openapi.yaml").read_text(encoding="utf-8"))
     validate(spec)  # A0-1
@@ -377,6 +420,7 @@ def main() -> int:
     check_pagination(spec, ops, errors)
     check_wave2_discrepancy_contract(spec, errors)
     check_wave3_episode_contract(spec, errors)
+    check_b21_dataset_contract(spec, errors)
 
     listed = {entry["file"] for entry in spec["x-fixtures"]}
     on_disk = {p.name for p in (API / "fixtures").glob("*.json")}
@@ -397,6 +441,7 @@ def main() -> int:
         for err in Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(data):
             errors.append(f"A0-2 {entry['file']}: {err.message}")
         covered.update(entry["states"])
+        check_clv_fixture(entry["file"], data, errors)
         if entry["schema"] == "DiscrepancyPage":
             for item in data.get("items", []):
                 if item.get("screening_label") != "experimental" or not item.get("threshold_ref"):

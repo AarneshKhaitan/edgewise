@@ -951,6 +951,37 @@ components:
         created_at: { type: string, format: date-time }
         frozen_at: { type: [string, "null"], format: date-time }
         manifest_digest: { type: [string, "null"], pattern: "^sha256:[0-9a-f]{64}$", description: Set on freeze }
+    ReferenceLabel:
+      type: string
+      description: IN-04's reference. `ambiguous` is distinct from `unresolved` (EVAL-04)
+      enum: [information_driven, liquidity_driven, stale_pricing, unresolved, ambiguous]
+    EvalCaseInput:
+      type: object
+      additionalProperties: false
+      description: |
+        B21 (WAVE-04-ACCEPTANCE §2.3): one labelled case with every field IN-04 requires. The
+        discrepancy is the stable case key. The labeller is the authenticated analyst, never a
+        client-asserted field.
+      required: [discrepancy_id, reference, rationale, evidence_ref, labelled_at, case_version]
+      properties:
+        discrepancy_id: { type: string, description: The stable case key }
+        reference: { $ref: "#/components/schemas/ReferenceLabel" }
+        rationale: { type: string, minLength: 1 }
+        evidence_ref: { type: string, minLength: 1 }
+        labelled_at: { type: string, format: date-time }
+        case_version: { type: string, minLength: 1 }
+    EvalCase:
+      type: object
+      additionalProperties: false
+      required: [discrepancy_id, reference, rationale, evidence_ref, labelled_at, labeller_id, case_version]
+      properties:
+        discrepancy_id: { type: string }
+        reference: { $ref: "#/components/schemas/ReferenceLabel" }
+        rationale: { type: string }
+        evidence_ref: { type: string }
+        labelled_at: { type: string, format: date-time }
+        labeller_id: { type: string }
+        case_version: { type: string }
     EvalDatasetCreate:
       type: object
       additionalProperties: false
@@ -960,13 +991,7 @@ components:
         cases:
           type: array
           minItems: 1
-          items:
-            type: object
-            additionalProperties: false
-            required: [discrepancy_id, label]
-            properties:
-              discrepancy_id: { type: string }
-              label: { type: string }
+          items: { $ref: "#/components/schemas/EvalCaseInput" }
     EvalDatasetFreeze:
       type: object
       additionalProperties: false
@@ -987,13 +1012,14 @@ components:
     EvalDatasetDetail:
       type: object
       additionalProperties: false
-      required: [metadata, dataset, case_ids]
+      required: [metadata, dataset, cases]
       properties:
         metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         dataset: { $ref: "#/components/schemas/EvalDataset" }
-        case_ids:
+        cases:
           type: array
-          items: { type: string }
+          description: Ordered by discrepancy, the order the manifest digest is computed in
+          items: { $ref: "#/components/schemas/EvalCase" }
     EvalDatasetPacket:
       type: object
       additionalProperties: false
@@ -1060,6 +1086,7 @@ x-fixtures:
   - { file: evaldataset.draft.json, schema: EvalDatasetDetail, states: [dataset_draft] }
   - { file: evaldataset.frozen.json, schema: EvalDatasetDetail, states: [dataset_frozen] }
   - { file: evaldataset.packet.json, schema: EvalDatasetPacket, states: [dataset_packet] }
+  - { file: evaldataset.create.json, schema: EvalDatasetCreate, states: [] }
   - { file: error.unauthenticated.json, schema: Error, states: [code_unauthenticated] }
   - { file: error.forbidden.json, schema: Error, states: [code_forbidden] }
   - { file: error.not_found.json, schema: Error, states: [code_not_found] }

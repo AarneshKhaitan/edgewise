@@ -147,3 +147,95 @@ export type ErrorCode =
 export interface ErrorEnvelope {
   error: { code: ErrorCode; message: string; request_id: string };
 }
+
+// Wave 4 MR-C: runs, analytics and evaluation datasets.
+export type BacktestState = "queued" | "running" | "completed" | "partial" | "failed" | "aborted";
+
+export interface BacktestSummary {
+  id: string;
+  state: BacktestState;
+  created_at: string;
+  dataset_id: string;
+  bound_count: number;
+  attempted_count: number;
+  unfinished_count: number;
+}
+
+export interface BacktestPage {
+  metadata: ResponseMetadata;
+  items: BacktestSummary[];
+  next_cursor: string | null;
+}
+
+// OUT-03: an uncomputable figure is unavailable with its reason, never zero. CLV is unavailable
+// throughout Wave 4 (revision 2.12, decision 5).
+export interface Figure {
+  state: "available" | "insufficient" | "unavailable";
+  value: number | null;
+  numerator: number | null;
+  denominator: number;
+  reason: string | null;
+}
+
+export interface AnalyticsFigures {
+  coverage: Figure;
+  accuracy: Figure;
+  ambiguity: Figure;
+  clv: Figure;
+}
+
+export interface BacktestDetail {
+  metadata: ResponseMetadata;
+  backtest: BacktestSummary;
+  failure_reason: string | null;
+  analytics: AnalyticsFigures | null;
+}
+
+export interface Analytics {
+  metadata: ResponseMetadata;
+  figures: AnalyticsFigures;
+}
+
+// B21: a case carries every IN-04 field; the discrepancy is its stable key. `ambiguous` is a
+// reference value distinct from `unresolved` (EVAL-04), and never an explanation classification.
+export type ReferenceLabel = Classification | "ambiguous";
+
+export interface EvalCaseInput {
+  discrepancy_id: string;
+  reference: ReferenceLabel;
+  rationale: string;
+  evidence_ref: string;
+  labelled_at: string;
+  case_version: string;
+}
+
+export interface EvalCase extends EvalCaseInput {
+  labeller_id: string;
+}
+
+export interface EvalDatasetCreate {
+  name: string;
+  cases: EvalCaseInput[];
+}
+
+export interface EvalDataset {
+  id: string;
+  name: string;
+  state: "draft" | "frozen";
+  case_count: number;
+  created_at: string;
+  frozen_at: string | null;
+  manifest_digest: string | null;
+}
+
+export interface EvalDatasetPage {
+  metadata: ResponseMetadata;
+  items: EvalDataset[];
+  next_cursor: string | null;
+}
+
+export interface EvalDatasetDetail {
+  metadata: ResponseMetadata;
+  dataset: EvalDataset;
+  cases: EvalCase[];
+}

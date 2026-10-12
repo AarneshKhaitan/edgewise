@@ -41,11 +41,11 @@
       "reason": null
     },
     "clv": {
-      "state": "available",
-      "value": 0.012,
+      "state": "unavailable",
+      "value": null,
       "numerator": null,
-      "denominator": 90,
-      "reason": null
+      "denominator": 0,
+      "reason": "closing-line value is not computed in Wave 4"
     }
   }
 }

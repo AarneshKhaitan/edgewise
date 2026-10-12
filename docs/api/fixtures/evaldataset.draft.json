@@ -17,9 +17,33 @@
     "frozen_at": null,
     "manifest_digest": null
   },
-  "case_ids": [
-    "d-1001",
-    "d-1002",
-    "d-1003"
+  "cases": [
+    {
+      "discrepancy_id": "d-1001",
+      "reference": "stale_pricing",
+      "rationale": "Synthetic rationale 1",
+      "evidence_ref": "synthetic-evidence-1",
+      "labelled_at": "2026-10-08T09:30:00.000000Z",
+      "labeller_id": "7",
+      "case_version": "case-v1"
+    },
+    {
+      "discrepancy_id": "d-1002",
+      "reference": "liquidity_driven",
+      "rationale": "Synthetic rationale 2",
+      "evidence_ref": "synthetic-evidence-2",
+      "labelled_at": "2026-10-08T09:30:00.000000Z",
+      "labeller_id": "7",
+      "case_version": "case-v1"
+    },
+    {
+      "discrepancy_id": "d-1003",
+      "reference": "ambiguous",
+      "rationale": "Synthetic rationale 3",
+      "evidence_ref": "synthetic-evidence-3",
+      "labelled_at": "2026-10-08T09:30:00.000000Z",
+      "labeller_id": "7",
+      "case_version": "case-v1"
+    }
   ]
 }
