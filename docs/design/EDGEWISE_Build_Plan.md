@@ -267,6 +267,12 @@ redis:7       6379   appendonly yes          # persistence configured, not assum
 
 `make db.up` · `make migrate` · `make seed` (fixture session + captures) · `make api` · `make ingest` · `make test` · `make test.invariants`.
 
+**Wave 2 local worker modes.** `EDGEWISE_INGEST_MODE` and `EDGEWISE_DETECT_MODE` default to
+`disabled`. In development only, `synthetic` runs one fixture-only capture/derivation or detector
+batch; ingest reads `EDGEWISE_SYNTHETIC_PLAN` and detect reads
+`EDGEWISE_DETECT_DERIVATION_ID`. This path has no HTTP transport. No `live` mode is implemented;
+G1/B1/B11/B13 and credentials do not become effective merely by setting an environment variable.
+
 ---
 
 # Part III — Data model and integrity

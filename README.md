@@ -155,7 +155,7 @@ the API at all, from any browser. Proxying removes the failure rather than docum
 Set `EDGEWISE_CORS_ORIGINS` only for a **split-origin deployment**, where the dashboard is served
 from somewhere other than the API. `VITE_API_URL` overrides the client's base for that case.
 
-The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`; in Phase 1 they log `worker.start`, idle, and exit 0 on SIGTERM (Linux) or Ctrl+C / `CTRL_BREAK_EVENT` (Windows).
+The five other processes run as `python -m app.workers.<ingest|dispatch|detect|explain|notify>` from `src/backend`. Dispatch, explain, and notify remain idle. Ingest and detect default to disabled/idle; in development they also support a one-shot synthetic fixture path (`EDGEWISE_INGEST_MODE=synthetic` with a retained-response plan, then `EDGEWISE_DETECT_MODE=synthetic` with the derivation id emitted by ingest). This path makes no network calls and writes only synthetic payloads. Live-provider polling is not wired or enabled; G1/B1/B11/B13 and local credentials remain prerequisites.
 
 The API is **fail-closed**: every `/api/*` route answers `501 not_implemented` until an authentication verifier is configured (Clerk, Phase 10). To work against the fixture-backed routes locally, set `EDGEWISE_AUTH_MODE=disabled` in your `.env`; startup refuses it unless `EDGEWISE_ENVIRONMENT=development`. `EDGEWISE_DEV_IDENTITY` (`analyst`, `privileged` or `pending`) chooses who the development session is, so the frontend can be exercised in each state.
 

@@ -44,9 +44,15 @@ def network_guard(monkeypatch):
 LEVELS = ("foundation", "covered")
 
 
+def _unknown_requirement_ids(requirement_ids, declared):
+    return sorted(set(requirement_ids) - set(declared))
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(config, items):
     bad = []
+    declared = _declared()
+    unknown = set()
     for item in items:
         for mark in item.iter_markers("req"):
             level = mark.kwargs.get("level")
@@ -54,8 +60,13 @@ def pytest_collection_modifyitems(config, items):
                 bad.append(f"{item.nodeid}: req(level={level!r}); expected one of {LEVELS}")
                 continue
             for rid in mark.args:
+                if rid not in declared:
+                    unknown.add(rid)
+                    continue
                 _collected[rid] = _collected.get(rid, 0) + 1
                 _levels.setdefault(rid, set()).add(level)
+    for rid in _unknown_requirement_ids(unknown, declared):
+        bad.append(f"unknown requirement {rid!r}; add it to {REQUIREMENTS_FILE.name}")
     if bad:
         raise pytest.UsageError(
             "every @pytest.mark.req must declare level='foundation' or level='covered', so the "

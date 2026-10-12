@@ -23,7 +23,9 @@ from tests.support.db import connect
 
 pytestmark = [
     pytest.mark.requires_services,
-    pytest.mark.req("DATA-01", "VAL-01", level="foundation"),
+    pytest.mark.req(
+        "DATA-01", "VAL-01", "VAL-02", "VAL-04", "DATA-04", "IN-01", level="foundation"
+    ),
 ]
 
 REV = "0009_derivation_guards"
@@ -179,6 +181,112 @@ def _another_venue(conn):
     return conn.execute("SELECT id FROM venues WHERE provider_id = %s", (provider_id,)).fetchone()[
         0
     ]
+
+
+def _second_snapshot(conn, data, *, transform_version=1):
+    sid, response_id, venue_id, derivation_id, event_id, market_id, outcome_ids, _ = data
+    second_response = conn.execute(
+        "SELECT id FROM poll_responses WHERE session_id=%s AND id<>%s ORDER BY id LIMIT 1",
+        (sid, response_id),
+    ).fetchone()[0]
+    conn.execute(
+        "INSERT INTO response_derivations(derivation_id,session_id,poll_response_id,status,processed_at) "
+        "VALUES(%s,%s,%s,'derived',%s)",
+        (derivation_id, sid, second_response, rows.T1),
+    )
+    conn.execute(
+        "INSERT INTO response_markets(derivation_id,poll_response_id,provider_market_key,venue_id,parser_version,enumerated_at,is_resp_derived) "
+        "VALUES(%s,%s,'match-winner',%s,1,%s,true)",
+        (derivation_id, second_response, venue_id, rows.T1),
+    )
+    conn.execute(
+        "INSERT INTO market_derivations(derivation_id,poll_response_id,provider_market_id,provider_market_key,venue_id,status,processed_at,is_resp_derived) "
+        "VALUES(%s,%s,%s,'match-winner',%s,'derived',%s,true)",
+        (derivation_id, second_response, market_id, venue_id, rows.T1),
+    )
+    snapshot_id = conn.execute(
+        "INSERT INTO market_snapshots(derivation_id,session_id,poll_response_id,provider_market_id,venue_id,provider_market_key,event_id,mapping_version,transform_version,is_derived,received_ts,provider_ts,ordering_basis,outcome_set_state,exclusion_reason) "
+        "VALUES(%s,%s,%s,%s,%s,'match-winner',%s,1,%s,true,%s,NULL,'received_ts','complete',NULL) RETURNING id",
+        (
+            derivation_id,
+            sid,
+            second_response,
+            market_id,
+            venue_id,
+            event_id,
+            transform_version,
+            rows.T2,
+        ),
+    ).fetchone()[0]
+    return (
+        sid,
+        second_response,
+        venue_id,
+        derivation_id,
+        event_id,
+        market_id,
+        outcome_ids,
+        snapshot_id,
+    )
+
+
+@pytest.mark.parametrize("mismatch", [None, "snapshot", "quote"])
+@pytest.mark.requires_services
+def test_snapshot_and_quote_transform_versions_match_derivation(database_at, mismatch):
+    url = database_at("head")
+    with connect(url, autocommit=True) as conn:
+        data = _mapped_snapshot(conn, second_response=True)
+        if mismatch == "snapshot":
+            with pytest.raises(psycopg.errors.ForeignKeyViolation) as error:
+                _second_snapshot(conn, data, transform_version=2)
+            assert error.value.diag.constraint_name == "fk_snapshot_derivation_transform"
+            return
+
+        snapshot_data = _second_snapshot(conn, data)
+        snapshot_id = snapshot_data[7]
+        for key in ("home", "away"):
+            _membership(conn, snapshot_data, key, odds="2")
+        if mismatch == "quote":
+            with pytest.raises(psycopg.errors.ForeignKeyViolation) as error:
+                conn.execute(
+                    "INSERT INTO derived_quotes(market_snapshot_id,canonical_outcome_id,raw_implied,overround,implied_probability,transform_version) "
+                    "VALUES(%s,%s,.5,1,.5,2)",
+                    (snapshot_id, snapshot_data[6]["home"]),
+                )
+            assert error.value.diag.constraint_name == "fk_quote_snapshot_transform"
+        else:
+            _save_de_vig(conn, snapshot_id, snapshot_data[6], {"home": "2", "away": "2"})
+            assert (
+                conn.execute(
+                    "SELECT count(*) FROM derived_quotes WHERE market_snapshot_id=%s",
+                    (snapshot_id,),
+                ).fetchone()[0]
+                == 2
+            )
+
+
+@pytest.mark.parametrize("wrong_venue", [False, True])
+@pytest.mark.requires_services
+def test_first_seen_response_is_bound_to_venue_and_session(database_at, wrong_venue):
+    url = database_at("head")
+    with connect(url, autocommit=True) as conn:
+        data = _mapped_snapshot(conn)
+        _, response_id, venue_id, _, _, _, outcomes, _ = data
+        selected_venue = _another_venue(conn) if wrong_venue else venue_id
+        if wrong_venue:
+            with pytest.raises(psycopg.errors.ForeignKeyViolation) as error:
+                _observation(
+                    conn, selected_venue, response_id, "match-winner", outcomes["home"], "H"
+                )
+            assert error.value.diag.constraint_name == "fk_observation_first_seen_provenance"
+        else:
+            observation_id = _observation(
+                conn, selected_venue, response_id, "match-winner", outcomes["home"], "H"
+            )
+            assert conn.execute(
+                "SELECT first_seen_session_id,first_seen_response_id FROM venue_observations WHERE id=%s",
+                (observation_id,),
+            ).fetchone() == (data[0], response_id)
 
 
 def _observation(

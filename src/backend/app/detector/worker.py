@@ -8,6 +8,8 @@ from decimal import Decimal
 
 import psycopg
 
+from app.detector.statistic import evaluate_batch, evaluate_live
+
 
 @dataclass(frozen=True)
 class DetectorConfig:
@@ -47,33 +49,18 @@ def _evidence(conn: psycopg.Connection, scope_id: int, seq: int, snapshot_id: in
     ).fetchall()
 
 
-def _evaluate(rows, threshold: Decimal):
-    if any(row[4] <= 0 or row[4] >= 1 for row in rows):
-        return "detection_error", "implied probability is outside (0,1)", None
-    outcomes: dict[int, list[tuple]] = {}
-    for row in rows:
-        outcomes.setdefault(row[0], []).append(row)
-    best = None
-    for outcome_id, quotes in outcomes.items():
-        if len(quotes) < 2:
-            continue
-        low, high = min(quotes, key=lambda q: q[4]), max(quotes, key=lambda q: q[4])
-        difference = high[4] - low[4]
-        if best is None or difference > best[0]:
-            best = (difference, outcome_id, low[1], [low, high])
-    if best is None:
-        return "insufficient_coverage", "fewer than two venue observations", None
-    if best[0] >= threshold:
-        return "qualifying", None, best
-    return "no_discrepancy", None, best
-
-
 def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dict:
     """Create/resolve+lock scope, anti-join discovery and exactly-once claims in one transaction."""
     if config.batch_size < 1 or config.threshold < 0:
         raise ValueError("batch_size must be positive and threshold non-negative")
     stamp = now or datetime.now(UTC)
     with psycopg.connect(database_url) as conn, conn.transaction():
+        derivation = conn.execute(
+            "SELECT mode FROM session_derivations WHERE id=%s", (config.derivation_id,)
+        ).fetchone()
+        if derivation is None:
+            raise LookupError(f"derivation {config.derivation_id} does not exist")
+        evaluate = evaluate_live if derivation[0] == "live" else evaluate_batch
         conn.execute(
             "INSERT INTO detector_scopes(scope_key, derivation_id, run_id, created_at) "
             "VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING",
@@ -103,14 +90,41 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
         ).fetchall()
         for (snapshot_id,) in snapshots:
             seq = checkpoint + 1
-            decision, reason, best = _evaluate(
-                _evidence(conn, scope_id, seq, snapshot_id), config.threshold
-            )
+            comparison_rows = _evidence(conn, scope_id, seq, snapshot_id)
+            evaluation = evaluate(comparison_rows, config.threshold)
+            decision, reason, best = evaluation
             conn.execute(
                 "INSERT INTO detector_inputs(scope_id,seq,market_snapshot_id,derivation_id,decision,decision_reason,claimed_at) "
                 "VALUES (%s,%s,%s,%s,%s,%s,%s)",
                 (scope_id, seq, snapshot_id, config.derivation_id, decision, reason, stamp),
             )
+            # Persist the complete comparison set for every decision. Qualifying-only
+            # discrepancy_quotes are the public finding; these rows are the atomic audit input.
+            for quote in comparison_rows:
+                (
+                    outcome_id,
+                    _,
+                    venue_id,
+                    compared_snapshot,
+                    probability,
+                    provider_ts,
+                    received_ts,
+                ) = quote
+                conn.execute(
+                    "INSERT INTO detector_input_quotes "
+                    "(scope_id,seq,venue_id,market_snapshot_id,canonical_outcome_id,implied_probability,provider_ts,received_ts) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (
+                        scope_id,
+                        seq,
+                        venue_id,
+                        compared_snapshot,
+                        outcome_id,
+                        probability,
+                        provider_ts,
+                        received_ts,
+                    ),
+                )
             if decision == "qualifying":
                 statistic, outcome_id, event_id, compared = best
                 cur = conn.execute(
