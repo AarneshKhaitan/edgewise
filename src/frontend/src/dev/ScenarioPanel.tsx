@@ -9,7 +9,7 @@ import { useState } from "react";
 const COOKIE = "edgewise-scenario"; // dev/fixtureApi.ts SCENARIO_COOKIE
 
 // Arrays, not objects: JavaScript puts integer-like keys ("401") first, so object order would lie.
-type Key = "me" | "feed" | "report" | "health" | "sessions" | "ready" | "latency";
+type Key = "me" | "feed" | "report" | "health" | "sessions" | "analytics" | "ready" | "latency";
 type Scenario = Partial<Record<Key, string>>;
 
 const OPTIONS: Record<Key, { label: string; choices: [value: string, text: string][] }> = {
@@ -32,6 +32,10 @@ const OPTIONS: Record<Key, { label: string; choices: [value: string, text: strin
   sessions: {
     label: "Sessions",
     choices: [["fixture", "Fixture"], ["empty", "None planned"], ["503", "503 dependency down"]],
+  },
+  analytics: {
+    label: "Analytics",
+    choices: [["ok", "Figures available"], ["insufficient", "Insufficient cases"], ["unavailable", "No completed run"], ["503", "503 dependency down"]],
   },
   ready: {
     label: "API readiness",

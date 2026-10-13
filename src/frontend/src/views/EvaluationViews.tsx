@@ -1,0 +1,582 @@
+import { type FormEvent, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  RUN_IN_FLIGHT,
+  useAnalytics,
+  useBacktest,
+  useBacktests,
+  useCreateDataset,
+  useDataset,
+  useDatasets,
+  useFreezeDataset,
+  useStartBacktest,
+} from "../api/queries";
+import type {
+  AnalyticsFigures,
+  BacktestState,
+  EvalCaseInput,
+  EvalDataset,
+  Figure,
+  ReferenceLabel,
+} from "../api/types";
+import { useCurrentUser } from "../auth/AuthGate";
+import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
+import { PageHeader, Provenance } from "../components/Provenance";
+import { formatCount, formatPercent, formatTime } from "../lib/format";
+
+// --- the figures (OUT-03: an uncomputable figure is unavailable with its reason, never zero) --------
+
+const FIGURES: { key: keyof AnalyticsFigures; label: string; definition: string }[] = [
+  {
+    key: "coverage",
+    label: "Attribution coverage",
+    definition:
+      "Cases given one of the three supported causes, out of every case. Unresolved, deferred, failed and unfinished cases stay in the denominator.",
+  },
+  {
+    key: "accuracy",
+    label: "Explanation accuracy",
+    definition:
+      "Answers matching the analyst's reference, out of cases whose reference is not ambiguous. Abstentions and failures count as incorrect.",
+  },
+  {
+    key: "ambiguity",
+    label: "Reference ambiguity",
+    definition: "Cases the analyst labelled ambiguous, out of every case.",
+  },
+  {
+    key: "model_unresolved",
+    label: "Model unresolved",
+    definition: "Cases where the model's own answer was unresolved, out of every case. Not the same as ambiguity.",
+  },
+  {
+    key: "clv",
+    label: "Closing-line value",
+    definition: "Not computed in Wave 4.",
+  },
+];
+
+function FigureCard({ label, definition, figure }: { label: string; definition: string; figure: Figure }) {
+  const counts = figure.numerator === null ? null : `${figure.numerator} of ${figure.denominator}`;
+  return (
+    <article className={`figure-card is-${figure.state}`} data-testid="figure" data-state={figure.state}>
+      <h3>{label}</h3>
+      {figure.state === "available" ? (
+        <p className="figure-value">{formatPercent(figure.value, 1)}</p>
+      ) : (
+        <p className="figure-value figure-missing">{figure.state === "insufficient" ? "Insufficient" : "Unavailable"}</p>
+      )}
+      {counts && <p className="figure-counts">{counts}</p>}
+      {figure.reason && <p className="figure-reason">{figure.reason}</p>}
+      <p className="muted figure-definition">{definition}</p>
+    </article>
+  );
+}
+
+function FigureGrid({ figures }: { figures: AnalyticsFigures }) {
+  return (
+    <div className="figure-grid">
+      {FIGURES.map((f) => (
+        <FigureCard key={f.key} label={f.label} definition={f.definition} figure={figures[f.key]} />
+      ))}
+    </div>
+  );
+}
+
+const NO_CLAIM =
+  "Experimental figures over an analyst-labelled dataset: no significance, calibration or final accuracy is claimed.";
+
+/** UC4: the latest completed run's figures. Runs are never merged or averaged. */
+export function AnalyticsView() {
+  const analytics = useAnalytics();
+  const data = analytics.data;
+  return (
+    <section className="view view-analytics">
+      <PageHeader
+        title="Analytics"
+        intro="How the explanations scored on the most recent completed backtest, each figure with its own numerator and denominator."
+        updatedAt={analytics.dataUpdatedAt}
+        refreshing={analytics.isFetching}
+      />
+      {analytics.isPending && <LoadingState what="analytics" />}
+      {analytics.isError && <ErrorState error={analytics.error} onRetry={() => void analytics.refetch()} />}
+      {data && (
+        <>
+          <p className="source-note" data-testid="analytics-source">
+            {data.metadata.run_id !== null ? (
+              <>
+                From <Link to={`/backtests/${data.metadata.run_id}`}>backtest #{data.metadata.run_id}</Link>, the
+                latest completed run. Partial and failed runs never enter these figures.
+              </>
+            ) : (
+              <>No backtest has completed yet, so every figure is unavailable. Start one from Backtests.</>
+            )}
+          </p>
+          <FigureGrid figures={data.figures} />
+          <p className="muted">{NO_CLAIM}</p>
+          <Provenance metadata={data.metadata} />
+        </>
+      )}
+    </section>
+  );
+}
+
+// --- backtests -------------------------------------------------------------------------------------
+
+const RUN_LABEL: Record<BacktestState, string> = {
+  queued: "Queued",
+  running: "Running",
+  completed: "Completed",
+  partial: "Partial",
+  failed: "Failed",
+  aborted: "Aborted",
+};
+
+function RunState({ state }: { state: BacktestState }) {
+  return (
+    <span className={`run-state is-${state}`} data-testid="run-state">
+      {RUN_IN_FLIGHT.has(state) && <span className="spinner" aria-hidden="true" />}
+      {RUN_LABEL[state]}
+    </span>
+  );
+}
+
+const WORKER_NOTE =
+  "A run is executed by the controlled worker, one at a time, with the provider-call cap the operator set. With the model switched off, every case is deferred and nothing is sent.";
+
+/** Start a backtest on a frozen dataset: the third granted write (revision 2.14). */
+function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
+  const navigate = useNavigate();
+  const me = useCurrentUser();
+  const start = useStartBacktest();
+  const datasets = useDatasets();
+  const frozen = (datasets.data?.pages.flatMap((p) => p.items) ?? []).filter((d) => d.state === "frozen");
+  const [datasetId, setDatasetId] = useState(fixedDatasetId ?? "");
+  const [note, setNote] = useState("");
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const id = (fixedDatasetId ?? datasetId).trim();
+    if (!id) return;
+    start.mutate(
+      { dataset_id: id, note: note.trim() || null },
+      { onSuccess: (run) => navigate(`/backtests/${run.id}`) },
+    );
+  };
+
+  const canList = me.privileged && datasets.isSuccess;
+  return (
+    <form className="panel start-run" aria-label="Start a backtest" onSubmit={submit}>
+      <h2>Start a backtest</h2>
+      <p className="muted">{WORKER_NOTE}</p>
+      <div className="form-row">
+        {fixedDatasetId ? (
+          <p>
+            Dataset <strong>{fixedDatasetId}</strong>
+          </p>
+        ) : canList ? (
+          <label>
+            Frozen dataset
+            <select value={datasetId} onChange={(e) => setDatasetId(e.target.value)} required>
+              <option value="">Choose a frozen dataset</option>
+              {frozen.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} · {d.case_count} cases
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label>
+            Frozen dataset id
+            <input value={datasetId} onChange={(e) => setDatasetId(e.target.value)} required inputMode="numeric" />
+          </label>
+        )}
+        <label>
+          Note <span className="muted">(optional)</span>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+        </label>
+        <button type="submit" className="button" disabled={start.isPending}>
+          {start.isPending ? "Starting…" : "Start backtest"}
+        </button>
+      </div>
+      {canList && frozen.length === 0 && (
+        <p className="muted">No dataset is frozen yet. Freeze one under Datasets first.</p>
+      )}
+      {start.isError && <ErrorState error={start.error} />}
+    </form>
+  );
+}
+
+export function BacktestsView() {
+  const runs = useBacktests();
+  const items = runs.data?.pages.flatMap((p) => p.items) ?? [];
+  return (
+    <section className="view view-backtests">
+      <PageHeader
+        title="Backtests"
+        intro="Replays of a frozen, analyst-labelled dataset through the explanation pipeline, pinned to their inputs at creation."
+        updatedAt={runs.dataUpdatedAt}
+        refreshing={runs.isFetching}
+      />
+      <StartBacktest />
+      {runs.isPending && <LoadingState what="backtests" />}
+      {runs.isError && <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />}
+      {runs.isSuccess && items.length === 0 && (
+        <EmptyState title="No backtests yet">Start one above on a frozen dataset.</EmptyState>
+      )}
+      {items.length > 0 && (
+        <div className="table-scroll">
+          <table aria-label="Backtests" className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Run</th>
+                <th scope="col">State</th>
+                <th scope="col">Requested</th>
+                <th scope="col">Dataset</th>
+                <th scope="col" className="num">Bound</th>
+                <th scope="col" className="num">Attempted</th>
+                <th scope="col" className="num">Unfinished</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((r) => (
+                <tr key={r.id} data-testid="backtest">
+                  <th scope="row">
+                    <Link to={`/backtests/${r.id}`}>#{r.id}</Link>
+                  </th>
+                  <td>
+                    <RunState state={r.state} />
+                  </td>
+                  <td>{formatTime(r.created_at)}</td>
+                  <td>{r.dataset_id}</td>
+                  <td className="num">{formatCount(r.bound_count)}</td>
+                  <td className="num">{formatCount(r.attempted_count)}</td>
+                  <td className="num">{formatCount(r.unfinished_count)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {runs.hasNextPage && (
+        <button type="button" className="button button-wide" onClick={() => runs.fetchNextPage()}>
+          Load more
+        </button>
+      )}
+    </section>
+  );
+}
+
+export function BacktestView() {
+  const { id = "" } = useParams();
+  const run = useBacktest(id);
+  const data = run.data;
+  return (
+    <section className="view view-backtest">
+      <Link className="back" to="/backtests">
+        ← Backtests
+      </Link>
+      {run.isPending && <LoadingState what="the backtest" />}
+      {run.isError && <ErrorState error={run.error} onRetry={() => void run.refetch()} />}
+      {data && (
+        <>
+          <PageHeader title={`Backtest #${data.backtest.id}`} updatedAt={run.dataUpdatedAt} refreshing={run.isFetching} polls={false} />
+          <div className="panel run-summary">
+            <RunState state={data.backtest.state} />
+            <dl className="facts">
+              <div>
+                <dt>Dataset</dt>
+                <dd>{data.backtest.dataset_id}</dd>
+              </div>
+              <div>
+                <dt>Requested</dt>
+                <dd>{formatTime(data.backtest.created_at)}</dd>
+              </div>
+              <div>
+                <dt>Cases bound</dt>
+                <dd>{formatCount(data.backtest.bound_count)}</dd>
+              </div>
+              <div>
+                <dt>Sent to the model</dt>
+                <dd>{formatCount(data.backtest.attempted_count)}</dd>
+              </div>
+              <div>
+                <dt>Unfinished</dt>
+                <dd>{formatCount(data.backtest.unfinished_count)}</dd>
+              </div>
+            </dl>
+            {data.failure_reason && <p className="inline-error">Failed: {data.failure_reason}</p>}
+            {RUN_IN_FLIGHT.has(data.backtest.state) && <p className="muted">{WORKER_NOTE}</p>}
+          </div>
+          {data.analytics ? (
+            <>
+              <h2>This run's figures</h2>
+              <FigureGrid figures={data.analytics} />
+              <p className="muted">{NO_CLAIM}</p>
+            </>
+          ) : (
+            <p className="muted">Figures appear once the run settles.</p>
+          )}
+          <Provenance metadata={data.metadata} />
+        </>
+      )}
+    </section>
+  );
+}
+
+// --- datasets (privileged, UC12) -------------------------------------------------------------------
+
+const REFERENCES: [ReferenceLabel, string][] = [
+  ["stale_pricing", "Stale pricing"],
+  ["liquidity_driven", "Liquidity-driven"],
+  ["information_driven", "Information-driven"],
+  ["unresolved", "Unresolved"],
+  ["ambiguous", "Ambiguous"],
+];
+
+const blankCase = (): EvalCaseInput => ({
+  discrepancy_id: "",
+  reference: "stale_pricing",
+  rationale: "",
+  evidence_ref: "",
+  labelled_at: "",
+  case_version: "v1",
+});
+
+function CreateDataset() {
+  const navigate = useNavigate();
+  const create = useCreateDataset();
+  const [name, setName] = useState("");
+  const [cases, setCases] = useState<EvalCaseInput[]>([blankCase()]);
+  const set = (i: number, patch: Partial<EvalCaseInput>) =>
+    setCases((all) => all.map((c, j) => (j === i ? { ...c, ...patch } : c)));
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const labelledAt = new Date().toISOString();
+    create.mutate(
+      { name: name.trim(), cases: cases.map((c) => ({ ...c, labelled_at: labelledAt })) },
+      { onSuccess: (d) => navigate(`/datasets/${d.id}`) },
+    );
+  };
+
+  return (
+    <form className="panel create-dataset" aria-label="Create a dataset" onSubmit={submit}>
+      <h2>Create a dataset</h2>
+      <p className="muted">
+        Label each case by its discrepancy number. One case per episode revision; the labels are never shown to the
+        explanation pipeline.
+      </p>
+      <label className="field">
+        Name
+        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+      </label>
+      {cases.map((c, i) => (
+        <fieldset className="case-row" key={i} aria-label={`Case ${i + 1}`}>
+          <legend>Case {i + 1}</legend>
+          <label>
+            Discrepancy
+            <input
+              value={c.discrepancy_id}
+              onChange={(e) => set(i, { discrepancy_id: e.target.value })}
+              required
+              inputMode="numeric"
+            />
+          </label>
+          <label>
+            Reference
+            <select value={c.reference} onChange={(e) => set(i, { reference: e.target.value as ReferenceLabel })}>
+              {REFERENCES.map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="wide">
+            Rationale
+            <input value={c.rationale} onChange={(e) => set(i, { rationale: e.target.value })} required />
+          </label>
+          <label>
+            Evidence reference
+            <input value={c.evidence_ref} onChange={(e) => set(i, { evidence_ref: e.target.value })} required />
+          </label>
+          <label>
+            Version
+            <input value={c.case_version} onChange={(e) => set(i, { case_version: e.target.value })} required />
+          </label>
+          {cases.length > 1 && (
+            <button type="button" className="button button-quiet" onClick={() => setCases((all) => all.filter((_, j) => j !== i))}>
+              Remove
+            </button>
+          )}
+        </fieldset>
+      ))}
+      <div className="form-row">
+        <button type="button" className="button button-quiet" onClick={() => setCases((all) => [...all, blankCase()])}>
+          Add a case
+        </button>
+        <button type="submit" className="button" disabled={create.isPending}>
+          {create.isPending ? "Creating…" : "Create draft"}
+        </button>
+      </div>
+      {create.isError && <ErrorState error={create.error} />}
+    </form>
+  );
+}
+
+function DatasetState({ dataset }: { dataset: EvalDataset }) {
+  return (
+    <span className={`run-state is-${dataset.state === "frozen" ? "completed" : "queued"}`}>
+      {dataset.state === "frozen" ? "Frozen" : "Draft"}
+    </span>
+  );
+}
+
+export function DatasetsView() {
+  const me = useCurrentUser();
+  const datasets = useDatasets();
+  const items = datasets.data?.pages.flatMap((p) => p.items) ?? [];
+  return (
+    <section className="view view-datasets">
+      <PageHeader
+        title="Evaluation datasets"
+        intro="Analyst-labelled reference cases. A draft can be changed; freezing digests its cases and makes them immutable, and only a frozen dataset can be backtested."
+        updatedAt={datasets.dataUpdatedAt}
+        refreshing={datasets.isFetching}
+        polls={false}
+      />
+      {!me.privileged && (
+        <p className="source-note">Datasets are managed by administrators. You can start backtests on a frozen one.</p>
+      )}
+      {me.privileged && <CreateDataset />}
+      {datasets.isPending && <LoadingState what="datasets" />}
+      {datasets.isError && <ErrorState error={datasets.error} onRetry={() => void datasets.refetch()} />}
+      {datasets.isSuccess && items.length === 0 && <EmptyState title="No datasets yet" />}
+      {items.length > 0 && (
+        <div className="table-scroll">
+          <table aria-label="Datasets" className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Dataset</th>
+                <th scope="col">State</th>
+                <th scope="col" className="num">Cases</th>
+                <th scope="col">Created</th>
+                <th scope="col">Frozen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((d) => (
+                <tr key={d.id} data-testid="dataset">
+                  <th scope="row">
+                    <Link to={`/datasets/${d.id}`}>{d.name}</Link>
+                  </th>
+                  <td>
+                    <DatasetState dataset={d} />
+                  </td>
+                  <td className="num">{d.case_count}</td>
+                  <td>{formatTime(d.created_at)}</td>
+                  <td>{d.frozen_at ? formatTime(d.frozen_at) : "Not yet"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Freeze({ dataset }: { dataset: EvalDataset }) {
+  const freeze = useFreezeDataset(dataset.id);
+  const [confirmed, setConfirmed] = useState(false);
+  return (
+    <form
+      className="panel"
+      aria-label="Freeze this dataset"
+      onSubmit={(e) => {
+        e.preventDefault();
+        freeze.mutate(dataset.case_count);
+      }}
+    >
+      <h2>Freeze</h2>
+      <p className="muted">Freezing is one-way: the {dataset.case_count} cases above become immutable and digested.</p>
+      <label className="checkbox">
+        <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />I have checked
+        these {dataset.case_count} cases
+      </label>
+      <button type="submit" className="button" disabled={!confirmed || freeze.isPending}>
+        {freeze.isPending ? "Freezing…" : "Freeze dataset"}
+      </button>
+      {freeze.isError && <ErrorState error={freeze.error} />}
+    </form>
+  );
+}
+
+export function DatasetView() {
+  const { id = "" } = useParams();
+  const detail = useDataset(id);
+  const data = detail.data;
+  return (
+    <section className="view view-dataset">
+      <Link className="back" to="/datasets">
+        ← Datasets
+      </Link>
+      {detail.isPending && <LoadingState what="the dataset" />}
+      {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
+      {data && (
+        <>
+          <PageHeader title={data.dataset.name} updatedAt={detail.dataUpdatedAt} refreshing={detail.isFetching} polls={false} />
+          <div className="panel">
+            <DatasetState dataset={data.dataset} />
+            <dl className="facts">
+              <div>
+                <dt>Cases</dt>
+                <dd>{data.dataset.case_count}</dd>
+              </div>
+              <div>
+                <dt>Created</dt>
+                <dd>{formatTime(data.dataset.created_at)}</dd>
+              </div>
+              <div>
+                <dt>Manifest</dt>
+                <dd className="mono">{data.dataset.manifest_digest ?? "Assigned when frozen"}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className="table-scroll">
+            <table aria-label="Cases" className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Discrepancy</th>
+                  <th scope="col">Reference</th>
+                  <th scope="col">Rationale</th>
+                  <th scope="col">Evidence</th>
+                  <th scope="col">Labelled</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.cases.map((c) => (
+                  <tr key={c.discrepancy_id} data-testid="case">
+                    <th scope="row">
+                      <Link to={`/d/${c.discrepancy_id}`}>#{c.discrepancy_id}</Link>
+                    </th>
+                    <td>{REFERENCES.find(([v]) => v === c.reference)?.[1] ?? c.reference}</td>
+                    <td>{c.rationale}</td>
+                    <td className="mono">{c.evidence_ref}</td>
+                    <td>
+                      {formatTime(c.labelled_at)} · {c.case_version}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {data.dataset.state === "draft" ? <Freeze dataset={data.dataset} /> : <StartBacktest fixedDatasetId={data.dataset.id} />}
+          <Provenance metadata={data.metadata} />
+        </>
+      )}
+    </section>
+  );
+}

@@ -6,7 +6,7 @@ import { EmptyState, ErrorState, LoadingState, StaleNotice } from "../components
 import { EpisodeBadge } from "../components/EpisodeBadge";
 import { ProbabilityRuler } from "../components/ProbabilityRuler";
 import { PageHeader } from "../components/Provenance";
-import { ExperimentalLabel, EXPLANATION_COPY, ExplanationChip } from "../components/ScreeningBadge";
+import { ExperimentalLabel, EXPLANATION_COPY, ExplanationChip, ThresholdRef } from "../components/ScreeningBadge";
 import {
   formatAge,
   formatClock,
@@ -236,7 +236,9 @@ function Observation({ d }: { d: DiscrepancySummary }) {
       <div className="observation-foot">
         <ExplanationChip state={d.explanation_state} />
         <ExperimentalLabel label={d.screening_label} />
-        <span className="muted">Threshold: {d.threshold_ref}</span>
+        <span className="muted">
+          <ThresholdRef value={d.threshold_ref} />
+        </span>
       </div>
       <EpisodeBadge
         episodeId={d.episode_id}

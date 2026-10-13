@@ -623,10 +623,11 @@ components:
     CitedEvidence:
       type: object
       additionalProperties: false
-      required: [source_id, source_ref, available_at]
+      required: [source_id, source_ref, title, available_at]
       properties:
         source_id: { type: string }
         source_ref: { type: string }
+        title: { type: [string, "null"], description: "The stored item's human title (rev 2.14), e.g. 'kalshi order book at the compared quote'" }
         available_at: { type: string, format: date-time, description: Never after the job's cutoff (BR-07) }
     ExplanationAttribution:
       type: object

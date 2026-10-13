@@ -14,6 +14,8 @@ export type Classification =
 export interface CitedEvidence {
   source_id: string;
   source_ref: string;
+  /** The stored item's human title (rev 2.14). */
+  title: string | null;
   available_at: string;
 }
 
@@ -242,4 +244,15 @@ export interface EvalDatasetDetail {
   metadata: ResponseMetadata;
   dataset: EvalDataset;
   cases: EvalCase[];
+}
+
+// Revision 2.14: the dashboard's three writes, each one granted procedure.
+export interface BacktestRequest {
+  dataset_id: string;
+  note?: string | null;
+}
+
+export interface EvalDatasetFreeze {
+  confirm: true;
+  expected_case_count: number;
 }

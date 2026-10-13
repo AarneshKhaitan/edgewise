@@ -42,6 +42,13 @@ export function Layout() {
             {FEED_HEALTH_IS_FIXTURE && <span className="nav-tag">fixture</span>}
           </NavLink>
           <NavLink to="/sessions">Sessions</NavLink>
+          <span className="rail-section" aria-hidden="true">Evaluation</span>
+          <NavLink to="/backtests">Backtests</NavLink>
+          <NavLink to="/analytics">Analytics</NavLink>
+          <NavLink to="/datasets">
+            Datasets
+            {!me.privileged && <span className="nav-tag">admin</span>}
+          </NavLink>
         </nav>
         <div className="rail-note">
           <p>

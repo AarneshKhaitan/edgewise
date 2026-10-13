@@ -297,9 +297,12 @@ def check_wave2_discrepancy_contract(spec, errors):
     if set(schemas.get("CitedEvidence", {}).get("required", [])) != {
         "source_id",
         "source_ref",
+        "title",
         "available_at",
     }:
-        errors.append("B19 CitedEvidence must require source_id, source_ref, available_at")
+        errors.append(
+            "B19 CitedEvidence must require source_id, source_ref, title (rev 2.14), available_at"
+        )
 
 
 B19_STATES = ["not_requested", "queued", "running", "done", "failed", "deferred"]

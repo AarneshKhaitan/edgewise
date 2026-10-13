@@ -39,11 +39,13 @@
       {
         "source_id": "fixture-news",
         "source_ref": "item-1",
+        "title": "Fixture news item: rate-decision preview",
         "available_at": "2026-10-08T14:10:00.000000Z"
       },
       {
         "source_id": "fixture-news",
         "source_ref": "item-2",
+        "title": "Fixture news item: venue rule change notice",
         "available_at": "2026-10-08T14:15:00.000000Z"
       }
     ]

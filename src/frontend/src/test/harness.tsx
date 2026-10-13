@@ -45,7 +45,7 @@ export interface Reply {
   status?: number;
   body: unknown;
 }
-export type Handler = Reply | ((url: URL) => Reply);
+export type Handler = Reply | ((url: URL, init?: RequestInit) => Reply);
 export type Handlers = Record<string, Handler>;
 
 export const ok = (body: unknown): Reply => ({ body });
@@ -58,28 +58,36 @@ export const unprocessable = (code: "invalid_cursor" | "unknown_filter" | "valid
 });
 
 /** Stub fetch with fixture replies keyed by pathname. An unhandled request fails the test loudly. */
-export function mockApi(handlers: Handlers): { calls: URL[] } {
+export interface SentRequest {
+  url: URL;
+  method: string;
+  body: unknown;
+}
+
+export function mockApi(handlers: Handlers): { calls: URL[]; requests: SentRequest[] } {
   const calls: URL[] = [];
+  const requests: SentRequest[] = [];
   const all: Handlers = {
     "/api/me": ok(ME.analyst),
     "/health": ok(health),
     "/ready": ok(ready),
     ...handlers,
   };
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     // The client calls relative paths (Vite proxies them in development), so resolve against a
     // base the way a browser does rather than requiring an absolute URL.
     const url = new URL(String(input), "http://localhost");
     calls.push(url);
+    requests.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : undefined });
     const handler = all[url.pathname];
     if (!handler) throw new Error(`unhandled request in test: ${url.pathname}`);
-    const reply = typeof handler === "function" ? handler(url) : handler;
+    const reply = typeof handler === "function" ? handler(url, init) : handler;
     return new Response(JSON.stringify(reply.body), {
       status: reply.status ?? 200,
       headers: { "Content-Type": "application/json" },
     });
   });
-  return { calls };
+  return { calls, requests };
 }
 
 /** Make the network itself fail, as when the API is down. */

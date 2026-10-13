@@ -285,7 +285,7 @@ class PostgresDiscrepancyReader:
                     (job_id,),
                 ).fetchone()
                 evidence = conn.execute(
-                    "SELECT i.source_id, i.source_ref, i.available_at FROM explanation_evidence c "
+                    "SELECT i.source_id, i.source_ref, i.title, i.available_at FROM explanation_evidence c "
                     "JOIN evidence_items i ON i.id=c.evidence_item_id WHERE c.job_id=%s "
                     "ORDER BY c.cited_ordinal",
                     (job_id,),
@@ -297,7 +297,8 @@ class PostgresDiscrepancyReader:
             "confidence": None if confidence is None else float(confidence),
             "narrative": narrative,
             "evidence": [
-                {"source_id": s, "source_ref": r, "available_at": _ts(a)} for s, r, a in evidence
+                {"source_id": s, "source_ref": r, "title": t, "available_at": _ts(a)}
+                for s, r, t, a in evidence
             ],
         }
 

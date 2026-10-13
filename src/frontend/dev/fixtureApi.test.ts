@@ -15,13 +15,13 @@ import { SCENARIO_COOKIE, createFixtureApi } from "./fixtureApi";
 // readers' rules, or reviewing the UI against it would be reviewing against something else.
 const api = createFixtureApi(fileURLToPath(new URL("../../../docs/api/fixtures", import.meta.url)));
 
-async function get(path: string, scenario: Record<string, string> = {}) {
+async function get(path: string, scenario: Record<string, string> = {}, method = "GET") {
   let status = 0;
   let body = "";
   let passedOn = false;
   const req = {
     url: path,
-    method: "GET",
+    method,
     headers: { cookie: `${SCENARIO_COOKIE}=${encodeURIComponent(JSON.stringify(scenario))}` },
     socket: { destroy: () => undefined },
   } as unknown as IncomingMessage;
@@ -81,7 +81,33 @@ describe("development fixture API", () => {
   });
 
   it("answers 501 for the contract-only routes, as routers/contract_only.py does", async () => {
-    expect((await get("/api/analytics")).json.error.code).toBe("not_implemented");
+    expect((await get("/api/config")).json.error.code).toBe("not_implemented");
+    expect((await get("/api/export")).status).toBe(501);
+  });
+
+  it("serves the evaluation views from their fixtures (revision 2.14)", async () => {
+    const analytics = await get("/api/analytics");
+    expect(analytics.status).toBe(200);
+    expect(Object.keys(analytics.json.figures)).toContain("model_unresolved");
+    expect((await get("/api/analytics", { analytics: "unavailable" })).json.figures.coverage.state).toBe("unavailable");
+    expect((await get("/api/backtests")).json.items.length).toBeGreaterThan(0);
+    expect((await get("/api/backtests/12")).json.backtest.state).toBe("completed");
+    expect((await get("/api/backtests/999")).status).toBe(404);
+  });
+
+  it("keeps datasets for administrators, as the API does", async () => {
+    expect((await get("/api/eval-datasets")).status).toBe(403);
+    const listed = await get("/api/eval-datasets", { me: "privileged" });
+    expect(listed.status).toBe(200);
+    expect((await get("/api/eval-datasets/ds-2", { me: "privileged" })).json.dataset.state).toBe("frozen");
+  });
+
+  it("accepts exactly the dashboard's three writes and refuses every other one", async () => {
+    expect((await get("/api/backtests", {}, "POST")).status).toBe(202);
+    expect((await get("/api/eval-datasets", { me: "privileged" }, "POST")).status).toBe(201);
+    expect((await get("/api/eval-datasets/ds-1/freeze", { me: "privileged" }, "POST")).status).toBe(200);
+    expect((await get("/api/discrepancies", {}, "POST")).status).toBe(501);
+    expect((await get("/api/config", {}, "PUT")).status).toBe(501);
   });
 
   it("reports a venue with no data as unknown (BR-05)", async () => {

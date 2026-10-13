@@ -61,9 +61,25 @@ export function ScreeningBadge({
         {label === "experimental" ? "Experimental screening" : label}
       </span>
       <span className="muted">
-        Threshold: {thresholdRef}
+        <ThresholdRef value={thresholdRef} />
         {showExplanation && ` · ${EXPLANATION_COPY[explanationState]}`}
       </span>
     </div>
+  );
+}
+
+/** A demonstration or provisional threshold is said so on screen, never passed off as approved. */
+export const isDemoThreshold = (ref: string): boolean => /demo|provisional/i.test(ref);
+
+export function ThresholdRef({ value }: { value: string }) {
+  return (
+    <>
+      Threshold: <span className="mono">{value}</span>
+      {isDemoThreshold(value) && (
+        <span className="badge badge-aside" data-testid="demo-threshold">
+          Demo threshold
+        </span>
+      )}
+    </>
   );
 }

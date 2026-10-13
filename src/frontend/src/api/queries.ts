@@ -1,8 +1,18 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { IN_FLIGHT_POLL_SECONDS, POLL_SECONDS } from "../lib/dataSource";
-import { ApiError, apiGet } from "./client";
+import { ApiError, apiGet, apiPost } from "./client";
 import { fetchHealth, fetchReady } from "./health";
 import type {
+  Analytics,
+  BacktestDetail,
+  BacktestPage,
+  BacktestRequest,
+  BacktestState,
+  BacktestSummary,
+  EvalDataset,
+  EvalDatasetCreate,
+  EvalDatasetDetail,
+  EvalDatasetPage,
   DiscrepancyDetail,
   DiscrepancyPage,
   ExplanationState,
@@ -90,3 +100,83 @@ export const useApiStatus = () =>
     },
     refetchInterval: POLL_MS,
   });
+
+// --- evaluation (Wave 4 MR-C; revision 2.14 puts it on the dashboard) ---------------------------------
+
+/** Runs that will move on their own: the controlled worker picks them up, so keep asking. */
+export const RUN_IN_FLIGHT: ReadonlySet<BacktestState> = new Set(["queued", "running"]);
+
+export const useBacktests = () =>
+  useInfiniteQuery({
+    queryKey: ["backtests"],
+    queryFn: ({ pageParam }) => apiGet<BacktestPage>("/api/backtests", { cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    refetchInterval: (query) =>
+      query.state.data?.pages.some((p) => p.items.some((r) => RUN_IN_FLIGHT.has(r.state)))
+        ? IN_FLIGHT_POLL_SECONDS * 1000
+        : POLL_MS,
+  });
+
+export const useBacktest = (id: string) =>
+  useQuery({
+    queryKey: ["backtest", id],
+    queryFn: () => apiGet<BacktestDetail>(`/api/backtests/${encodeURIComponent(id)}`),
+    refetchInterval: (query) =>
+      query.state.data && RUN_IN_FLIGHT.has(query.state.data.backtest.state)
+        ? IN_FLIGHT_POLL_SECONDS * 1000
+        : false,
+  });
+
+export const useAnalytics = () =>
+  useQuery({
+    queryKey: ["analytics"],
+    queryFn: () => apiGet<Analytics>("/api/analytics"),
+    refetchInterval: POLL_MS,
+  });
+
+export const useDatasets = () =>
+  useInfiniteQuery({
+    queryKey: ["datasets"],
+    queryFn: ({ pageParam }) => apiGet<EvalDatasetPage>("/api/eval-datasets", { cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+  });
+
+export const useDataset = (id: string) =>
+  useQuery({
+    queryKey: ["dataset", id],
+    queryFn: () => apiGet<EvalDatasetDetail>(`/api/eval-datasets/${encodeURIComponent(id)}`),
+  });
+
+export function useCreateDataset() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: EvalDatasetCreate) => apiPost<EvalDataset>("/api/eval-datasets", body),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["datasets"] }),
+  });
+}
+
+export function useFreezeDataset(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (expectedCaseCount: number) =>
+      apiPost<EvalDataset>(`/api/eval-datasets/${encodeURIComponent(id)}/freeze`, {
+        confirm: true,
+        expected_case_count: expectedCaseCount,
+      }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["datasets"] }),
+        client.invalidateQueries({ queryKey: ["dataset", id] }),
+      ]),
+  });
+}
+
+export function useStartBacktest() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: BacktestRequest) => apiPost<BacktestSummary>("/api/backtests", body),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["backtests"] }),
+  });
+}

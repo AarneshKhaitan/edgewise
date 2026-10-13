@@ -28,6 +28,7 @@ export interface Scenario {
   report: "fixture" | "403" | "404" | "503";
   health: "fixture" | "dropped-feed" | "empty" | "503";
   sessions: "fixture" | "empty" | "503";
+  analytics: "ok" | "insufficient" | "unavailable" | "503";
   ready: "ok" | "degraded" | "unavailable" | "network";
   latency: "0" | "1500";
 }
@@ -38,6 +39,7 @@ export const DEFAULT_SCENARIO: Scenario = {
   report: "fixture",
   health: "fixture",
   sessions: "fixture",
+  analytics: "ok",
   ready: "ok",
   latency: "0",
 };
@@ -60,6 +62,11 @@ export function createFixtureApi(fixturesDir: string) {
     feeds: load("feeds.health.json"),
     sessions: load("sessions.list.json"),
     sessionDetails: ["sessions.sealed.json", "sessions.failed.json"].map(load),
+    backtests: load("backtests.list.json"),
+    backtestDetails: ["queued", "running", "completed", "partial", "failed", "aborted"].map((s) => load(`backtest.${s}.json`)),
+    analytics: { ok: load("analytics.ok.json"), insufficient: load("analytics.insufficient.json"), unavailable: load("analytics.unavailable.json") },
+    datasets: load("evaldatasets.list.json"),
+    datasetDetails: ["evaldataset.draft.json", "evaldataset.frozen.json"].map(load),
     me: { analyst: load("me.analyst.json"), privileged: load("me.privileged.json"), pending: load("me.pending.json") },
     health: load("health.ok.json"),
     ready: { ok: load("ready.ok.json"), degraded: load("ready.degraded.json"), unavailable: load("ready.unavailable.json") },
@@ -106,7 +113,9 @@ export function createFixtureApi(fixturesDir: string) {
     const dropConnection = () => req.socket.destroy();
 
     if (s.latency !== "0") await new Promise((r) => setTimeout(r, Number(s.latency)));
-    if (req.method !== "GET") return error(501); // the dashboard is read-only; writes are later waves
+    // The dashboard's only writes (revision 2.14): create/freeze a dataset and start a backtest.
+    const WRITES = [/^\/api\/eval-datasets$/, /^\/api\/eval-datasets\/[^/]+\/freeze$/, /^\/api\/backtests$/];
+    if (req.method !== "GET" && !(req.method === "POST" && WRITES.some((w) => w.test(path)))) return error(501);
 
     // --- unauthenticated routes -------------------------------------------------------------------
     if (path === "/health") return send(200, f.health);
@@ -198,8 +207,36 @@ export function createFixtureApi(fixturesDir: string) {
       return send(200, { metadata: metadata(), session, counts });
     }
 
-    // Everything else in the contract (backtests, analytics, exports, config, prefs, datasets) is
-    // contract-only and answers 501 from the real API too (routers/contract_only.py).
+    // --- evaluation (revision 2.14) ------------------------------------------------------------
+    if (path === "/api/analytics") {
+      if (s.analytics === "503") return error(503);
+      return send(200, { ...f.analytics[s.analytics], metadata: { ...(f.analytics[s.analytics].metadata as Json), generated_at: new Date().toISOString() } });
+    }
+    if (path === "/api/backtests") {
+      if (req.method === "POST") return send(202, (f.backtestDetails[0] as Json).backtest); // queued
+      return send(200, { ...f.backtests, metadata: metadata() });
+    }
+    const runMatch = path.match(/^\/api\/backtests\/([^/]+)$/);
+    if (runMatch) {
+      const found = f.backtestDetails.find((d) => (d.backtest as Json).id === decodeURIComponent(runMatch[1]));
+      return found ? send(200, found) : error(404);
+    }
+    // Datasets are privileged (UC12): the API answers 403 to anyone else.
+    if (path.startsWith("/api/eval-datasets") && s.me !== "privileged") return error(403);
+    if (path === "/api/eval-datasets") {
+      if (req.method === "POST") return send(201, (f.datasetDetails[0] as Json).dataset); // a draft
+      return send(200, { ...f.datasets, metadata: metadata() });
+    }
+    const freezeMatch = path.match(/^\/api\/eval-datasets\/([^/]+)\/freeze$/);
+    if (freezeMatch) return send(200, (f.datasetDetails[1] as Json).dataset); // now frozen
+    const datasetMatch = path.match(/^\/api\/eval-datasets\/([^/]+)$/);
+    if (datasetMatch) {
+      const found = f.datasetDetails.find((d) => (d.dataset as Json).id === decodeURIComponent(datasetMatch[1]));
+      return found ? send(200, found) : error(404);
+    }
+
+    // Everything else (exports, config, prefs) is contract-only and answers 501 from the real API
+    // too (routers/contract_only.py).
     return error(501);
   };
 }

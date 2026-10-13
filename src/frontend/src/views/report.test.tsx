@@ -20,7 +20,9 @@ describe("report (UC2)", () => {
     expect(screen.getByText("Divergence: 7.0 pts")).toBeInTheDocument();
 
     expect(screen.getByText("Experimental screening")).toBeInTheDocument();
-    expect(screen.getByText(/Threshold: synthetic-wave2-v1/)).toBeInTheDocument();
+    expect(screen.getByText("synthetic-wave2-v1")).toBeInTheDocument();
+    expect(screen.getByText("synthetic-wave2-v1").parentElement).toHaveTextContent("Threshold: synthetic-wave2-v1");
+    expect(screen.queryByTestId("demo-threshold")).toBeNull(); // an ordinary reference is not tagged
     expect(screen.getByText(/Explanation not requested/)).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Evidence" })).toBeNull();
   });
@@ -49,7 +51,8 @@ describe("report (UC2)", () => {
     );
     const evidence = screen.getByRole("list", { name: "Evidence" });
     const items = within(evidence).getAllByRole("listitem");
-    expect(items.map((i) => i.textContent?.split(" · ")[1])).toEqual(["item-1", "item-2"]);
+    expect(items.map((i) => i.getAttribute("title"))).toEqual(["item-1", "item-2"]); // cited order
+    expect(items[0]).toHaveTextContent("Fixture news item: rate-decision preview"); // the stored title
     expect(screen.getByText(/Explanation available/)).toBeInTheDocument();
   });
 

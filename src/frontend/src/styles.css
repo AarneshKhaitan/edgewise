@@ -462,3 +462,37 @@ footer { padding: 1rem 2rem 2rem; }
 }
 .scenario-form label { display: flex; flex-direction: column; gap: 0.2rem; font-size: var(--step--1); font-weight: 700; }
 .scenario-form select { font: inherit; font-weight: 400; padding: 0.3rem; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--radius); }
+
+/* --- Evaluation views (revision 2.14): analytics, backtests, datasets ------------------------------ */
+.facts > div { display: contents; }
+.mono { font-family: var(--font-mono, ui-monospace, "Cascadia Mono", Consolas, monospace); font-size: 0.92em; overflow-wrap: anywhere; }
+.rail-section { display: block; margin: 1rem 0 0.25rem; padding: 0 0.75rem; font-size: var(--step--1); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.25rem; }
+.panel h2 { font-size: var(--step-0); margin: 0; }
+.form-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
+.form-row label, .case-row label, .panel > .field { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--step--1); font-weight: 700; min-width: 12rem; flex: 1 1 12rem; }
+.panel input, .panel select { font: inherit; font-weight: 400; color: var(--ink); background: var(--surface-2); border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.45rem 0.6rem; min-width: 0; }
+.panel input:focus-visible, .panel select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.case-row { border: 1px dashed var(--rule); border-radius: var(--radius); padding: 0.75rem; margin: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
+.case-row legend { font-weight: 700; font-size: var(--step--1); padding: 0 0.35rem; }
+.case-row .wide { flex-basis: 100%; }
+.checkbox { display: flex; align-items: center; gap: 0.5rem; }
+.run-state { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700; padding: 0.05rem 0.55rem; border-radius: var(--radius); border: 1px solid var(--rule); font-size: var(--step--1); width: fit-content; }
+.run-state.is-completed { color: var(--up); border-color: currentColor; background: var(--up-bg); }
+.run-state.is-partial { color: var(--degraded); border-color: currentColor; background: var(--degraded-bg); }
+.run-state.is-failed, .run-state.is-aborted { color: var(--down); border-color: currentColor; background: var(--down-bg); }
+.run-state.is-queued, .run-state.is-running { color: var(--pending); border-color: currentColor; background: var(--pending-bg); }
+.figure-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; margin: 0.5rem 0 1rem; }
+.figure-card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.figure-card h3 { font-size: var(--step--1); text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-2); margin: 0; }
+.figure-value { font-size: 2rem; font-weight: 700; margin: 0; color: var(--signal); font-variant-numeric: tabular-nums; }
+.figure-missing { font-size: 1.25rem; color: var(--ink-2); }
+.figure-card.is-unavailable, .figure-card.is-insufficient { background-image: var(--hatch); }
+.figure-counts { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.figure-reason { margin: 0; color: var(--caution-ink); font-size: var(--step--1); }
+.figure-definition { margin: 0; font-size: var(--step--1); }
+.evidence-title { display: block; font-weight: 700; }
+@media (max-width: 40rem) {
+  .form-row label, .case-row label { flex-basis: 100%; }
+  .figure-value { font-size: 1.6rem; }
+}

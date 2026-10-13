@@ -45,7 +45,10 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
             <p className="gap-value">{formatPoints(d.divergence)}</p>
             <p className="gap-caption">
               <span>Divergence: {formatPoints(d.divergence)}</span>
-              <span className="muted">absolute gap in implied probability, observed {formatTime(d.observed_at)}</span>
+              <span className="muted" data-testid="observed">
+                absolute gap in implied probability, market observed {formatTime(d.observed_at)}
+                {d.detected_at !== d.observed_at && <> · detector decided {formatTime(d.detected_at)}</>}
+              </span>
             </p>
           </div>
           <ProbabilityRuler venues={d.venues} divergence={d.divergence} size="large" />
@@ -190,8 +193,12 @@ function Explanation({ a }: { a: ExplanationAttribution }) {
           <h3>Cited evidence</h3>
           <ol aria-label="Evidence" className="evidence">
             {a.evidence.map((e) => (
-              <li key={`${e.source_id}:${e.source_ref}`}>
-                <span className="evidence-source">{e.source_id}</span> · <span>{e.source_ref}</span> · available{" "}
+              <li key={`${e.source_id}:${e.source_ref}`} title={e.source_ref}>
+                <span className="evidence-title">{e.title ?? e.source_ref}</span>
+                <span className="evidence-source">
+                  {e.source_id === FIRST_PARTY_SOURCE ? "First-party market data" : e.source_id}
+                </span>{" "}
+                · available{" "}
                 {formatTime(e.available_at)}
               </li>
             ))}
