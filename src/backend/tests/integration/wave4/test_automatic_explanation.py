@@ -339,3 +339,38 @@ def test_both_live_detection_paths_queue_only_when_the_operator_opts_in(
         ).read_text()
     )
     assert detector_config(policy, 1, refs).explain == refs  # the bounded live session's detector
+
+
+def test_spend_needs_a_real_price_and_operator_configured_ledgers(fresh_db, tmp_path):
+    from app.explain.g5a import G5aRefused
+    from app.explain.worker import check_spend_preconditions
+
+    settings = _settings(fresh_db, (tmp_path / "p").as_uri())
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        with pytest.raises(G5aRefused, match="no llm_prices row"):
+            check_spend_preconditions(conn, settings)
+        record_price(
+            conn,
+            price_ref="groq-test-p1",
+            provider="groq",
+            model_id="openai/gpt-oss-120b",
+            input_cents_per_mtok=15,
+            output_cents_per_mtok=60,
+            source="placeholder",
+        )
+        with pytest.raises(G5aRefused, match="placeholder"):
+            check_spend_preconditions(conn, settings)
+        real = settings.model_copy(update={"llm_price_ref": "groq-test-real"})
+        record_price(
+            conn,
+            price_ref="groq-test-real",
+            provider="groq",
+            model_id="openai/gpt-oss-120b",
+            input_cents_per_mtok=15,
+            output_cents_per_mtok=60,
+            source="a recorded rate for this test",
+        )
+        with pytest.raises(WorkerRefused, match="ledgers"):
+            check_spend_preconditions(conn, real)
+        configure_budgets(conn, cap_cents=10, daily_calls=2)
+        check_spend_preconditions(conn, real)

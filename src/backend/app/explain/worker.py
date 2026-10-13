@@ -20,7 +20,7 @@ from app.core.config import Settings
 from app.explain.budget import SYSTEM_ACCOUNT_BUDGET_REF, SYSTEM_BUDGET_REF
 from app.explain.client import ExplanationClient, GroqClient
 from app.explain.first_party import FirstPartyEvidenceSource
-from app.explain.g5a import DEFAULT_PACE_SECONDS, PacedClient
+from app.explain.g5a import DEFAULT_PACE_SECONDS, PacedClient, check_price
 from app.explain.orchestration import LiveJobRefs, drain, queued_live_jobs
 from app.explain.pipeline import ExplanationPipeline, PipelineConfig, reclaim_expired
 from app.ingest.payload_store import PayloadStore
@@ -71,6 +71,21 @@ def check_startup(settings: Settings, max_calls: int | None) -> None:
         )
 
 
+def check_spend_preconditions(conn: psycopg.Connection, settings: Settings) -> None:
+    """As G5a: a recorded, non-placeholder D5 price, and both ledgers already configured by the
+    operator — the worker never creates a spend cap for itself."""
+    check_price(conn, settings)
+    present = {
+        r[0]
+        for r in conn.execute(
+            "SELECT budget_ref FROM budget_ledger WHERE budget_ref IN (%s, %s)",
+            (SYSTEM_BUDGET_REF, SYSTEM_ACCOUNT_BUDGET_REF),
+        ).fetchall()
+    }
+    if present != {SYSTEM_BUDGET_REF, SYSTEM_ACCOUNT_BUDGET_REF}:
+        raise WorkerRefused("configure the system and system-account ledgers before enabling spend")
+
+
 def run_pass(
     conn: psycopg.Connection, store: PayloadStore, client: PacedClient, settings: Settings
 ) -> dict[int, str]:
@@ -112,6 +127,7 @@ def run_explain_worker(
     store = PayloadStore.from_uri(settings.blob_uri)
     url = settings.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
     with psycopg.connect(url, autocommit=True) as conn:
+        check_spend_preconditions(conn, settings)
         log.info("explain.recovering", queued=len(queued_live_jobs(conn)))
         while not stop_requested():
             states = run_pass(conn, store, paced, settings)
