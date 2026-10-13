@@ -125,6 +125,13 @@ export function AnalyticsView() {
 
 // --- backtests -------------------------------------------------------------------------------------
 
+/** Dataset names by id, so a run says which dataset it replayed rather than a bare number. */
+function useDatasetNames(): (id: string) => string {
+  const datasets = useDatasets();
+  const names = new Map((datasets.data?.pages.flatMap((p) => p.items) ?? []).map((d) => [d.id, d.name]));
+  return (id) => names.get(id) ?? `Dataset ${id}`;
+}
+
 const RUN_LABEL: Record<BacktestState, string> = {
   queued: "Queued",
   running: "Running",
@@ -147,7 +154,7 @@ const WORKER_NOTE =
   "A run is executed by the controlled worker, one at a time, with the provider-call cap the operator set. With the model switched off, every case is deferred and nothing is sent.";
 
 /** Start a backtest on a frozen dataset: the third granted write (revision 2.14). */
-function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
+function StartBacktest({ fixedDatasetId, fixedDatasetName }: { fixedDatasetId?: string; fixedDatasetName?: string }) {
   const navigate = useNavigate();
   const start = useStartBacktest();
   const datasets = useDatasets();
@@ -175,7 +182,7 @@ function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
       <div className="form-row">
         {fixedDatasetId ? (
           <p>
-            Dataset <strong>{fixedDatasetId}</strong>
+            Replays <strong>{fixedDatasetName ?? fixedDatasetId}</strong>
           </p>
         ) : canList ? (
           <label>
@@ -213,6 +220,7 @@ function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
 
 export function BacktestsView() {
   const runs = useBacktests();
+  const datasetName = useDatasetNames();
   const items = runs.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <section className="view view-backtests">
@@ -252,7 +260,7 @@ export function BacktestsView() {
                     <RunState state={r.state} />
                   </td>
                   <td>{formatTime(r.created_at)}</td>
-                  <td>{r.dataset_id}</td>
+                  <td>{datasetName(r.dataset_id)}</td>
                   <td className="num">{formatCount(r.bound_count)}</td>
                   <td className="num">{formatCount(r.attempted_count)}</td>
                   <td className="num">{formatCount(r.unfinished_count)}</td>
@@ -274,6 +282,7 @@ export function BacktestsView() {
 export function BacktestView() {
   const { id = "" } = useParams();
   const run = useBacktest(id);
+  const datasetName = useDatasetNames();
   const data = run.data;
   return (
     <section className="view view-backtest">
@@ -290,7 +299,7 @@ export function BacktestView() {
             <dl className="facts">
               <div>
                 <dt>Dataset</dt>
-                <dd>{data.backtest.dataset_id}</dd>
+                <dd>{datasetName(data.backtest.dataset_id)}</dd>
               </div>
               <div>
                 <dt>Requested</dt>
@@ -593,7 +602,7 @@ export function DatasetView() {
               </tbody>
             </table>
           </div>
-          {data.dataset.state === "draft" ? <Freeze dataset={data.dataset} /> : <StartBacktest fixedDatasetId={data.dataset.id} />}
+          {data.dataset.state === "draft" ? <Freeze dataset={data.dataset} /> : <StartBacktest fixedDatasetId={data.dataset.id} fixedDatasetName={data.dataset.name} />}
           <Provenance metadata={data.metadata} />
         </>
       )}
