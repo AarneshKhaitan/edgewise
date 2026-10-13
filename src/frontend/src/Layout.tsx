@@ -1,55 +1,75 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useCurrentUser } from "./auth/AuthGate";
+import {
+  DEMO_DATA,
+  FEED_HEALTH_IS_FIXTURE,
+  FEED_HEALTH_ROUTE,
+  FIXTURE_API,
+  showsDemoBanner,
+} from "./lib/dataSource";
 
-// Until Wave 3 every discrepancy comes from published fixtures, not live venues (BR-08: demo and
-// cached data are labelled on screen). Switch off with VITE_DEMO_DATA=false when real data lands.
-export const DEMO_DATA = (import.meta.env.VITE_DEMO_DATA as string | undefined) !== "false";
+// Re-exported: tests and the proxy check import these from here.
+export { DEMO_DATA, FEED_HEALTH_IS_FIXTURE, FEED_HEALTH_ROUTE, showsDemoBanner };
 
-// Feed health is fixture-backed unless the API runs the Postgres health reader (Wave 3 §4.8);
-// while it is, its route keeps the label even when the feed and sessions are live.
-export const FEED_HEALTH_IS_FIXTURE =
-  (import.meta.env.VITE_FEED_HEALTH_SOURCE as string | undefined) !== "postgres";
-export const FEED_HEALTH_ROUTE = "/feed-health";
-const FIXTURE_HEALTH_ROUTES = [FEED_HEALTH_ROUTE];
-
-export function showsDemoBanner(
-  pathname: string,
-  demoData: boolean = DEMO_DATA,
-  healthIsFixture: boolean = FEED_HEALTH_IS_FIXTURE,
-): boolean {
-  return (
-    demoData || (healthIsFixture && FIXTURE_HEALTH_ROUTES.some((route) => pathname.startsWith(route)))
-  );
+function bannerText(pathname: string): string {
+  if (FIXTURE_API) return "Demonstration data: shown from published fixtures by the development fixture API, not from live venues.";
+  if (DEMO_DATA) return "Demonstration data: shown from published fixtures, not from live venues.";
+  if (pathname.startsWith(FEED_HEALTH_ROUTE))
+    return "Demonstration data: feed health is still served from published fixtures, not measured from live venues.";
+  return "";
 }
 
 export function Layout() {
   const me = useCurrentUser();
   const { pathname } = useLocation();
+  const banner = showsDemoBanner(pathname);
   return (
     <div className="app">
-      {showsDemoBanner(pathname) && (
-        <p className="demo-banner" role="note" data-testid="demo-banner">
-          Demonstration data: shown from published fixtures, not from live venues.
-        </p>
-      )}
-      <header>
-        <strong>EDGEWISE</strong>
-        <nav aria-label="Main">
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <aside className="rail">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true" />
+          <span className="brand-name">EDGEWISE</span>
+        </div>
+        <nav aria-label="Main" className="rail-nav">
           <NavLink to="/" end>
             Feed
           </NavLink>
-          <NavLink to={FEED_HEALTH_ROUTE}>Feed health</NavLink>
+          <NavLink to={FEED_HEALTH_ROUTE}>
+            Feed health
+            {FEED_HEALTH_IS_FIXTURE && <span className="nav-tag">fixture</span>}
+          </NavLink>
           <NavLink to="/sessions">Sessions</NavLink>
         </nav>
-        <span data-testid="current-user">
-          {me.display_name}
-          {me.privileged ? " (administrator)" : ""}
-        </span>
-      </header>
-      <main>
-        <Outlet />
-      </main>
-      <footer className="muted">Research and analytics only.</footer>
+        <div className="rail-note">
+          <p>
+            <strong>Experimental screening.</strong> Flags are provisional, screened against a fixed
+            threshold that has not been calibrated.
+          </p>
+        </div>
+        <div className="rail-user">
+          <span className="rail-user-label">Signed in as</span>
+          <span data-testid="current-user">
+            {me.display_name}
+            {me.privileged ? " (administrator)" : ""}
+          </span>
+        </div>
+      </aside>
+      <div className="workspace">
+        {banner && (
+          <p className="demo-banner" role="note" data-testid="demo-banner">
+            {bannerText(pathname)}
+          </p>
+        )}
+        <main id="main" tabIndex={-1}>
+          <Outlet />
+        </main>
+        <footer className="muted">
+          Research and analytics only. Nothing here is a recommendation to act on a price.
+        </footer>
+      </div>
     </div>
   );
 }

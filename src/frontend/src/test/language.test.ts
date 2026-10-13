@@ -29,6 +29,26 @@ describe("neutral, analytical language (BR-01)", () => {
     expect(offenders).toEqual([]);
   });
 
+  // C-10 and B10-2 (WAVE-04): no claim of calibrated significance or final accuracy, and no
+  // multi-agent compliance claim, until the evidence exists. Saying it is NOT calibrated is fine.
+  const CLAIMS = /\b(statistically significant|significant at|calibrated (?:significance|threshold)|validated accuracy|multi-agent)\b/i;
+
+  it("makes no significance, accuracy or multi-agent claim (C-10, B10-2)", () => {
+    const offenders: string[] = [];
+    for (const file of sourceFiles(join(__dirname, ".."))) {
+      readFileSync(file, "utf8")
+        .split("\n")
+        .forEach((line, i) => {
+          if (line.trim().startsWith("//") || line.trim().startsWith("*")) return;
+          if (/\bno calibrated significance\b|\bnot (?:been )?calibrated\b/i.test(line)) return; // the disclaimer itself
+          const hit = line.match(CLAIMS);
+          if (hit) offenders.push(`${file}:${i + 1}: ${hit[0]}`);
+        });
+    }
+    expect(offenders).toEqual([]);
+    expect("a statistically significant gap").toMatch(CLAIMS);
+  });
+
   it("flags the words it is meant to (the check itself works)", () => {
     for (const phrase of ["a profit opportunity", "place a bet", "stake 10", "guaranteed arbitrage", "buy now"]) {
       expect(phrase).toMatch(FORBIDDEN);

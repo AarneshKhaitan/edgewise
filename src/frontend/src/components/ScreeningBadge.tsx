@@ -10,22 +10,59 @@ export const EXPLANATION_COPY: Record<ExplanationState, string> = {
   deferred: "Explanation deferred — budget or provider limit, not a result",
 };
 
+/** What kind of state each one is, for styling: waiting, settled-with-result, or operational stop. */
+export const EXPLANATION_TONE: Record<ExplanationState, "idle" | "pending" | "result" | "stopped"> = {
+  not_requested: "idle",
+  queued: "pending",
+  running: "pending",
+  done: "result",
+  failed: "stopped",
+  deferred: "stopped",
+};
+
+/** The experimental-screening label (B9/B15). It is shown on every discrepancy, everywhere. */
+export function ExperimentalLabel({ label }: { label: ScreeningLabel }) {
+  return (
+    <span className="badge badge-experimental" title="Provisional screening against a fixed threshold; not calibrated">
+      {label === "experimental" ? "Experimental screening" : label}
+    </span>
+  );
+}
+
+/** The explanation job's state as a compact chip. `data-kind` is the machine state. */
+export function ExplanationChip({ state, withCopy = true }: { state: ExplanationState; withCopy?: boolean }) {
+  return (
+    <span className={`chip chip-${EXPLANATION_TONE[state]}`} data-kind={state}>
+      <span className="chip-dot" aria-hidden="true" />
+      {withCopy ? EXPLANATION_COPY[state] : state.replace("_", " ")}
+    </span>
+  );
+}
+
+/**
+ * The screening line: label, the threshold it was screened against, and the explanation state.
+ * `showExplanation=false` where a fuller explanation panel already states it (the report), so the
+ * copy is said once on a page.
+ */
 export function ScreeningBadge({
   label,
   thresholdRef,
   explanationState,
+  showExplanation = true,
 }: {
   label: ScreeningLabel;
   thresholdRef: string;
   explanationState: ExplanationState;
+  showExplanation?: boolean;
 }) {
   return (
     <div className="screening-status">
-      <span className="badge badge-notice" data-kind={explanationState}>
+      <span className="badge badge-experimental" data-kind={explanationState}>
         {label === "experimental" ? "Experimental screening" : label}
       </span>
       <span className="muted">
-        Threshold: {thresholdRef} · {EXPLANATION_COPY[explanationState]}
+        Threshold: {thresholdRef}
+        {showExplanation && ` · ${EXPLANATION_COPY[explanationState]}`}
       </span>
     </div>
   );
