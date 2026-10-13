@@ -1,0 +1,311 @@
+{
+  "report_type": "Wave 2 bounded real session (development)",
+  "generated_at": "2026-10-13T11:57:32+00:00",
+  "screening_label": "experimental",
+  "policy": {
+    "path": "config/wave2/live-policy-v1.json",
+    "sha256": "464b2d9ad6cee3d66eaacf2d94c1011ac99cb335fedcf0d9dbf9d8dc48962fc8",
+    "threshold_ref": "wave4-demo-policy-v1-0.01-provisional",
+    "values": {
+      "poll_cadence_seconds": 30,
+      "freshness_seconds": 70,
+      "alignment_seconds": 15,
+      "health_deadline_seconds": 140,
+      "detector_threshold": "0.01"
+    }
+  },
+  "mapping_version": 1,
+  "minutes": 5,
+  "session": {
+    "id": 5,
+    "state": "sealed",
+    "drain_outcome": "complete",
+    "planned_start": "2026-10-13T11:52:29.533850+00:00",
+    "planned_end": "2026-10-13T11:57:29.533850+00:00",
+    "opened_at": "2026-10-13T11:52:29.577187+00:00",
+    "sealed_at": "2026-10-13T11:57:29.922212+00:00"
+  },
+  "venues": {
+    "kalshi": {
+      "attempt_outcomes": {
+        "ok": 29
+      },
+      "responses": 29,
+      "max_gap_between_responses_seconds": 31.255571,
+      "health": "healthy",
+      "snapshots": 19
+    },
+    "polymarket": {
+      "attempt_outcomes": {
+        "ok": 10
+      },
+      "responses": 10,
+      "max_gap_between_responses_seconds": 30.62594,
+      "health": "healthy",
+      "snapshots": 30
+    },
+    "test-venue-prov-3ac879be14": {
+      "attempt_outcomes": {},
+      "responses": 0,
+      "max_gap_between_responses_seconds": null,
+      "health": "degraded",
+      "snapshots": 0
+    },
+    "test-venue-prov-7295ba8530": {
+      "attempt_outcomes": {},
+      "responses": 0,
+      "max_gap_between_responses_seconds": null,
+      "health": "degraded",
+      "snapshots": 0
+    }
+  },
+  "derivation": {
+    "id": 5,
+    "state": "complete",
+    "mapping_version": 1,
+    "transform_version": 2,
+    "response_status": {
+      "derived": 39
+    },
+    "market_status": {
+      "derived": 49,
+      "incomplete_outcome_set": 10
+    },
+    "derived_quotes": 98
+  },
+  "detector": {
+    "scope_id": 7,
+    "scope_key": "wave2-live-fomc",
+    "threshold_ref": "wave4-demo-policy-v1-0.01-provisional",
+    "screening_label": "experimental",
+    "decisions": {
+      "insufficient_coverage": 31,
+      "qualifying": 18
+    },
+    "decision_reasons": {
+      "fewer than two venue observations": 3,
+      "fewer than two venue observations within the freshness/alignment policy": 28,
+      "qualifying": 18
+    },
+    "processing_order_contiguous": true,
+    "checkpoint_last_seq": 49,
+    "discrepancies": [
+      {
+        "id": 1,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 2,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 3,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 4,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 5,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 6,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 7,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 8,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 9,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 10,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 11,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 12,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 13,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 14,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 15,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 16,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 17,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      },
+      {
+        "id": 18,
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "statistic": "0.010101010101",
+        "screening_label": "experimental",
+        "threshold_ref": "wave4-demo-policy-v1-0.01-provisional"
+      }
+    ]
+  },
+  "wave3": {
+    "episodes": [
+      {
+        "event": "fomc-2026-10-hike-25bps",
+        "outcome": "yes",
+        "state": "closed",
+        "opened_seq": 4,
+        "closed_seq": 49,
+        "close_reason": "scope_finalized",
+        "revisions": 1,
+        "discrepancies": 18
+      }
+    ],
+    "finalization": {
+      "last_seq": 49,
+      "episodes_closed": 1
+    },
+    "feed_health": {
+      "kalshi": {
+        "state": "unknown",
+        "rejection_rate": null,
+        "markets_parsed_in_window": 0,
+        "policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+        "events": [
+          "none -> unknown (first_evaluation)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)"
+        ]
+      },
+      "polymarket": {
+        "state": "unknown",
+        "rejection_rate": null,
+        "markets_parsed_in_window": 0,
+        "policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+        "events": [
+          "none -> unknown (first_evaluation)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)"
+        ]
+      },
+      "test-venue-prov-3ac879be14": {
+        "state": "unknown",
+        "rejection_rate": null,
+        "markets_parsed_in_window": 0,
+        "policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+        "events": [
+          "none -> unknown (first_evaluation)"
+        ]
+      },
+      "test-venue-prov-7295ba8530": {
+        "state": "unknown",
+        "rejection_rate": null,
+        "markets_parsed_in_window": 0,
+        "policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+        "events": [
+          "none -> unknown (first_evaluation)"
+        ]
+      }
+    }
+  },
+  "notes": [
+    "Raw provider bodies are retained only in the local content-addressed store, not in Git.",
+    "Detector output is an experimental screening flag; no statistical validation is claimed."
+  ]
+}

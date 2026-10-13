@@ -1,0 +1,152 @@
+{
+  "report_type": "Wave 2 bounded real session (development)",
+  "generated_at": "2026-10-13T11:51:35+00:00",
+  "screening_label": "experimental",
+  "policy": {
+    "path": "config/wave2/live-policy-v1.json",
+    "sha256": "30d38673740af41ae9f5f879ab9f1eabfd3135ee202b9c27b92066c662aec1e5",
+    "threshold_ref": "wave2-live-policy-v1@b08569f62242",
+    "values": {
+      "poll_cadence_seconds": 30,
+      "freshness_seconds": 70,
+      "alignment_seconds": 15,
+      "health_deadline_seconds": 140,
+      "detector_threshold": "0.05"
+    }
+  },
+  "mapping_version": 1,
+  "minutes": 5,
+  "session": {
+    "id": 4,
+    "state": "sealed",
+    "drain_outcome": "complete",
+    "planned_start": "2026-10-13T11:46:31.908431+00:00",
+    "planned_end": "2026-10-13T11:51:31.908431+00:00",
+    "opened_at": "2026-10-13T11:46:31.957875+00:00",
+    "sealed_at": "2026-10-13T11:51:32.165056+00:00"
+  },
+  "venues": {
+    "kalshi": {
+      "attempt_outcomes": {
+        "ok": 27
+      },
+      "responses": 27,
+      "max_gap_between_responses_seconds": 31.937423,
+      "health": "healthy",
+      "snapshots": 18
+    },
+    "polymarket": {
+      "attempt_outcomes": {
+        "ok": 10,
+        "timeout": 1
+      },
+      "responses": 10,
+      "max_gap_between_responses_seconds": 40.208935,
+      "health": "healthy",
+      "snapshots": 30
+    },
+    "test-venue-prov-3ac879be14": {
+      "attempt_outcomes": {},
+      "responses": 0,
+      "max_gap_between_responses_seconds": null,
+      "health": "degraded",
+      "snapshots": 0
+    },
+    "test-venue-prov-7295ba8530": {
+      "attempt_outcomes": {},
+      "responses": 0,
+      "max_gap_between_responses_seconds": null,
+      "health": "degraded",
+      "snapshots": 0
+    }
+  },
+  "derivation": {
+    "id": 4,
+    "state": "complete",
+    "mapping_version": 1,
+    "transform_version": 2,
+    "response_status": {
+      "derived": 37
+    },
+    "market_status": {
+      "derived": 48,
+      "incomplete_outcome_set": 9
+    },
+    "derived_quotes": 96
+  },
+  "detector": {
+    "scope_id": 5,
+    "scope_key": "wave2-live-fomc",
+    "threshold_ref": "wave2-live-policy-v1@b08569f62242",
+    "screening_label": "experimental",
+    "decisions": {
+      "insufficient_coverage": 30,
+      "no_discrepancy": 18
+    },
+    "decision_reasons": {
+      "fewer than two venue observations": 3,
+      "fewer than two venue observations within the freshness/alignment policy": 27,
+      "no_discrepancy": 18
+    },
+    "processing_order_contiguous": true,
+    "checkpoint_last_seq": 48,
+    "discrepancies": []
+  },
+  "wave3": {
+    "episodes": [],
+    "finalization": {
+      "last_seq": 48,
+      "episodes_closed": 0
+    },
+    "feed_health": {
+      "kalshi": {
+        "state": "unknown",
+        "rejection_rate": null,
+        "markets_parsed_in_window": 0,
+        "policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+        "events": [
+          "none -> unknown (first_evaluation)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)"
+        ]
+      },
+      "polymarket": {
+        "state": "unknown",
+        "rejection_rate": null,
+        "markets_parsed_in_window": 0,
+        "policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+        "events": [
+          "none -> unknown (first_evaluation)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)",
+          "unknown -> up (success_observed)",
+          "up -> unknown (session_drained)"
+        ]
+      },
+      "test-venue-prov-3ac879be14": {
+        "state": "unknown",
+        "rejection_rate": null,
+        "markets_parsed_in_window": 0,
+        "policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+        "events": [
+          "none -> unknown (first_evaluation)"
+        ]
+      },
+      "test-venue-prov-7295ba8530": {
+        "state": "unknown",
+        "rejection_rate": null,
+        "markets_parsed_in_window": 0,
+        "policy_ref": "wave3-health-policy-v1@1f66501b0d81",
+        "events": [
+          "none -> unknown (first_evaluation)"
+        ]
+      }
+    }
+  },
+  "notes": [
+    "Raw provider bodies are retained only in the local content-addressed store, not in Git.",
+    "Detector output is an experimental screening flag; no statistical validation is claimed."
+  ]
+}
