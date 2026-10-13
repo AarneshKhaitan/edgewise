@@ -461,6 +461,7 @@ def unavailable_figures(reason: str) -> dict[str, Any]:
         "coverage": _unavailable(reason),
         "accuracy": _unavailable(reason),
         "ambiguity": _unavailable(reason),
+        "model_unresolved": _unavailable(reason),
         "clv": _unavailable(CLV_REASON),
     }
 
@@ -539,7 +540,7 @@ class PostgresEvaluationReader:
         if not rows:
             return None
         figures = unavailable_figures("")
-        for metric in ("coverage", "accuracy", "ambiguity"):
+        for metric in ("coverage", "accuracy", "ambiguity", "model_unresolved"):
             figures[metric] = _figure(rows.get(metric))
         return figures
 

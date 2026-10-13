@@ -30,6 +30,13 @@
       "denominator": 90,
       "reason": null
     },
+    "model_unresolved": {
+      "state": "available",
+      "value": 0.2,
+      "numerator": 18,
+      "denominator": 90,
+      "reason": null
+    },
     "clv": {
       "state": "unavailable",
       "value": null,

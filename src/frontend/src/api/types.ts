@@ -181,6 +181,7 @@ export interface AnalyticsFigures {
   coverage: Figure;
   accuracy: Figure;
   ambiguity: Figure;
+  model_unresolved: Figure;
   clv: Figure;
 }
 

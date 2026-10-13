@@ -7,6 +7,9 @@ Coverage and accuracy sit on orthogonal axes over the same cases:
 * accuracy — prediction equals reference ÷ every case with a scorable reference. Abstentions,
   failures and unfinished cases count as incorrect (QP M4); only `ambiguous` references are excluded;
 * reference ambiguity — `ambiguous` references ÷ all reference cases (EVAL-04, record §7.3).
+  An `unresolved` reference is a scorable label, never ambiguity (revision 2.12, row 17);
+* model unresolved — cases whose outcome is `unresolved` ÷ all cases: the model's
+  abstentions, reported on their own rather than folded into ambiguity.
 
 An empty denominator is unavailable — a NULL value — never zero (OUT-03, EVAL-08). Closing-line
 value is not computed in Wave 4 and is served unavailable with its reason (revision 2.12, 5).
@@ -21,7 +24,7 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 METHOD_VERSION = "wave4-metrics-v1"
 SUPPORTED = frozenset({"information_driven", "liquidity_driven", "stale_pricing"})
-METRICS = ("coverage", "accuracy", "ambiguity")
+METRICS = ("coverage", "accuracy", "ambiguity", "model_unresolved")
 CLV_REASON = "closing-line value is not computed in Wave 4"
 
 
@@ -47,4 +50,5 @@ def compute(cases: Iterable[tuple[str, str | None]]) -> list[Metric]:
         Metric("coverage", sum(out in SUPPORTED for _, out in cases), len(cases)),
         Metric("accuracy", sum(out == ref for ref, out in scorable), len(scorable)),
         Metric("ambiguity", sum(ref == "ambiguous" for ref, _ in cases), len(cases)),
+        Metric("model_unresolved", sum(out == "unresolved" for _, out in cases), len(cases)),
     ]

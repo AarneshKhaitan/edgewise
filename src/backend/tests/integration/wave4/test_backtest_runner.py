@@ -156,6 +156,7 @@ def test_a_run_explains_each_case_at_its_own_cutoff_and_completes_with_its_metri
             "coverage": (2, 2),
             "accuracy": (1, 2),
             "ambiguity": (0, 2),
+            "model_unresolved": (0, 2),
         }
         assert queued_runs(conn) == []
     body = make_client_for(url).get(f"/api/backtests/{w['run']}").json()
@@ -310,6 +311,7 @@ def test_c8_metrics_report_their_denominators_and_an_empty_one_is_unavailable():
         "coverage": (0, 0, None),
         "accuracy": (0, 0, None),
         "ambiguity": (0, 0, None),
+        "model_unresolved": (0, 0, None),
     }
     cases = [
         ("stale_pricing", "stale_pricing"),  # correct
@@ -318,7 +320,12 @@ def test_c8_metrics_report_their_denominators_and_an_empty_one_is_unavailable():
         ("information_driven", None),  # unfinished: in both denominators, neither numerator
     ]
     got = {m.name: (m.numerator, m.denominator) for m in metrics.compute(cases)}
-    assert got == {"coverage": (2, 4), "accuracy": (1, 3), "ambiguity": (1, 4)}
+    assert got == {
+        "coverage": (2, 4),
+        "accuracy": (1, 3),
+        "ambiguity": (1, 4),
+        "model_unresolved": (1, 4),
+    }
 
 
 @pytest.mark.req("EVAL-04", level="foundation")
@@ -329,6 +336,21 @@ def test_c9_ambiguous_and_unresolved_references_are_distinct():
     }
     assert got["accuracy"] == (1, 1)  # an `unresolved` reference is scorable
     assert got["ambiguity"] == (1, 2)  # only `ambiguous` is excluded and counted as ambiguous
+    assert got["model_unresolved"] == (2, 2)  # the model's abstentions, reported on their own
+
+
+@pytest.mark.req("EVAL-04", level="foundation")
+def test_model_unresolved_outcomes_are_their_own_rate_never_ambiguity():
+    cases = [
+        ("stale_pricing", "unresolved"),  # the model abstained on a labelled case
+        ("unresolved", "unresolved"),  # a correct abstention
+        ("unresolved", "stale_pricing"),  # a wrong attribution of an unresolved reference
+        ("ambiguous", "liquidity_driven"),
+    ]
+    got = {m.name: (m.numerator, m.denominator) for m in metrics.compute(cases)}
+    assert got["ambiguity"] == (1, 4)  # references only: an `unresolved` reference never counts
+    assert got["model_unresolved"] == (2, 4)  # outcomes only, whatever the reference says
+    assert got["accuracy"] == (1, 3)
 
 
 CLAIMS = re.compile(

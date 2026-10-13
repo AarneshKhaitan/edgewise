@@ -251,7 +251,7 @@ paths:
     get:
       tags: [analytics]
       operationId: getAnalytics
-      summary: Coverage, accuracy, ambiguity and CLV (UC4)
+      summary: Coverage, accuracy, ambiguity, model-unresolved rate and CLV (UC4)
       description: |
         Coverage and accuracy are separate figures, each with its denominator, never combined
         (EVAL-11). A figure with no data is unavailable, never zero (EVAL-08). Incompatible
@@ -891,11 +891,15 @@ components:
     AnalyticsFigures:
       type: object
       additionalProperties: false
-      required: [coverage, accuracy, ambiguity, clv]
+      required: [coverage, accuracy, ambiguity, model_unresolved, clv]
       properties:
         coverage: { $ref: "#/components/schemas/Figure" }
         accuracy: { $ref: "#/components/schemas/Figure" }
         ambiguity: { $ref: "#/components/schemas/Figure" }
+        model_unresolved:
+          $ref: "#/components/schemas/Figure"
+          description: Cases whose model outcome is unresolved, over all cases. Separate from
+            ambiguity, which counts ambiguous reference labels.
         clv: { $ref: "#/components/schemas/Figure" }
     Analytics:
       type: object
