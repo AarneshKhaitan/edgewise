@@ -55,4 +55,6 @@ unsynchronised commits, and limited vitest to two workers; the gate above is the
 - **PROC-08, PERF-06** — not registered (2.12 row 16). **IN-04, BR-09, EVAL-04** stay `foundation`:
   no frozen held-out dataset exists. No accuracy, significance or calibration is claimed (C-10).
 - **Auth.** MR-E (Clerk) is not started; required auth stays fail-closed `501`.
-- **For review:** the two narrowed liveness conditions of 2.13 row 6.
+- **Liveness gate:** approved by the owner on 13 Oct 2026 and recorded as 2.13 row 6 (corrected: a
+  terminal run holds no current lease, so the lease condition is not a narrowing). The regression tests
+  for it postdate the gate above and ran as focused tests only.

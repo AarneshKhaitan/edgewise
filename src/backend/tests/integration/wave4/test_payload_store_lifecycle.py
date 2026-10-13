@@ -16,6 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 from urllib.parse import quote
 
+import psycopg
 import pytest
 
 from app.ingest.payload_store import (
@@ -303,3 +304,102 @@ def test_a45_every_module_that_writes_a_reference_takes_it_from_put():
     writers = {name: text for name, text in _modules() if REFERENCE_COLUMNS.search(text)}
     assert set(writers) >= {"ingest/capture.py", "explain/evidence.py", "explain/pipeline.py"}
     assert [name for name, text in writers.items() if ".put(" not in text] == []
+
+
+# --- the terminal lease lifecycle the lease condition relies on (rev 2.13 row 6, as corrected) -------
+
+
+def _terminalized_world(url: str) -> dict:
+    """A run that was running under a lease, every case settled, then terminalized completed."""
+    w = ev.world(url)
+    with connect(url, autocommit=True) as conn:
+        for d in w["discrepancies"]:
+            ev.case_job(conn, w, str(d))
+            conn.execute(
+                "SELECT record_case_result(%s, %s, %s, 'unresolved')",
+                (w["run"], w["capability"], str(d)),
+            )
+        conn.execute(
+            "SELECT terminalize_run(%s, %s, 'completed', NULL)", (w["run"], w["capability"])
+        )
+    return w
+
+
+def test_terminalization_supersedes_the_lease_and_leaves_no_current_lease(fresh_db):
+    w = _terminalized_world(fresh_db)
+    with connect(fresh_db, autocommit=True) as conn:
+        assert conn.execute(
+            "SELECT epoch, superseded_at IS NOT NULL FROM run_leases WHERE run_id = %s",
+            (w["run"],),
+        ).fetchall() == [(1, True)]  # the one lease, superseded by terminalize_run itself
+        assert (
+            conn.execute(
+                "SELECT count(*) FROM backtest_runs r JOIN run_leases l ON l.run_id = r.id "
+                "WHERE r.is_terminal AND l.superseded_at IS NULL"
+            ).fetchone()[0]
+            == 0
+        )  # no terminal run anywhere holds a current lease
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        "SELECT record_case_result(%(run)s, %(cap)s, %(case)s, 'unresolved')",
+        "SELECT record_backtest_result(%(run)s, %(cap)s, 'late', 1, 1, 1, 'm')",
+        "SELECT terminalize_run(%(run)s, %(cap)s, 'failed', 'late')",
+    ],
+)
+def test_a_stale_capability_cannot_write_after_terminalization(fresh_db, write):
+    w = _terminalized_world(fresh_db)
+    params = {"run": w["run"], "cap": w["capability"], "case": str(w["discrepancies"][0])}
+    with connect(fresh_db, autocommit=True) as conn:
+        before = conn.execute(
+            "SELECT (SELECT count(*) FROM run_case_results WHERE run_id = %(run)s), "
+            "(SELECT count(*) FROM backtest_results WHERE run_id = %(run)s), "
+            "(SELECT state FROM backtest_runs WHERE id = %(run)s)",
+            params,
+        ).fetchone()
+        with pytest.raises(psycopg.Error) as refused:
+            conn.execute(write, params)
+        assert refused.value.sqlstate in ("42501", "55000")  # no lease / not running
+        after = conn.execute(
+            "SELECT (SELECT count(*) FROM run_case_results WHERE run_id = %(run)s), "
+            "(SELECT count(*) FROM backtest_results WHERE run_id = %(run)s), "
+            "(SELECT state FROM backtest_runs WHERE id = %(run)s)",
+            params,
+        ).fetchone()
+    assert after == before and after[2] == "completed"
+
+
+def test_a_completed_run_does_not_block_the_sweep(fresh_db, store):
+    _terminalized_world(fresh_db)
+    with connect(fresh_db, autocommit=True) as conn:
+        assert live_writers(conn) == []  # its lease is superseded and nothing else is in flight
+        orphan = _old(store, b"swept after the run finished")
+        assert sweep_orphans(conn, store, min_age=MIN_AGE) == [orphan]
+
+
+def test_sealed_no_result_at_seal_attempts_do_not_block_the_sweep(fresh_db, store):
+    with connect(fresh_db, autocommit=True) as conn:
+        sid = rows.new_session(conn, "active")
+        rows.new_attempt(conn, sid, rows.new_provider(conn))
+        for step in ("closing", "draining", "sealed"):
+            rows.advance(conn, sid, step)
+        assert conn.execute(
+            "SELECT no_result_at_seal FROM session_capture_counts WHERE session_id = %s", (sid,)
+        ).fetchone() == (1,)
+        assert live_writers(conn) == []
+        orphan = _old(store, b"swept despite an unanswered sealed attempt")
+        assert sweep_orphans(conn, store, min_age=MIN_AGE) == [orphan]
+
+
+@pytest.mark.path("193", "rejection")
+def test_an_unsealed_result_less_poll_attempt_still_blocks_the_sweep(fresh_db, store):
+    with connect(fresh_db, autocommit=True) as conn:
+        sid = rows.new_session(conn, "active")
+        rows.new_attempt(conn, sid, rows.new_provider(conn))
+        rows.advance(conn, sid, "closing")
+        rows.advance(conn, sid, "draining")
+        live = live_writers(conn)
+        assert "an attempt has no result (1)" in live
+        _refused_naming(conn, store, "an attempt has no result")

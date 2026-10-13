@@ -189,9 +189,10 @@ PAYLOAD_REF_SOURCES: tuple[tuple[str, str], ...] = (
     ("llm_response_artifacts", "payload_ref"),
 )
 
-# Anything that could be between `put()` and its referencing commit (A-44, path 193). The lease and
-# attempt conditions are narrowed to what can still write: a finished run keeps its last lease
-# unsuperseded, and a sealed session keeps its result-less attempts, forever.
+# Anything that could be between `put()` and its referencing commit (A-44, path 193; revision 2.13
+# row 6). Poll attempts count only in a session that is not sealed or failed: a sealed session's
+# no_result_at_seal attempts are permanent and must not block the sweep forever. A current lease
+# counts while its run is running; terminalize_run supersedes it first, so a terminal run has none.
 LIVENESS_CHECKS: tuple[tuple[str, str], ...] = (
     (
         "a capture session is active, closing or draining",
