@@ -19,15 +19,18 @@ All commands are **Windows PowerShell**, one command per line. Environment varia
 
 ## The dashboard demo — what the audience sees (revision 2.14)
 
-The audience sees **only the dashboard**. It is backed by the prepared development database: the
-stored real sessions, the explained live episode, feed health, session history and a frozen dataset.
-Nothing on screen captures from a venue or calls the model: live capture is operator-run beforehand
-(the live runbook below) and only if the network allows, and explanations are produced by the
-controlled worker. **Fixture mode is the labelled emergency fallback.**
+The audience sees **only the dashboard**. It is backed by the prepared development database: two
+real live sessions with their explained episodes, three **demo** sessions and a frozen demo dataset
+(each labelled *Demo* on every page), feed health, and the frozen live holdout. From the dashboard an
+administrator can start a bounded capture session (revision 2.14 row 5) and a backtest; the browser
+only records the request, and the capture and explanation workers do the work under their caps. A
+**demo** session replays venue bodies recorded in the live sessions, with no network call, and is
+labelled *Demo* everywhere (row 6) — never present it as live. **Fixture mode is the labelled
+emergency fallback.**
 
 ### Preparation (operator, before the audience arrives; not timed)
 
-Three PowerShell windows, all left open. The database target comes from the ignored `src\backend\.env`.
+Four PowerShell windows, all left open. The database target comes from the ignored `src\backend\.env`.
 
 Window 1 — services, migrations, and the API as the development administrator (so datasets can be
 created and frozen on screen):
@@ -48,9 +51,10 @@ $env:EDGEWISE_EVALUATION_READER = "postgres"
 & $py -m uvicorn app.api.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Window 2 — the controlled worker, which executes backtests started on screen. It runs with the model
-**on** under a hard call cap: each run of the 2-case dataset sends 2 requests to Groq, so a cap of 4
-allows the live run plus one retry and nothing more. `EDGEWISE_EXPLAIN_PACE_SECONDS = 15` shortens the
+Window 2 — the controlled explanation worker. It explains each new episode a session produces and
+executes backtests started on screen, with the model **on** under a hard call cap: a session that
+finds one episode costs 1 request to Groq and a run of the 2-case holdout costs 2, so a cap of 4 allows
+one session, one backtest and one retry, and nothing more. `EDGEWISE_EXPLAIN_PACE_SECONDS = 15` shortens the
 gap between requests from the default 65 s (the worker refuses anything under 10 s), so a run takes
 about 25 s. The administrator's ledger allows 10 calls a day within its cent cap. If the network or the
 budget is not available, start it with `EDGEWISE_LLM_ENABLED = "false"` instead: a run then completes
@@ -66,7 +70,24 @@ $env:EDGEWISE_EXPLAIN_PACE_SECONDS = "15"
 & .\.venv\Scripts\python.exe -m app.workers.explain
 ```
 
-Window 3 — the dashboard, then open `http://localhost:5173/` full screen:
+Window 3 — the capture worker, which runs the sessions requested on screen, one at a time, and has
+the detector queue an explanation for each new episode. **Live** capture calls Polymarket and Kalshi,
+which NTU Wi-Fi blocks: set `EDGEWISE_CAPTURE_ALLOW_LIVE` only on a network that reaches both venues (a
+phone hotspot), and only with the owner's approval. Without it a *Live* request fails at once with
+"Live capture is not enabled on the capture worker." and no call is made; *Demo* requests always run.
+
+```powershell
+Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\backend
+$env:EDGEWISE_INGEST_MODE = "requests"
+$env:EDGEWISE_DETECT_QUEUE_EXPLANATIONS = "1"
+# $env:EDGEWISE_CAPTURE_ALLOW_LIVE = "1"   # only on a network that reaches both venues
+& .\.venv\Scripts\python.exe -m app.workers.ingest
+```
+
+A 1-minute session takes about 90 s from the click to *Done* (capture, seal, derivation, screening);
+its explanation follows about 15 s later.
+
+Window 4 — the dashboard, then open `http://localhost:5173/` full screen:
 
 ```powershell
 Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\frontend
@@ -75,10 +96,12 @@ $env:VITE_FEED_HEALTH_SOURCE = "postgres"
 npm run dev
 ```
 
-Check before starting: the feed shows the two FOMC Hike episodes; each report shows its explanation;
-Backtests lists the earlier model-on runs as *Completed*; the sidebar reads "Development Admin
+Check before starting: the feed shows the two live FOMC Hike episodes with their explanations and the
+three demo episodes tagged *Demo*; Sessions shows the *Start a capture session* form and sessions 3–5
+tagged *Demo*; Datasets lists *FOMC hike holdout* and *FOMC hike demo set* (tagged *Demo*), both
+frozen; Backtests lists the earlier model-on runs as *Completed*; the sidebar reads "Development Admin
 (administrator)"; no demonstration banner is shown. The only spend possible during the demo is the
-worker's capped calls for a backtest started on screen.
+explanation worker's capped calls.
 
 ### The storyline (about 12 minutes)
 
@@ -88,9 +111,10 @@ worker's capped calls for a backtest started on screen.
 | 2 | **Report** (open the newest episode's card) | The market was observed at one time and the detector decided a few minutes later; both are kept, and quote ages are measured from the market time | Divergence, compared prices with ages, "market observed … · detector decided …" |
 | 3 | Report → **Explanation** | The explanation was produced automatically: the detector queued it, one worker bound first-party evidence *before* calling the model, the model's answer was validated against that evidence | `Liquidity-driven · confidence 90% (experimental)`, the narrative, the first-party note, two cited order-book items by name |
 | 4 | **Feed health** | Each venue's feed is judged against a 70 s freshness policy; outside a session there is no data, and that is said, not hidden | Both venues, last success, transition history |
-| 5 | **Sessions** → the latest | Capture happens only inside planned, bounded sessions; every request is accounted for | Sealed sessions with attempted / recorded / stored counts; a venue timeout is counted, not hidden |
-| 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | The frozen *FOMC hike holdout* (2 cases, one per episode) and its manifest digest. To show the form, create a draft and leave it unfrozen |
-| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker, which binds evidence and asks the model case by case under the call cap | Choose *FOMC hike holdout* from the dropdown and start: the run page shows Queued → Running → Completed in about 25 s (talk through the pinned inputs meanwhile). Each case then shows the model's explanation with its cited evidence; the reference label is never shown |
+| 5 | **Sessions** → *Start a capture session* | Capture happens only inside planned, bounded sessions, and an administrator can start one from here; the browser records the request and the capture worker runs it | Choose *Live* on a network that reaches the venues (window 3 started with live capture enabled), otherwise *Demo* and say it replays the recorded live bodies; 1 minute; *Start session*. The request moves *Waiting* → *Capturing and screening* → *Done* with its session link (about 90 s; talk through the sealed sessions and their attempted / recorded / stored counts meanwhile) |
+| 5b | **Feed** → the new episode | The session's disagreement was screened as soon as it sealed and its explanation queued automatically | The new episode at the top (tagged *Demo* if it was a demo session); open it: the explanation goes from queued to done within about 15 s |
+| 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | The frozen *FOMC hike holdout* (2 live cases, one per episode) and the *FOMC hike demo set* (3 cases from the demo sessions, tagged *Demo*), with their manifest digests. To show the form, create a draft and leave it unfrozen |
+| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker, which binds evidence and asks the model case by case under the call cap | Choose *FOMC hike holdout* (live) from the dropdown — a run on the demo set is tagged *Demo* and costs 3 calls and start: the run page shows Queued → Running → Completed in about 25 s (talk through the pinned inputs meanwhile). Each case then shows the model's explanation with its cited evidence; the reference label is never shown |
 | 8 | **Analytics** | Each figure carries its numerator and denominator; a figure that cannot be computed says why instead of showing zero | The new run's figures (coverage and accuracy from its two explained cases); closing-line value *Unavailable* with its reason |
 | 9 | Close | Every write is one granted database procedure; the only spend is the worker's capped model calls; flags are experimental, uncalibrated, and never a trading recommendation | The footer and the rail note |
 
@@ -99,9 +123,12 @@ worker's capped calls for a backtest started on screen.
 | Problem | Do this | Say |
 | --- | --- | --- |
 | The venues are unreachable | Nothing: the demo never needs a live call | "This is the stored real session from 13 Oct." |
+| A *Live* request fails or its session records only failed results | Start a *Demo* session instead | "The venues are blocked on this network; this replays the recorded live bodies, and it is labelled Demo." |
+| A capture request stays *Waiting* | The page notes after 30 s that no capture worker has picked it up. Check window 3 is running | "Sessions are run by a separate capture worker." |
+| A new episode's explanation stays queued | Check window 2 is running and its cap is not spent | "The explanation worker runs one job at a time under its call cap." |
 | A backtest stays *Queued* | The run page warns after 30 s that no worker has picked it up. Check window 2 is running | "Runs are executed by a separate controlled worker." |
 | A run completes with cases deferred | The model was unreachable or the cap was spent. Open the earlier completed model-on run instead | "The worker never retries past its cap; here is the run from before." |
-| The API will not start or the database is down | Stop window 3 and start fixture mode: `npm run dev:fixtures` | "This is the labelled fixture fallback" — the yellow *Demonstration data* banner says so on every page |
+| The API will not start or the database is down | Stop window 4 and start fixture mode: `npm run dev:fixtures` | "This is the labelled fixture fallback" — the yellow *Demonstration data* banner says so on every page |
 
 ## Offline demonstration (no external call)
 

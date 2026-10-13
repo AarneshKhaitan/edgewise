@@ -74,7 +74,7 @@ export function FeedView() {
     <section className="view view-feed">
       <PageHeader
         title="Discrepancy feed"
-        intro="Cross-venue price gaps flagged by experimental screening, grouped by episode. Live records only."
+        intro="Cross-venue price gaps flagged by experimental screening, grouped by episode. Backtest replays never appear here; demo sessions are labelled Demo."
         updatedAt={feed.dataUpdatedAt}
         refreshing={feed.isFetching}
       />
