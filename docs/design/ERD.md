@@ -103,6 +103,18 @@ erDiagram
         integer ordinal UK
         timestamptz retired_at
     }
+    capture_requests {
+        bigint id PK
+        bigint requested_by FK
+        text origin
+        integer minutes
+        text state
+        bigint session_id FK,UK
+        text failure_reason
+        timestamptz requested_at
+        timestamptz started_at
+        timestamptz finished_at
+    }
     collection_sessions {
         bigint id PK,UK
         text state
@@ -115,6 +127,7 @@ erDiagram
         timestamptz sealed_at
         text failure_reason
         timestamptz created_at
+        text origin
     }
     derived_quotes {
         bigint market_snapshot_id PK,FK
@@ -649,6 +662,8 @@ erDiagram
     budget_reservations ||--o{ budget_reservation_settlements : "reservation_id, amount_cents"
     explanation_attempt_results ||--o{ budget_reservation_settlements : "job_id, attempt_no, provider_reported_cents"
     events ||--o{ canonical_outcomes : "event_id"
+    analysts ||--o{ capture_requests : "requested_by"
+    collection_sessions ||--o{ capture_requests : "session_id"
     market_snapshots ||--o{ derived_quotes : "market_snapshot_id, derivation_id, transform_version"
     outcome_quotes ||--o{ derived_quotes : "market_snapshot_id, canonical_outcome_id"
     detector_scopes ||--o{ detector_checkpoints : "scope_id"

@@ -39,7 +39,8 @@
       "episode_close_reason": null,
       "episode_opened_at": "2026-10-08T14:20:28.000000Z",
       "revision_count": 1,
-      "mode": "live"
+      "mode": "live",
+      "origin": "live"
     },
     {
       "id": "d-1005",
@@ -71,7 +72,8 @@
       "episode_close_reason": null,
       "episode_opened_at": "2026-10-08T14:20:28.000000Z",
       "revision_count": 1,
-      "mode": "live"
+      "mode": "live",
+      "origin": "live"
     },
     {
       "id": "d-1004",
@@ -103,7 +105,8 @@
       "episode_close_reason": "below_threshold_three_cycles",
       "episode_opened_at": "2026-10-08T13:58:28.000000Z",
       "revision_count": 1,
-      "mode": "live"
+      "mode": "live",
+      "origin": "live"
     },
     {
       "id": "d-1003",
@@ -135,7 +138,8 @@
       "episode_close_reason": "below_threshold_three_cycles",
       "episode_opened_at": "2026-10-08T13:58:28.000000Z",
       "revision_count": 1,
-      "mode": "live"
+      "mode": "live",
+      "origin": "live"
     },
     {
       "id": "d-1002",
@@ -167,7 +171,8 @@
       "episode_close_reason": "below_threshold_three_cycles",
       "episode_opened_at": "2026-10-08T13:58:28.000000Z",
       "revision_count": 1,
-      "mode": "live"
+      "mode": "live",
+      "origin": "live"
     },
     {
       "id": "d-1001",
@@ -199,7 +204,8 @@
       "episode_close_reason": "below_threshold_three_cycles",
       "episode_opened_at": "2026-10-08T13:58:28.000000Z",
       "revision_count": 1,
-      "mode": "live"
+      "mode": "live",
+      "origin": "live"
     }
   ],
   "next_cursor": "Y18xMDA2"

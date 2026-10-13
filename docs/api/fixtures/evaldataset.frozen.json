@@ -15,7 +15,8 @@
     "case_count": 3,
     "created_at": "2026-10-08T10:00:00.000000Z",
     "frozen_at": "2026-10-08T12:00:00.000000Z",
-    "manifest_digest": "sha256:abababababababababababababababababababababababababababababababab"
+    "manifest_digest": "sha256:abababababababababababababababababababababababababababababababab",
+    "origin": "live"
   },
   "cases": [
     {

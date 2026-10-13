@@ -38,5 +38,6 @@
   "episode_close_reason": null,
   "episode_opened_at": "2026-10-08T14:20:28.000000Z",
   "revision_count": 1,
-  "mode": "live"
+  "mode": "live",
+  "origin": "live"
 }

@@ -24,8 +24,22 @@ ID_WIDTH = 20  # ids are bigints; zero-padding makes string order equal numeric 
 
 SESSION_COLUMNS = (
     "id, state, planned_start, planned_end, opened_at, closed_at, sealed_at, "
-    "drain_outcome, failure_reason"
+    "drain_outcome, failure_reason, origin"
 )
+# Revision 2.14 row 6: a row's origin is its capturing session's, never stored twice or inferred.
+SCOPE_ORIGIN = (
+    "(SELECT cs.origin FROM detector_scopes s JOIN session_derivations sd ON sd.id = s.derivation_id "
+    "JOIN collection_sessions cs ON cs.id = sd.session_id WHERE s.id = {scope})"
+)
+
+
+def dataset_origin(dataset: str) -> str:
+    """`demo` when any case of the dataset comes from a demo session."""
+    return (
+        "CASE WHEN EXISTS (SELECT 1 FROM eval_cases oc JOIN discrepancies od "
+        f"ON od.id = oc.discrepancy_id WHERE oc.dataset_id = {dataset} AND "
+        f"{SCOPE_ORIGIN.format(scope='od.scope_id')} = 'demo') THEN 'demo' ELSE 'live' END"
+    )
 
 
 def _ts(value: datetime | None) -> str | None:
@@ -33,7 +47,7 @@ def _ts(value: datetime | None) -> str | None:
 
 
 def _session(row: tuple) -> dict[str, Any]:
-    (sid, state, planned_start, planned_end, opened, closed, sealed, drain, reason) = row
+    (sid, state, planned_start, planned_end, opened, closed, sealed, drain, reason, origin) = row
     return {
         "id": str(sid),
         "state": state,
@@ -44,6 +58,7 @@ def _session(row: tuple) -> dict[str, Any]:
         "sealed_at": _ts(sealed),
         "drain_outcome": drain,
         "failure_reason": reason,
+        "origin": origin,
     }
 
 
@@ -153,7 +168,7 @@ class PostgresDiscrepancyReader:
         "coalesce((SELECT j.state FROM explanation_jobs j WHERE j.episode_id=ep.id "
         "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),'not_requested'),"
         # revision 2.14: the market time, beside the decision time in column 1
-        "d.observed_at"
+        "d.observed_at," + SCOPE_ORIGIN.format(scope="d.scope_id")
     )
     FROM = (
         "FROM discrepancies d JOIN events e ON e.id=d.event_id "
@@ -184,6 +199,7 @@ class PostgresDiscrepancyReader:
             "episode_opened_at": _ts(opened_at),
             "revision_count": revisions,
             "mode": "live" if is_live else "replay",
+            "origin": row[17],
         }
 
     @staticmethod
@@ -396,11 +412,12 @@ RUN_COLUMNS = (
     "ON j.id = a.job_id WHERE j.run_id = r.id), "
     "(SELECT count(*) FROM eval_cases c WHERE c.dataset_id = r.dataset_id AND NOT EXISTS "
     "(SELECT 1 FROM run_case_results x WHERE x.run_id = r.id AND x.case_key = c.case_key)), "
-    "r.failure_reason, (SELECT m.manifest_sha256 FROM run_input_manifests m WHERE m.run_id = r.id)"
+    "r.failure_reason, (SELECT m.manifest_sha256 FROM run_input_manifests m WHERE m.run_id = r.id), "
+    + dataset_origin("r.dataset_id")
 )
 DATASET_COLUMNS = (
     "d.id, d.slug, d.state, (SELECT count(*) FROM eval_cases c WHERE c.dataset_id = d.id), "
-    "d.created_at, d.frozen_at, d.manifest_sha256"
+    "d.created_at, d.frozen_at, d.manifest_sha256, " + dataset_origin("d.id")
 )
 
 
@@ -418,11 +435,12 @@ def _run(row: tuple) -> dict[str, Any]:
         "bound_count": bound,
         "attempted_count": attempted,
         "unfinished_count": unfinished,
+        "origin": row[9],
     }
 
 
 def _dataset(row: tuple) -> dict[str, Any]:
-    did, slug, state, cases, created, frozen, digest = row
+    did, slug, state, cases, created, frozen, digest, origin = row
     return {
         "id": str(did),
         "name": slug,
@@ -431,6 +449,7 @@ def _dataset(row: tuple) -> dict[str, Any]:
         "created_at": _ts(created),
         "frozen_at": _ts(frozen),
         "manifest_digest": _digest_ref(digest),
+        "origin": origin,
     }
 
 

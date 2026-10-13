@@ -45,6 +45,9 @@ EXPECTED_OPERATIONS = {
     ("get", "/api/eval-datasets/{id}"),
     ("post", "/api/eval-datasets"),
     ("post", "/api/eval-datasets/{id}/freeze"),
+    # revision 2.14 row 5: capture sessions requested from the dashboard
+    ("get", "/api/capture-requests"),
+    ("post", "/api/capture-requests"),
     ("get", "/api/eval-datasets/{id}/packet"),
 }
 # The record's prose says 17 paths; its own 22-operation table has 18 (13 new). The operation

@@ -44,6 +44,8 @@ EVALUATION_OPERATIONS = {
     ("get", "/api/eval-datasets/{id}"),
     ("post", "/api/eval-datasets/{id}/freeze"),
     ("get", "/api/eval-datasets/{id}/packet"),
+    ("get", "/api/capture-requests"),
+    ("post", "/api/capture-requests"),
 }
 
 
@@ -378,6 +380,7 @@ def test_a_different_session_reader_serves_through_the_same_route():
             "sealed_at": None,
             "drain_outcome": None,
             "failure_reason": None,
+            "origin": "live",
         }
     ]
     client = make_client(sessions=FixtureSessionReader(sessions, {}))

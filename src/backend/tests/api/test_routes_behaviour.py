@@ -31,6 +31,7 @@ def summary(i, *, observed="2026-10-08T14:20:00.000000Z", event="Alpha v Beta", 
         "episode_opened_at": observed,
         "revision_count": 1,
         "mode": mode,
+        "origin": "live",
     }
 
 
@@ -139,6 +140,7 @@ def test_session_pages_cover_every_session_once():
             "sealed_at": None,
             "drain_outcome": None,
             "failure_reason": None,
+            "origin": "live",
         }
         for i in range(25)
     ]

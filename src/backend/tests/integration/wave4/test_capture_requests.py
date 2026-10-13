@@ -1,0 +1,285 @@
+"""Capture sessions requested from the dashboard, and the demo origin (revision 2.14 rows 5-6).
+
+The API records a request as `edgewise_app` through one granted procedure; the capture worker
+claims, attaches and finishes it. A demo session runs the real capture → derivation → detector path
+over bodies recorded in an earlier live session, and every row derived from it is served as `demo`.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+import pytest
+
+from app.api.postgres_readers import (
+    PostgresDiscrepancyReader,
+    PostgresEvaluationReader,
+    PostgresSessionReader,
+)
+from app.core.config import Settings
+from app.evaluation import dev_analysts
+from app.ingest import capture_requests as worker
+from app.ingest.capture_config import parse_capture_config
+from app.ingest.capture_queue import PostgresCaptureRequests
+from app.ingest.controlled_mapping import load_controlled_mapping
+from app.ingest.demo_replay import DemoReplayTransport, NothingToReplay
+from app.ingest.live_capture import run_concurrent_live_session
+from app.ingest.live_runtime import _provider_runtimes
+from app.ingest.live_session import (
+    DEMO_SCOPE_KEY,
+    _adapters,
+    capture_config,
+    derive_sealed_session,
+    detector_config,
+    run_detector,
+)
+from app.ingest.payload_store import PayloadStore
+from tests.api.conftest import make_client
+from tests.integration.test_wave2_live_session import MAPPING, SyntheticFomcTransport, _policy
+from tests.integration.wave4.test_evaluation_api import as_app
+from tests.support.contract import assert_conforms
+from tests.support.db import connect
+
+pytestmark = [
+    pytest.mark.requires_services,
+    pytest.mark.req("PROC-04", "PROC-05", level="foundation"),
+]
+
+
+class _Log:
+    def __init__(self):
+        self.events = []
+
+    def info(self, event, **fields) -> None:
+        self.events.append((event, fields))
+
+
+def _client(url: str, identity: str = "privileged"):
+    app_url = as_app(url)
+    return make_client(
+        identity=identity,
+        evaluation=PostgresEvaluationReader(app_url),
+        sessions=PostgresSessionReader(app_url),
+        capture=PostgresCaptureRequests(app_url),
+    )
+
+
+def _settings(url: str, blobs) -> Settings:
+    return Settings(
+        _env_file=None, environment="development", database_url=url, blob_uri=blobs.as_uri()
+    )
+
+
+@pytest.fixture
+def world(fresh_db):
+    with connect(fresh_db, autocommit=True) as conn:
+        analysts = dev_analysts.provision(conn)
+    return fresh_db, analysts
+
+
+def _session(url: str, origin: str) -> int:
+    now = datetime.now(UTC)
+    with connect(url, autocommit=True) as conn:
+        return conn.execute(
+            "INSERT INTO collection_sessions (state, planned_start, planned_end, origin) "
+            "VALUES ('planned', %s, %s, %s) RETURNING id",
+            (now - timedelta(seconds=1), now + timedelta(seconds=2.5), origin),
+        ).fetchone()[0]
+
+
+def _capture(url: str, store: PayloadStore, session_id: int, transport) -> None:
+    config = parse_capture_config(capture_config(_policy(), str(MAPPING), session_id, 1))
+    run_concurrent_live_session(
+        url, store, config=config, runtimes=_provider_runtimes(url, config), transport=transport
+    )
+
+
+# --- the request queue ---------------------------------------------------------------------------
+
+
+def test_an_administrator_requests_a_session_and_a_second_is_refused_while_one_is_open(world):
+    url, _ = world
+    client = _client(url)
+    created = client.post("/api/capture-requests", json={"origin": "demo", "minutes": 1})
+    assert created.status_code == 202
+    assert_conforms("post", "/api/capture-requests", created)
+    assert created.json()["state"] == "requested" and created.json()["session_id"] is None
+
+    again = client.post("/api/capture-requests", json={"origin": "live", "minutes": 2})
+    assert again.status_code == 409
+    listed = client.get("/api/capture-requests")
+    assert_conforms("get", "/api/capture-requests", listed)
+    assert [r["id"] for r in listed.json()["items"]] == [created.json()["id"]]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"origin": "replay", "minutes": 1},
+        {"origin": "demo", "minutes": 0},
+        {"origin": "demo", "minutes": 6},
+        {"origin": "demo"},
+        {"origin": "demo", "minutes": 1, "session_id": "1"},
+    ],
+)
+def test_a_malformed_request_is_refused_before_anything_is_written(world, body):
+    url, _ = world
+    response = _client(url).post("/api/capture-requests", json=body)
+    assert response.status_code == 422
+    with connect(url, autocommit=True) as conn:
+        assert conn.execute("SELECT count(*) FROM capture_requests").fetchone()[0] == 0
+
+
+def test_an_analyst_sees_the_queue_but_cannot_request_a_session(world):
+    url, _ = world
+    client = _client(url, identity="analyst")
+    assert client.get("/api/capture-requests").status_code == 200
+    refused = client.post("/api/capture-requests", json={"origin": "demo", "minutes": 1})
+    assert refused.status_code == 403
+
+
+def test_the_worker_claims_attaches_and_finishes_and_the_origin_must_match(world):
+    url, analysts = world
+    with connect(url, autocommit=True) as conn:
+        rid = conn.execute(
+            "SELECT request_capture_session(%s, 'demo', 1)", (analysts["privileged"],)
+        ).fetchone()[0]
+    assert worker.claim(url) == (rid, "demo", 1)
+    assert worker.claim(url) is None  # running, so nothing else to claim
+    live = _session(url, "live")
+    with pytest.raises(psycopg.errors.CheckViolation, match="not a demo session"):
+        worker._attach(url, rid, live)
+    demo = _session(url, "demo")
+    worker._attach(url, rid, demo)
+    worker._finish(url, rid, None)
+    with connect(url, autocommit=True) as conn:
+        row = conn.execute(
+            "SELECT state, session_id, finished_at IS NOT NULL FROM capture_requests WHERE id=%s",
+            (rid,),
+        ).fetchone()
+        assert row == ("done", demo, True)
+        with pytest.raises(psycopg.errors.RestrictViolation, match="origin is fixed"):
+            conn.execute("UPDATE collection_sessions SET origin = 'live' WHERE id = %s", (demo,))
+
+
+# --- the worker's refusals -----------------------------------------------------------------------
+
+
+def test_a_live_request_fails_without_any_call_unless_the_operator_enabled_live_capture(
+    world, tmp_path
+):
+    url, analysts = world
+    with connect(url, autocommit=True) as conn:
+        conn.execute("SELECT request_capture_session(%s, 'live', 1)", (analysts["privileged"],))
+
+    def never(*_args, **_kwargs):
+        raise AssertionError("no session may be planned")
+
+    request = worker.claim(url)
+    reason = worker.handle(
+        _settings(url, tmp_path), request, allow_live=False, log=_Log(), run=never
+    )
+    assert reason == worker.LIVE_DISABLED
+    with connect(url, autocommit=True) as conn:
+        assert conn.execute("SELECT count(*) FROM collection_sessions").fetchone()[0] == 0
+        assert conn.execute("SELECT state, failure_reason FROM capture_requests").fetchone() == (
+            "failed",
+            worker.LIVE_DISABLED,
+        )
+
+
+def test_a_demo_request_with_nothing_recorded_fails_before_a_session_is_planned(world, tmp_path):
+    url, analysts = world
+    with connect(url, autocommit=True) as conn:
+        conn.execute("SELECT request_capture_session(%s, 'demo', 1)", (analysts["privileged"],))
+    request = worker.claim(url)
+    reason = worker.handle(
+        _settings(url, tmp_path), request, allow_live=False, log=_Log(), run=None
+    )
+    assert reason == worker.NOTHING_TO_REPLAY
+    with connect(url, autocommit=True) as conn:
+        assert conn.execute("SELECT count(*) FROM collection_sessions").fetchone()[0] == 0
+
+
+def test_a_failing_session_is_recorded_with_a_fixed_sentence_never_the_exception_text(
+    world, tmp_path
+):
+    url, analysts = world
+    with connect(url, autocommit=True) as conn:
+        conn.execute("SELECT request_capture_session(%s, 'live', 1)", (analysts["privileged"],))
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("secret detail from a provider")
+
+    reason = worker.handle(
+        _settings(url, tmp_path), worker.claim(url), allow_live=True, log=_Log(), run=boom
+    )
+    assert reason == worker.SESSION_FAILED
+    listed = _client(url).get("/api/capture-requests").json()["items"]
+    assert listed[0]["failure_reason"] == worker.SESSION_FAILED
+    assert "secret" not in str(listed)
+
+
+# --- the demo origin, end to end -------------------------------------------------------------------
+
+
+def test_a_demo_session_replays_recorded_bodies_and_everything_from_it_is_served_as_demo(
+    fresh_db, tmp_path
+):
+    url = fresh_db
+    store = PayloadStore(tmp_path / "blobs")
+    mapping = load_controlled_mapping(MAPPING)
+    policy = _policy()
+    live = _session(url, "live")
+    _capture(url, store, live, SyntheticFomcTransport(mapping))
+
+    replay = DemoReplayTransport(url, store)
+    replay.check(
+        spec
+        for adapter, context in _adapters(mapping).values()
+        for spec in adapter.request_plan(context)
+    )
+    demo = _session(url, "demo")
+    _capture(url, store, demo, replay)
+    derivation = derive_sealed_session(
+        url, store, session_id=demo, mapping=mapping, mapping_version=1
+    )
+    detected = run_detector(url, detector_config(policy, derivation, scope_key=DEMO_SCOPE_KEY))
+    assert detected["claimed"] > 0
+
+    client = make_client(
+        discrepancies=PostgresDiscrepancyReader(url), sessions=PostgresSessionReader(url)
+    )
+    sessions = client.get("/api/sessions")
+    assert_conforms("get", "/api/sessions", sessions)
+    origins = {s["id"]: s["origin"] for s in sessions.json()["items"]}
+    assert origins == {str(live): "live", str(demo): "demo"}
+    page = client.get("/api/discrepancies?limit=50")
+    assert_conforms("get", "/api/discrepancies", page)
+    with connect(url, autocommit=True) as conn:
+        demo_ids = {
+            str(r[0])
+            for r in conn.execute(
+                "SELECT d.id FROM discrepancies d JOIN detector_scopes s ON s.id = d.scope_id "
+                "WHERE s.scope_key = %s",
+                (DEMO_SCOPE_KEY,),
+            ).fetchall()
+        }
+    assert demo_ids
+    served = {item["id"]: item["origin"] for item in page.json()["items"]}
+    assert {served[i] for i in demo_ids} == {"demo"}
+    detail = client.get(f"/api/discrepancies/{min(demo_ids)}")
+    assert_conforms("get", "/api/discrepancies/{id}", detail)
+    assert detail.json()["origin"] == "demo"
+
+
+def test_the_replay_refuses_a_request_no_live_session_recorded(fresh_db, tmp_path):
+    mapping = load_controlled_mapping(MAPPING)
+    replay = DemoReplayTransport(fresh_db, PayloadStore(tmp_path / "blobs"))
+    with pytest.raises(NothingToReplay):
+        replay.check(
+            spec
+            for adapter, context in _adapters(mapping).values()
+            for spec in adapter.request_plan(context)
+        )

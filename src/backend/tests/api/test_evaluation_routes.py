@@ -371,5 +371,6 @@ def test_any_provisioned_analyst_may_list_datasets_but_never_see_a_label():
             "created_at",
             "frozen_at",
             "manifest_digest",
+            "origin",
         }
     assert client.get("/api/eval-datasets", headers=bearer("pending")).status_code == 403

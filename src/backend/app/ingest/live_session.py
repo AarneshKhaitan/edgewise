@@ -13,6 +13,7 @@ import hashlib
 import json
 import sys
 import tempfile
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from itertools import pairwise
@@ -44,6 +45,7 @@ from app.ingest.providers import KalshiAdapter, PolymarketAdapter
 MAX_SESSION_MINUTES = 5
 PARSER_VERSION = 1
 SCOPE_KEY = "wave2-live-fomc"
+DEMO_SCOPE_KEY = "wave2-demo-fomc"  # a demo episode never joins a live one
 REPO_ROOT = Path(__file__).resolve().parents[4]
 GATE_REFERENCES = {
     "G1": "docs/testing/G1-EVIDENCE-FOMC-2026-10.md",
@@ -92,15 +94,17 @@ def capture_config(
     }
 
 
-def plan_session(database_url: str, minutes: int, *, lead_seconds: int = 5) -> int:
+def plan_session(
+    database_url: str, minutes: int, *, lead_seconds: int = 5, origin: str = "live"
+) -> int:
     if not 1 <= minutes <= MAX_SESSION_MINUTES:
         raise ValueError(f"session length must be 1..{MAX_SESSION_MINUTES} minutes")
     start = datetime.now(UTC) + timedelta(seconds=lead_seconds)
     with psycopg.connect(database_url) as conn, conn.transaction():
         return conn.execute(
-            "INSERT INTO collection_sessions (state, planned_start, planned_end) "
-            "VALUES ('planned', %s, %s) RETURNING id",
-            (start, start + timedelta(minutes=minutes)),
+            "INSERT INTO collection_sessions (state, planned_start, planned_end, origin) "
+            "VALUES ('planned', %s, %s, %s) RETURNING id",
+            (start, start + timedelta(minutes=minutes), origin),
         ).fetchone()[0]
 
 
@@ -171,12 +175,16 @@ def derive_sealed_session(
 
 
 def detector_config(
-    policy: dict[str, Any], derivation_id: int, explain: LiveJobRefs | None = None
+    policy: dict[str, Any],
+    derivation_id: int,
+    explain: LiveJobRefs | None = None,
+    *,
+    scope_key: str = SCOPE_KEY,
 ) -> DetectorConfig:
     """`explain` queues one explanation job per new live episode revision (revision 2.13)."""
     values = policy["values"]
     return DetectorConfig(
-        scope_key=SCOPE_KEY,
+        scope_key=scope_key,
         derivation_id=derivation_id,
         threshold=Decimal(values["detector_threshold"]),
         threshold_ref=policy["threshold_ref"],
@@ -414,6 +422,103 @@ def wave3_summary(database_url: str, *, scope_id: int) -> dict[str, Any]:
     }
 
 
+class PolicyRefused(ValueError):
+    """The policy or mapping is not the approved pair: refused before any session is planned."""
+
+
+def run_bounded_session(
+    settings: Settings,
+    *,
+    policy_path: Path,
+    mapping_path: str,
+    minutes: int,
+    origin: str = "live",
+    transport: Any = None,
+    on_planned: Callable[[int], None] | None = None,
+    stop_requested: Callable[[], bool] | None = None,
+) -> dict[str, Any]:
+    """Plan, capture, seal, derive, detect and finalize one bounded session, and summarise it.
+
+    A `demo` session (revision 2.14 row 6) runs the same path with a replay `transport`: it is
+    planned with origin `demo`, never touches feed health, and detects in its own scope.
+    """
+    if origin not in ("live", "demo") or (origin == "demo") != (transport is not None):
+        raise ValueError("a demo session needs a replay transport and a live one must not have one")
+    assert settings.database_url and settings.blob_uri
+    policy_raw = policy_path.read_bytes()
+    policy = json.loads(policy_raw)
+    try:
+        provenance = policy_provenance(policy_path, policy_raw, policy)
+    except ValueError as exc:
+        raise PolicyRefused(str(exc)) from None
+    mapping = load_controlled_mapping(mapping_path)
+    if policy["provenance"]["mapping_canonical_sha256"] != canonical_sha256(mapping.document):
+        raise PolicyRefused("policy was derived for a different mapping artefact")
+
+    session_id = plan_session(settings.database_url, minutes, origin=origin)
+    if on_planned is not None:
+        on_planned(session_id)
+    config = capture_config(policy, mapping_path, session_id, minutes)
+    if origin == "demo":
+        config.pop("health_policy_artefact")  # replayed bodies never make a venue look healthy
+    with tempfile.TemporaryDirectory() as scratch:
+        config_path = Path(scratch) / "capture.json"
+        config_path.write_text(json.dumps(config))
+        run_live_session(
+            settings, config_path=config_path, transport=transport, stop_requested=stop_requested
+        )
+    store = PayloadStore.from_uri(settings.blob_uri)
+    derivation_id = derive_sealed_session(
+        settings.database_url,
+        store,
+        session_id=session_id,
+        mapping=mapping,
+        mapping_version=mapping.mapping_version,
+    )
+    detected = run_detector(
+        settings.database_url,
+        detector_config(
+            policy,
+            derivation_id,
+            detector_explain_refs(settings),
+            scope_key=DEMO_SCOPE_KEY if origin == "demo" else SCOPE_KEY,
+        ),
+    )
+    with psycopg.connect(settings.database_url) as conn, conn.transaction():
+        # Wave 3 §3.6: the drained scope is finalized, closing residual episodes as
+        # scope_finalized (processing ended), never as a resolution.
+        finalize_scope(conn, scope_id=detected["scope_id"], stamp=datetime.now(UTC))
+    report = {
+        "report_type": "Wave 2 bounded real session (development)"
+        if origin == "live"
+        else "Demo session replaying recorded venue bodies (development)",
+        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "screening_label": "experimental",
+        "origin": origin,
+        "policy": provenance,
+        "mapping_version": mapping.mapping_version,
+        "minutes": minutes,
+        **summarise(
+            settings.database_url,
+            session_id=session_id,
+            derivation_id=derivation_id,
+            scope_id=detected["scope_id"],
+            policy=policy,
+        ),
+        "wave3": wave3_summary(settings.database_url, scope_id=detected["scope_id"]),
+        "notes": [
+            "Raw provider bodies are retained only in the local content-addressed store, not in Git.",
+            "Detector output is an experimental screening flag; no statistical validation is claimed.",
+        ],
+    }
+    return {
+        "report": report,
+        "session_id": session_id,
+        "derivation_id": derivation_id,
+        "detected": detected,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="One bounded Wave 2 real FOMC session")
     parser.add_argument("--wave2-live-session", action="store_true")
@@ -432,59 +537,13 @@ def main(argv: list[str] | None = None) -> int:
     settings: Settings = load_settings()
     if settings.environment != "development" or not settings.database_url or not settings.blob_uri:
         raise SystemExit("live session needs development, a database URL and a blob URI")
-    policy_raw = args.policy.read_bytes()
-    policy = json.loads(policy_raw)
     try:
-        provenance = policy_provenance(args.policy, policy_raw, policy)
-    except ValueError as exc:
-        raise SystemExit(str(exc)) from None  # refused before any session or public call
-    mapping = load_controlled_mapping(args.mapping)
-    if policy["provenance"]["mapping_canonical_sha256"] != canonical_sha256(mapping.document):
-        raise SystemExit("policy was derived for a different mapping artefact")
-
-    session_id = plan_session(settings.database_url, args.minutes)
-    with tempfile.TemporaryDirectory() as scratch:
-        config_path = Path(scratch) / "capture.json"
-        config_path.write_text(
-            json.dumps(capture_config(policy, args.mapping, session_id, args.minutes))
+        result = run_bounded_session(
+            settings, policy_path=args.policy, mapping_path=args.mapping, minutes=args.minutes
         )
-        run_live_session(settings, config_path=config_path)
-    store = PayloadStore.from_uri(settings.blob_uri)
-    derivation_id = derive_sealed_session(
-        settings.database_url,
-        store,
-        session_id=session_id,
-        mapping=mapping,
-        mapping_version=mapping.mapping_version,
-    )
-    detected = run_detector(
-        settings.database_url,
-        detector_config(policy, derivation_id, detector_explain_refs(settings)),
-    )
-    with psycopg.connect(settings.database_url) as conn, conn.transaction():
-        # Wave 3 §3.6: the drained scope is finalized, closing residual episodes as
-        # scope_finalized (processing ended), never as a resolution.
-        finalize_scope(conn, scope_id=detected["scope_id"], stamp=datetime.now(UTC))
-    report = {
-        "report_type": "Wave 2 bounded real session (development)",
-        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "screening_label": "experimental",
-        "policy": provenance,
-        "mapping_version": mapping.mapping_version,
-        "minutes": args.minutes,
-        **summarise(
-            settings.database_url,
-            session_id=session_id,
-            derivation_id=derivation_id,
-            scope_id=detected["scope_id"],
-            policy=policy,
-        ),
-        "wave3": wave3_summary(settings.database_url, scope_id=detected["scope_id"]),
-        "notes": [
-            "Raw provider bodies are retained only in the local content-addressed store, not in Git.",
-            "Detector output is an experimental screening flag; no statistical validation is claimed.",
-        ],
-    }
+    except PolicyRefused as exc:
+        raise SystemExit(str(exc)) from None  # refused before any session or public call
+    report = result["report"]
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(
         json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8", newline="\n"
@@ -493,9 +552,9 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(
             {
                 "report": str(args.report),
-                "session_id": session_id,
-                "derivation_id": derivation_id,
-                **detected,
+                "session_id": result["session_id"],
+                "derivation_id": result["derivation_id"],
+                **result["detected"],
             }
         )
     )

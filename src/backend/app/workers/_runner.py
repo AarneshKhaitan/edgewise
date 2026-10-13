@@ -114,6 +114,18 @@ async def _run(component: str) -> int:
             stop_requested=lambda: shutdown.requested,
         )
         log.info("worker.live_capture_session_finished")
+    elif component == "ingest" and mode == "requests":
+        if settings.environment != "development":
+            raise RuntimeError("dashboard-requested capture is restricted to development")
+        from app.ingest.capture_requests import run_capture_requests
+
+        await asyncio.to_thread(
+            run_capture_requests,
+            settings,
+            allow_live=os.environ.get("EDGEWISE_CAPTURE_ALLOW_LIVE", "").strip() == "1",
+            stop_requested=lambda: shutdown.requested,
+            log=log,
+        )
     elif component == "explain" and mode == "live":
         if settings.environment != "development":
             raise RuntimeError("the explanation worker is restricted to development")

@@ -149,6 +149,49 @@ paths:
         "422": { $ref: "#/components/responses/Unprocessable" }
         "501": { $ref: "#/components/responses/NotImplemented" }
         "503": { $ref: "#/components/responses/Unavailable" }
+  /api/capture-requests:
+    get:
+      tags: [sessions]
+      operationId: listCaptureRequests
+      summary: The most recent capture-session requests and their state (revision 2.14 row 5)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Newest first, at most ten
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaptureRequestList" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [sessions]
+      operationId: requestCaptureSession
+      summary: Request one bounded capture session. Privileged (revision 2.14 row 5)
+      description: |
+        Records the request only. The capture worker runs it: a live request calls the venues'
+        public APIs and runs only on a worker the operator started with live capture enabled; a
+        demo request replays recorded bodies with no network call. One request is open at a
+        time: a second is 409 conflict.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CaptureRequestCreate" }
+      responses:
+        "202":
+          description: Accepted and queued for the capture worker
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CaptureRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/Unprocessable" }
+        "501": { $ref: "#/components/responses/NotImplemented" }
+        "503": { $ref: "#/components/responses/Unavailable" }
   /api/sessions/{id}:
     get:
       tags: [sessions]
@@ -651,7 +694,7 @@ components:
     DiscrepancySummary:
       type: object
       additionalProperties: false
-      required: [id, event, outcome, venues, divergence, observed_at, detected_at, screening_label, threshold_ref, explanation_state, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode]
+      required: [id, event, outcome, venues, divergence, observed_at, detected_at, screening_label, threshold_ref, explanation_state, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode, origin]
       properties:
         id: { type: string }
         event: { type: string }
@@ -676,6 +719,7 @@ components:
         episode_opened_at: { type: string, format: date-time }
         revision_count: { type: integer, minimum: 1, description: "B18: revisions of the episode; exactly 1 until B17 records a material-change rule" }
         mode: { type: string, enum: [live, replay], description: "BR-08/PROC-03: a replay record is never presented as live" }
+        origin: { $ref: "#/components/schemas/Origin" }
     DiscrepancyPage:
       type: object
       additionalProperties: false
@@ -722,7 +766,7 @@ components:
     DiscrepancyDetail:
       type: object
       additionalProperties: false
-      required: [metadata, id, event, outcome, venues, divergence, observed_at, detected_at, screening_label, threshold_ref, explanation_state, attribution, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode]
+      required: [metadata, id, event, outcome, venues, divergence, observed_at, detected_at, screening_label, threshold_ref, explanation_state, attribution, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode, origin]
       properties:
         metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         id: { type: string }
@@ -753,6 +797,7 @@ components:
         episode_opened_at: { type: string, format: date-time }
         revision_count: { type: integer, minimum: 1, description: "B18: revisions of the episode; exactly 1 until B17 records a material-change rule" }
         mode: { type: string, enum: [live, replay], description: "BR-08/PROC-03: a replay record is never presented as live" }
+        origin: { $ref: "#/components/schemas/Origin" }
     VenueHealth:
       type: object
       additionalProperties: false
@@ -780,13 +825,48 @@ components:
         venues:
           type: array
           items: { $ref: "#/components/schemas/VenueHealth" }
+    Origin:
+      type: string
+      enum: [live, demo]
+      description: "Revision 2.14 row 6: where a session's venue bodies came from -- the venues' public APIs (live) or bodies recorded in earlier live sessions, replayed with no network call (demo). Fixed when the session is planned and inherited by everything derived from it; a demo record is never presented as live"
+    CaptureRequestCreate:
+      type: object
+      additionalProperties: false
+      required: [origin, minutes]
+      properties:
+        origin: { $ref: "#/components/schemas/Origin" }
+        minutes: { type: integer, minimum: 1, maximum: 5, description: The bounded session length }
+    CaptureRequest:
+      type: object
+      additionalProperties: false
+      required: [id, origin, minutes, state, session_id, failure_reason, requested_at, started_at, finished_at]
+      properties:
+        id: { type: string }
+        origin: { $ref: "#/components/schemas/Origin" }
+        minutes: { type: integer, minimum: 1, maximum: 5 }
+        state: { type: string, enum: [requested, running, done, failed] }
+        session_id: { type: [string, "null"], description: The session the capture worker planned for it }
+        failure_reason: { type: [string, "null"], description: Set only on failed; a fixed sentence, never provider or exception text }
+        requested_at: { type: string, format: date-time }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+    CaptureRequestList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items: { $ref: "#/components/schemas/CaptureRequest" }
+          description: The ten most recent requests, newest first
     SessionState:
       type: string
       enum: [planned, active, closing, draining, sealed, failed]
     SessionSummary:
       type: object
       additionalProperties: false
-      required: [id, state, planned_start, planned_end, opened_at, closed_at, sealed_at, drain_outcome, failure_reason]
+      required: [id, state, planned_start, planned_end, opened_at, closed_at, sealed_at, drain_outcome, failure_reason, origin]
       properties:
         id: { type: string }
         state: { $ref: "#/components/schemas/SessionState" }
@@ -797,6 +877,7 @@ components:
         sealed_at: { type: [string, "null"], format: date-time }
         drain_outcome: { type: [string, "null"], enum: [complete, incomplete, null], description: Set only on sealed }
         failure_reason: { type: [string, "null"], description: Set only on failed }
+        origin: { $ref: "#/components/schemas/Origin" }
     SessionCounts:
       type: object
       additionalProperties: false
@@ -850,7 +931,7 @@ components:
     BacktestSummary:
       type: object
       additionalProperties: false
-      required: [id, state, created_at, dataset_id, bound_count, attempted_count, unfinished_count]
+      required: [id, state, created_at, dataset_id, bound_count, attempted_count, unfinished_count, origin]
       properties:
         id: { type: string }
         state: { $ref: "#/components/schemas/BacktestState" }
@@ -859,6 +940,7 @@ components:
         bound_count: { type: integer, minimum: 0, description: Cases bound to sealed inputs }
         attempted_count: { type: integer, minimum: 0 }
         unfinished_count: { type: integer, minimum: 0, description: Reported distinctly, never counted as unresolved }
+        origin: { $ref: "#/components/schemas/Origin", description: "Its dataset's origin" }
     BacktestPage:
       type: object
       additionalProperties: false
@@ -967,7 +1049,7 @@ components:
     EvalDataset:
       type: object
       additionalProperties: false
-      required: [id, name, state, case_count, created_at, frozen_at, manifest_digest]
+      required: [id, name, state, case_count, created_at, frozen_at, manifest_digest, origin]
       properties:
         id: { type: string }
         name: { type: string }
@@ -976,6 +1058,7 @@ components:
         created_at: { type: string, format: date-time }
         frozen_at: { type: [string, "null"], format: date-time }
         manifest_digest: { type: [string, "null"], pattern: "^sha256:[0-9a-f]{64}$", description: Set on freeze }
+        origin: { $ref: "#/components/schemas/Origin", description: "demo when any case comes from a demo session" }
     ReferenceLabel:
       type: string
       description: IN-04's reference. `ambiguous` is distinct from `unresolved` (EVAL-04)
@@ -1089,7 +1172,8 @@ x-fixtures:
   - { file: discrepancy.explanation-deferred.json, schema: DiscrepancyDetail, states: [explanation_deferred] }
   - { file: discrepancies.explanations.page.json, schema: DiscrepancyPage, states: [explanation_queued, explanation_running, explanation_failed] }
   - { file: feeds.health.json, schema: FeedsHealth, states: [venue_unavailable] }
-  - { file: sessions.list.json, schema: SessionPage, states: [sessions_list] }
+  - { file: sessions.list.json, schema: SessionPage, states: [sessions_list, origin_demo] }
+  - { file: capture-requests.list.json, schema: CaptureRequestList, states: [capture_requested, capture_running, capture_done, capture_failed] }
   - { file: sessions.sealed.json, schema: SessionDetail, states: [sessions_sealed] }
   - { file: sessions.failed.json, schema: SessionDetail, states: [sessions_failed] }
   - { file: me.analyst.json, schema: Me, states: [me_analyst] }
@@ -1139,6 +1223,11 @@ x-required-states:
   - sessions_list
   - sessions_sealed
   - sessions_failed
+  - origin_demo
+  - capture_requested
+  - capture_running
+  - capture_done
+  - capture_failed
   - me_analyst
   - me_privileged
   - me_pending
