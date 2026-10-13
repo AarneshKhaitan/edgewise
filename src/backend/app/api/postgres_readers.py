@@ -562,9 +562,57 @@ class PostgresEvaluationReader:
             "backtest": _run(row),
             "failure_reason": row[7],
             "analytics": self._figures(int(run_id)),
+            "cases": self._run_cases(int(run_id)),
             "run_id": int(run_id),
             "manifest_ref": _digest_ref(row[8]),
         }
+
+    def _run_cases(self, run_id: int) -> list[dict[str, Any]]:
+        """Every case of the run's dataset with the model's answer (revision 2.14). The reference
+        label is never selected: a run page shows what the model said, not what it was scored on."""
+        rows = self._rows(
+            "SELECT c.case_key, e.description, j.id, j.state, j.defer_reason, res.outcome_class "
+            "FROM backtest_runs r JOIN eval_cases c ON c.dataset_id = r.dataset_id "
+            "JOIN discrepancies d ON d.id = c.discrepancy_id JOIN events e ON e.id = d.event_id "
+            "LEFT JOIN run_case_inputs i ON i.run_id = r.id AND i.case_key = c.case_key "
+            "LEFT JOIN explanation_jobs j ON j.id = i.explanation_job_id "
+            "LEFT JOIN run_case_results res ON res.run_id = r.id AND res.case_key = c.case_key "
+            "WHERE r.id = %s ORDER BY c.discrepancy_id",
+            (run_id,),
+        )
+        cases = []
+        for key, event, job, state, defer_reason, outcome in rows:
+            attribution = None
+            if state == "done":
+                (classification, confidence, narrative), *_ = self._rows(
+                    "SELECT classification, confidence, narrative FROM explanations WHERE job_id = %s",
+                    (job,),
+                )
+                attribution = {
+                    "classification": classification,
+                    "confidence": None if confidence is None else float(confidence),
+                    "narrative": narrative,
+                    "evidence": [
+                        {"source_id": s, "source_ref": r, "title": t, "available_at": _ts(a)}
+                        for s, r, t, a in self._rows(
+                            "SELECT i.source_id, i.source_ref, i.title, i.available_at "
+                            "FROM explanation_evidence c JOIN evidence_items i "
+                            "ON i.id = c.evidence_item_id WHERE c.job_id = %s ORDER BY c.cited_ordinal",
+                            (job,),
+                        )
+                    ],
+                }
+            cases.append(
+                {
+                    "case_id": key,
+                    "event": event,
+                    "explanation_state": state or "queued",
+                    "outcome": outcome,
+                    "defer_reason": defer_reason,
+                    "attribution": attribution,
+                }
+            )
+        return cases
 
     def _analytics(self) -> dict[str, Any]:
         """The latest COMPLETED run's figures. A partial run never enters (C-3, PROC-02), and

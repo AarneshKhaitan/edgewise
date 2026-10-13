@@ -270,6 +270,7 @@ class FixtureEvaluationReader:
                     "backtest": deepcopy(run["backtest"]),
                     "failure_reason": run["failure_reason"],
                     "analytics": deepcopy(run["analytics"]),
+                    "cases": deepcopy(run["cases"]),
                     "run_id": run["metadata"]["run_id"],
                     "manifest_ref": run["metadata"]["manifest_ref"],
                 }

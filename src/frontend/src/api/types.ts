@@ -195,6 +195,17 @@ export interface BacktestDetail {
   backtest: BacktestSummary;
   failure_reason: string | null;
   analytics: AnalyticsFigures | null;
+  /** Rev 2.14: every case with the model's answer. Never a reference label. */
+  cases: BacktestCase[];
+}
+
+export interface BacktestCase {
+  case_id: string;
+  event: string;
+  explanation_state: ExplanationState;
+  outcome: string | null;
+  defer_reason: string | null;
+  attribution: ExplanationAttribution | null;
 }
 
 export interface Analytics {

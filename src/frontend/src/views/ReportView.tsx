@@ -161,7 +161,7 @@ export const FIRST_PARTY_NOTE =
   "First-party market data only: quote ages and order-book facts are context, not proof of a cause.";
 
 /** B19: the committed result. The evidence list is the persisted citations, in cited order. */
-function Explanation({ a }: { a: ExplanationAttribution }) {
+export function Explanation({ a }: { a: ExplanationAttribution }) {
   const unresolved = a.classification === "unresolved";
   return (
     <section aria-label="Explanation" className={`explain-panel tone-result${unresolved ? " is-unresolved" : ""}`}>

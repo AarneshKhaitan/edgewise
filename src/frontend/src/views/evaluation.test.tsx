@@ -129,6 +129,33 @@ describe("backtests (PROC-06, revision 2.14)", () => {
     expect(screen.getByRole("heading", { name: "Backtests" })).toBeInTheDocument();
   });
 
+  it("shows each case with the model's explanation, and why a case was deferred", async () => {
+    mockApi({ "/api/backtests/12": ok(backtestCompleted as BacktestDetail) });
+    renderAt("/backtests/12");
+    const cases = await screen.findAllByTestId("run-case");
+    expect(cases).toHaveLength((backtestCompleted as BacktestDetail).cases.length);
+    expect(within(cases[0]).getByTestId("classification")).toHaveTextContent("Liquidity-driven · confidence 72% (experimental)");
+    expect(within(cases[0]).getByRole("link", { name: /Discrepancy #d-2001/ })).toHaveAttribute("href", "/d/d-2001");
+    expect(cases[1]).toHaveTextContent("the model was switched off for this run");
+    // the label each case was scored on is never shown on the run page
+    expect(cases.every((c) => !/reference/i.test(c.textContent ?? ""))).toBe(true);
+  });
+
+  it("says so when a queued run has waited too long for a worker", async () => {
+    const stale = { ...queued, backtest: { ...queued.backtest, created_at: new Date(Date.now() - 120_000).toISOString() } };
+    mockApi({ [`/api/backtests/${queued.backtest.id}`]: ok(stale) });
+    renderAt(`/backtests/${queued.backtest.id}`);
+    expect(await screen.findByTestId("no-worker-note")).toHaveTextContent("no worker has picked this run up yet");
+  });
+
+  it("does not warn about a run that was only just queued", async () => {
+    const fresh = { ...queued, backtest: { ...queued.backtest, created_at: new Date().toISOString() } };
+    mockApi({ [`/api/backtests/${queued.backtest.id}`]: ok(fresh) });
+    renderAt(`/backtests/${queued.backtest.id}`);
+    await screen.findByRole("heading", { name: `Backtest #${queued.backtest.id}` });
+    expect(screen.queryByTestId("no-worker-note")).toBeNull();
+  });
+
   it("a completed run shows its own figures; a failed run shows why", async () => {
     mockApi({ "/api/backtests/12": ok(backtestCompleted as BacktestDetail) });
     renderAt("/backtests/12");

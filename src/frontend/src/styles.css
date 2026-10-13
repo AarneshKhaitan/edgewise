@@ -501,3 +501,6 @@ footer { padding: 1rem 2rem 2rem; }
 .earlier { margin-top: 0.5rem; border-top: 1px solid var(--rule-soft); padding-top: 0.5rem; }
 .earlier summary { cursor: pointer; font-weight: 700; color: var(--signal); padding: 0.25rem 0; }
 .earlier-table { margin-top: 0.5rem; font-size: var(--step--1); }
+.run-cases { margin: 1rem 0; }
+.run-case-head { margin: 0; font-weight: 700; }
+.run-case .explain-panel { margin: 0; }

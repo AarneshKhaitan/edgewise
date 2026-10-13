@@ -18,5 +18,6 @@
     "unfinished_count": 70
   },
   "failure_reason": "aborted by operator",
-  "analytics": null
+  "analytics": null,
+  "cases": []
 }

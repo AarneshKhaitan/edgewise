@@ -147,6 +147,7 @@ async def get_backtest(request: Request, deps: Dependencies = Depends(get_depend
         "backtest": detail["backtest"],
         "failure_reason": detail["failure_reason"],
         "analytics": detail["analytics"],
+        "cases": detail["cases"],
     }
 
 

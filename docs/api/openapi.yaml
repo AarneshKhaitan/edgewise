@@ -872,7 +872,7 @@ components:
     BacktestDetail:
       type: object
       additionalProperties: false
-      required: [metadata, backtest, failure_reason, analytics]
+      required: [metadata, backtest, failure_reason, analytics, cases]
       properties:
         metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         backtest: { $ref: "#/components/schemas/BacktestSummary" }
@@ -880,6 +880,24 @@ components:
         analytics:
           oneOf:
             - { $ref: "#/components/schemas/AnalyticsFigures" }
+            - { type: "null" }
+        cases:
+          type: array
+          description: "Rev 2.14: every case of the run's dataset, in discrepancy order, with the model's answer. Never a reference label"
+          items: { $ref: "#/components/schemas/BacktestCase" }
+    BacktestCase:
+      type: object
+      additionalProperties: false
+      required: [case_id, event, explanation_state, outcome, defer_reason, attribution]
+      properties:
+        case_id: { type: string, description: The case's discrepancy id }
+        event: { type: string }
+        explanation_state: { $ref: "#/components/schemas/ExplanationState" }
+        outcome: { type: [string, "null"], description: "The settled outcome: a classification, deferred or failed; null while unfinished" }
+        defer_reason: { type: [string, "null"] }
+        attribution:
+          oneOf:
+            - { $ref: "#/components/schemas/ExplanationAttribution" }
             - { type: "null" }
     Figure:
       type: object

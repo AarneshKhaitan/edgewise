@@ -18,5 +18,15 @@
     "unfinished_count": 100
   },
   "failure_reason": null,
-  "analytics": null
+  "analytics": null,
+  "cases": [
+    {
+      "case_id": "d-2002",
+      "event": "Synthetic FC v Example United",
+      "explanation_state": "queued",
+      "outcome": null,
+      "defer_reason": null,
+      "attribution": null
+    }
+  ]
 }

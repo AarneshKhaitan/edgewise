@@ -13,6 +13,7 @@ import {
 } from "../api/queries";
 import type {
   AnalyticsFigures,
+  BacktestCase,
   BacktestState,
   EvalCaseInput,
   EvalDataset,
@@ -21,6 +22,8 @@ import type {
 } from "../api/types";
 import { useCurrentUser } from "../auth/AuthGate";
 import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
+import { EXPLANATION_COPY } from "../components/ScreeningBadge";
+import { Explanation } from "./ReportView";
 import { PageHeader, Provenance } from "../components/Provenance";
 import { formatCount, formatPercent, formatTime } from "../lib/format";
 
@@ -149,6 +152,10 @@ function RunState({ state }: { state: BacktestState }) {
     </span>
   );
 }
+
+/** A queued run normally starts within a poll or two; longer means no worker is running. */
+const STALE_QUEUE_SECONDS = 30;
+const waitingSeconds = (createdAt: string, fetchedAt: number) => (fetchedAt - Date.parse(createdAt)) / 1000;
 
 const WORKER_NOTE =
   "A run is executed by the controlled worker, one at a time, with the provider-call cap the operator set. With the model switched off, every case is deferred and nothing is sent.";
@@ -320,6 +327,12 @@ export function BacktestView() {
             </dl>
             {data.failure_reason && <p className="inline-error">Failed: {data.failure_reason}</p>}
             {RUN_IN_FLIGHT.has(data.backtest.state) && <p className="muted">{WORKER_NOTE}</p>}
+            {data.backtest.state === "queued" && waitingSeconds(data.backtest.created_at, run.dataUpdatedAt) > STALE_QUEUE_SECONDS && (
+              <p className="source-note" data-testid="no-worker-note">
+                Still queued after {STALE_QUEUE_SECONDS} seconds: no worker has picked this run up yet. Runs are executed by the
+                explanation worker (window 2 of the demo setup); start it and this run proceeds on its own.
+              </p>
+            )}
             {!RUN_IN_FLIGHT.has(data.backtest.state) && data.backtest.attempted_count === 0 && data.backtest.bound_count > 0 && (
               <p className="source-note" data-testid="model-off-note">
                 No case reached the model: it was switched off for this run, so every case was deferred.
@@ -328,6 +341,7 @@ export function BacktestView() {
               </p>
             )}
           </div>
+          <RunCases cases={data.cases} />
           {data.analytics ? (
             <>
               <h2>This run's figures</h2>
@@ -340,6 +354,39 @@ export function BacktestView() {
           <Provenance metadata={data.metadata} />
         </>
       )}
+    </section>
+  );
+}
+
+const DEFER_COPY: Record<string, string> = {
+  provider_unavailable: "the model was switched off for this run",
+  budget_exhausted: "the budget was exhausted",
+  daily_call_limit: "the daily call limit was reached",
+  local_call_cap: "the worker's call cap was spent",
+  concurrency_limit: "another explanation was in progress",
+};
+
+/** Each case with the model's answer, as the report shows a live explanation. */
+function RunCases({ cases }: { cases: BacktestCase[] }) {
+  if (cases.length === 0) return null;
+  return (
+    <section aria-label="Cases" className="run-cases">
+      <h2>Cases</h2>
+      {cases.map((c) => (
+        <article key={c.case_id} className="panel run-case" data-testid="run-case" data-state={c.explanation_state}>
+          <p className="run-case-head">
+            <Link to={`/d/${c.case_id}`}>Discrepancy #{c.case_id}</Link> · {c.event}
+          </p>
+          {c.attribution ? (
+            <Explanation a={c.attribution} />
+          ) : (
+            <p className="muted">
+              {EXPLANATION_COPY[c.explanation_state]}
+              {c.explanation_state === "deferred" && c.defer_reason && <> — {DEFER_COPY[c.defer_reason] ?? c.defer_reason}</>}
+            </p>
+          )}
+        </article>
+      ))}
     </section>
   );
 }

@@ -18,5 +18,35 @@
     "unfinished_count": 60
   },
   "failure_reason": null,
-  "analytics": null
+  "analytics": null,
+  "cases": [
+    {
+      "case_id": "d-2001",
+      "event": "Synthetic FC v Example United",
+      "explanation_state": "done",
+      "outcome": "liquidity_driven",
+      "defer_reason": null,
+      "attribution": {
+        "classification": "liquidity_driven",
+        "confidence": 0.72,
+        "narrative": "Fixture narrative: one venue's book was thin and one-sided.",
+        "evidence": [
+          {
+            "source_id": "edgewise-first-party-market-data",
+            "source_ref": "observed-age-v2:discrepancy:2001:venue:1:liquidity-context",
+            "title": "venue-a order book at the compared quote",
+            "available_at": "2026-10-08T14:29:28.000000Z"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "d-2002",
+      "event": "Synthetic FC v Example United",
+      "explanation_state": "queued",
+      "outcome": null,
+      "defer_reason": null,
+      "attribution": null
+    }
+  ]
 }

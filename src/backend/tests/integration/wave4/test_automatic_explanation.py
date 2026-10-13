@@ -43,6 +43,7 @@ from app.ingest.payload_store import PayloadStore
 from tests.integration.g3a.test_0010_detector import _backlog_history
 from tests.support import evaluation as ev
 from tests.support import explain as x
+from tests.support.contract import assert_conforms
 from tests.support.explain_fakes import FakeClient, attribution, completion, ok
 
 pytestmark = [
@@ -597,3 +598,37 @@ def test_with_the_model_on_a_backtest_explains_its_cases_from_first_party_eviden
         ).fetchall()
     }
     assert figures["coverage"] == (2, 2) and figures["accuracy"] == (1, 2)
+
+
+def test_a_run_detail_serves_each_cases_explanation_and_never_its_label(world):
+    from app.api.postgres_readers import PostgresEvaluationReader
+    from app.explain.worker import run_backtests
+    from tests.api.conftest import make_client
+    from tests.integration.wave4.test_integration_exit import CitingClient
+
+    conn, store, settings = world
+    run = _queued_backtest(conn, settings.database_url)
+    run_backtests(
+        conn, store, PacedClient(CitingClient("stale_pricing"), pace=0, max_calls=4), settings
+    )
+    client = make_client(evaluation=PostgresEvaluationReader(settings.database_url))
+    response = client.get(f"/api/backtests/{run}")
+    assert_conforms("get", "/api/backtests/{id}", response)
+    cases = response.json()["cases"]
+    assert len(cases) == 2
+    for case in cases:
+        assert set(case) == {
+            "case_id",
+            "event",
+            "explanation_state",
+            "outcome",
+            "defer_reason",
+            "attribution",
+        }
+        assert case["explanation_state"] == "done" and case["outcome"] == "stale_pricing"
+        assert case["attribution"]["classification"] == "stale_pricing"
+        assert {e["source_id"] for e in case["attribution"]["evidence"]} == FIRST_PARTY_SOURCES
+        assert all(e["title"] for e in case["attribution"]["evidence"])
+    assert (
+        "liquidity_driven" not in response.text
+    )  # the second case's reference label never appears
