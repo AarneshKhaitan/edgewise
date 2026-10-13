@@ -30,6 +30,7 @@ class Mechanism(StrEnum):
     PRIVILEGE = "guarded-by-privilege"
     UNRESTRICTED = "unrestricted-by-design"
     PROCEDURE = "guarded-by-procedure"  # a check inside a SECURITY DEFINER procedure (Wave 4)
+    META_TEST = "guarded-by-meta-test"  # a build-time catalog reconciliation (Wave 4, §8.2)
 
 
 # Privileges the application role may hold on each application relation. Anything not listed
@@ -1452,6 +1453,31 @@ PATHS: dict[str, PathSpec] = {
             "a direct write to ledgers, jobs or fenced tables as edgewise_worker",
             (Mechanism.PRIVILEGE,),
         ),
+        PathSpec(
+            "193",
+            "sweep_orphans() while a session, job, attempt, reservation or run lease could write",
+            (Mechanism.PROCEDURE,),
+            race=True,
+        ),
+        PathSpec(
+            "194",
+            "sweep_orphans() deleting a blob referenced from any registered column",
+            (Mechanism.PROCEDURE,),
+        ),
+        PathSpec(
+            "195", "sweep_orphans() deleting a blob younger than min_age", (Mechanism.PROCEDURE,)
+        ),
+        PathSpec(
+            "196",
+            "a payload-reference column not registered in the sweep/restore inventory",
+            (Mechanism.META_TEST,),
+        ),
+        PathSpec(
+            "197",
+            "a registered payload-reference column that no longer exists",
+            (Mechanism.META_TEST,),
+        ),
+        PathSpec("198", "sweep_orphans() run as the application role", (Mechanism.PRIVILEGE,)),
         PathSpec(
             "199",
             "a terminal transition while the run holds a current lease",
