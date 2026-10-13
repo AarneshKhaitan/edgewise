@@ -7,10 +7,16 @@ acceptances count what they left.
 
 from __future__ import annotations
 
+import json
+from datetime import timedelta
+from decimal import Decimal
+
 import psycopg
 import pytest
 
+from app.detector.worker import DetectorConfig, consume_batch
 from tests.integration.g3a.test_0008_derivation_layer import _derivation
+from tests.integration.g3a.test_0010_detector import _backlog_history
 from tests.support import evaluation as ev
 from tests.support import explain as x
 from tests.support import rows
@@ -57,6 +63,14 @@ def _open_run(conn, analyst: int, dataset: int) -> int:
     return run
 
 
+# a direct case row, its episode revision taken from the discrepancy as the procedure does
+CASE_FROM_DISCREPANCY = (
+    "INSERT INTO eval_cases (dataset_id, case_key, discrepancy_id, reference, rationale, "
+    "evidence_ref, labelled_at, labeller_id, case_version, episode_id, episode_revision) "
+    "SELECT %s, {key}, id, {reference}, 'r', 'e', now(), %s, 'v1', episode_id, episode_revision "
+    "FROM discrepancies WHERE id = %s"
+)
+
 MEMBER = (
     "INSERT INTO run_input_sessions (run_id, session_id, derivation_id, transform_version, "
     "is_sealed, is_complete) VALUES (%s, %s, %s, %s, true, true)"
@@ -75,19 +89,15 @@ def test_a_case_is_keyed_by_its_discrepancy(world):
             conn,
             CHECK,
             "eval_cases_key_is_the_discrepancy",
-            "INSERT INTO eval_cases (dataset_id, case_key, discrepancy_id, reference, rationale, "
-            "evidence_ref, labelled_at, labeller_id, case_version) "
-            "VALUES (%s, 'not-it', %s, 'unresolved', 'r', 'e', now(), %s, 'v1')",
-            (draft, w["discrepancies"][1], w["analyst"]),
+            CASE_FROM_DISCREPANCY.format(key="'not-it'", reference="'unresolved'"),
+            (draft, w["analyst"], w["discrepancies"][1]),
         )
         x.refuses(
             conn,
             CHECK,
             "eval_cases_reference_check",
-            "INSERT INTO eval_cases (dataset_id, case_key, discrepancy_id, reference, rationale, "
-            "evidence_ref, labelled_at, labeller_id, case_version) "
-            "VALUES (%s, %s, %s, 'vibes', 'r', 'e', now(), %s, 'v1')",
-            (draft, str(w["discrepancies"][1]), w["discrepancies"][1], w["analyst"]),
+            CASE_FROM_DISCREPANCY.format(key="id::text", reference="'vibes'"),
+            (draft, w["analyst"], w["discrepancies"][1]),
         )
         row = conn.execute(
             "SELECT case_key, reference, rationale, evidence_ref, labeller_id, case_version "
@@ -104,6 +114,71 @@ def test_a_case_is_keyed_by_its_discrepancy(world):
                 "v1",
             )
         ]
+
+
+def _same_revision_pair(url: str) -> tuple[int, int]:
+    """Two discrepancies of ONE episode revision: the same gap seen twice in one scope."""
+    at = ev.T_EARLY
+    quotes = [
+        (0, Decimal(".70"), None, at),
+        (1, Decimal(".50"), None, at),
+        (0, Decimal(".70"), None, at + timedelta(seconds=30)),
+        (1, Decimal(".50"), None, at + timedelta(seconds=30)),
+    ]
+    derivation, _ = _backlog_history(url, quotes)
+    scope = consume_batch(url, DetectorConfig("eval-pair", derivation, batch_size=10))["scope_id"]
+    with connect(url, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE session_derivations SET state = 'complete', settled_at = %s WHERE id = %s",
+            (at, derivation),
+        )
+        pairs = conn.execute(
+            "SELECT array_agg(id ORDER BY seq) FROM discrepancies WHERE scope_id = %s "
+            "GROUP BY episode_id, episode_revision HAVING count(*) >= 2",
+            (scope,),
+        ).fetchall()
+    assert pairs, "the fixture must put two discrepancies in one episode revision"
+    first, second, *_ = pairs[0][0]
+    return first, second
+
+
+def test_a_case_carries_its_discrepancys_episode_revision_and_cannot_forge_it(world):
+    url, w = world
+    with connect(url, autocommit=True) as conn:
+        draft = ev.dataset(conn, w["analyst"], [ev.case(w["discrepancies"][0])], freeze=False)
+        stored, actual = conn.execute(
+            "SELECT (c.episode_id, c.episode_revision)::text, (d.episode_id, d.episode_revision)::text "
+            "FROM eval_cases c JOIN discrepancies d ON d.id = c.discrepancy_id "
+            "WHERE c.dataset_id = %s",
+            (draft,),
+        ).fetchone()
+        assert stored == actual  # resolved from the discrepancy, never supplied by the caller
+        x.refuses(
+            conn,
+            FK,
+            "eval_cases_episode_provenance",
+            "INSERT INTO eval_cases (dataset_id, case_key, discrepancy_id, reference, rationale, "
+            "evidence_ref, labelled_at, labeller_id, case_version, episode_id, episode_revision) "
+            "SELECT %s, id::text, id, 'unresolved', 'r', 'e', now(), %s, 'v1', episode_id, "
+            "episode_revision + 1 FROM discrepancies WHERE id = %s",
+            (draft, w["analyst"], w["discrepancies"][1]),
+        )
+
+
+def test_two_cases_of_one_episode_revision_are_refused_before_any_run_exists(fresh_db):
+    first, second = _same_revision_pair(fresh_db)
+    with connect(fresh_db, autocommit=True) as conn:
+        analyst = x.human(conn, privileged=True)
+        x.refuses(
+            conn,
+            UNIQUE,
+            "eval_cases_one_case_per_episode_revision",
+            "SELECT create_eval_dataset('pair', %s, 'manual-label-v1', %s::jsonb)",
+            (analyst, json.dumps([ev.case(first), ev.case(second)])),
+        )
+        assert ev.count(conn, "eval_datasets") == 0  # refused whole: no draft is left behind
+        assert ev.count(conn, "backtest_runs") == 0
+        ev.dataset(conn, analyst, [ev.case(first)])  # either one alone is a valid dataset
 
 
 @pytest.mark.path("212", "rejection")

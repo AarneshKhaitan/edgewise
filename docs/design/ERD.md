@@ -165,7 +165,7 @@ erDiagram
         timestamptz created_at
     }
     discrepancies {
-        bigint id PK
+        bigint id PK,UK
         bigint scope_id FK,UK
         bigint seq FK,UK
         bigint event_id FK
@@ -176,8 +176,8 @@ erDiagram
         text screening_label
         timestamptz detected_at
         boolean is_live FK
-        bigint episode_id FK
-        integer episode_revision FK
+        bigint episode_id FK,UK
+        integer episode_revision FK,UK
     }
     discrepancy_quotes {
         bigint discrepancy_id PK,FK
@@ -223,6 +223,8 @@ erDiagram
         timestamptz labelled_at
         bigint labeller_id FK
         text case_version
+        bigint episode_id FK,UK
+        integer episode_revision FK,UK
     }
     eval_datasets {
         bigint id PK,UK
@@ -673,6 +675,7 @@ erDiagram
     events ||--o{ episodes : "event_id"
     analysts ||--o{ eval_cases : "labeller_id"
     discrepancies ||--o{ eval_cases : "discrepancy_id"
+    discrepancies ||--o{ eval_cases : "discrepancy_id, episode_id, episode_revision"
     eval_datasets ||--o{ eval_cases : "dataset_id"
     analysts ||--o{ eval_datasets : "created_by"
     evidence_items ||--o{ evidence_snapshot_items : "evidence_item_id, available_at"

@@ -2667,9 +2667,16 @@ CREATE TABLE eval_cases (
   labelled_at    timestamptz NOT NULL,
   labeller_id    bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
   case_version   text   NOT NULL CHECK (btrim(case_version) <> ''),
+  episode_id     bigint NOT NULL,
+  episode_revision int  NOT NULL,
   PRIMARY KEY (dataset_id, case_key),
   UNIQUE (dataset_id, discrepancy_id),
-  CONSTRAINT eval_cases_key_is_the_discrepancy CHECK (case_key = discrepancy_id::text)
+  CONSTRAINT eval_cases_key_is_the_discrepancy CHECK (case_key = discrepancy_id::text),
+  -- the case's episode revision is its discrepancy's, never asserted by the caller
+  CONSTRAINT eval_cases_episode_provenance FOREIGN KEY (discrepancy_id, episode_id, episode_revision)
+    REFERENCES discrepancies (id, episode_id, episode_revision) ON DELETE RESTRICT,
+  -- one case per episode revision: a run binds one job per revision (revision 2.12, row 18)
+  CONSTRAINT eval_cases_one_case_per_episode_revision UNIQUE (dataset_id, episode_id, episode_revision)
 );
 ```
 
@@ -3620,6 +3627,8 @@ correction, and MR-C's executable DDL.
 | 14 | **Replay with the model path disabled** defers each case's job with `provider_unavailable` before any reservation — never classified, never sent — and the case's outcome is `deferred`, scored as not covered. A job bound under a lost epoch can never finish and is scored `failed` under the recovering epoch; its epoch-1 binding is retained. `attempted_count` counts cases whose job made at least one provider attempt | §5.4, §7.1a, §7.2; C-3, C-11 |
 | 15 | **Known limit, fail-closed:** `uq_run_explanation_job` allows one job per episode revision per run, so two cases whose discrepancies share an episode revision cannot both be bound in one run — the second `bind_case` is refused and the run ends `partial`. Datasets should hold one case per episode revision until this is decided | §18.6 |
 | 16 | **Not registered yet: PROC-08 and PERF-06** — no MR-C test can exercise either, so neither is claimed. The blinded packet's `evidence[]` is empty until MR-D binds first-party evidence | §11 |
+| 17 | **EVAL-04 decided (user, 13 Oct 2026): the ambiguity rate counts only `ambiguous` references.** An `unresolved` reference is a valid, scorable label — the correct model result can itself be `unresolved` — and is never collapsed into ambiguity; row 13's "to confirm" is closed. The model's own `unresolved` outcomes are reported as a separate figure, **`model_unresolved`** = cases whose outcome is `unresolved` ÷ all cases, never combined with ambiguity. `AnalyticsFigures` gains the field in the contract, its fixtures and the frontend types | §7.4; C-9, EVAL-04 |
+| 18 | **One case per episode revision, enforced when a case is added — supersedes row 15 (user, 13 Oct 2026).** `eval_cases` stores the case's `episode_id` and `episode_revision`, resolved by `create_eval_dataset` from the discrepancy and held to it by the composite key `eval_cases_episode_provenance` onto `discrepancies (id, episode_id, episode_revision)` (a new unique key on that immutable table); `eval_cases_one_case_per_episode_revision` makes the pair unique per dataset. A duplicate refuses the whole dataset before it exists — no draft, and so never a run — and the API answers 422. `uq_run_explanation_job`'s `bind_case` refusal stays as a fail-closed backstop that a frozen dataset can no longer reach | §7.3, §18.2, §18.9 |
 
 ---
 
@@ -5071,6 +5080,9 @@ CREATE TABLE eval_datasets (
     CHECK ((state = 'frozen') = (frozen_at IS NOT NULL AND manifest_sha256 IS NOT NULL))
 );
 
+ALTER TABLE discrepancies ADD CONSTRAINT discrepancies_episode_provenance_key
+  UNIQUE (id, episode_id, episode_revision);
+
 CREATE TABLE eval_cases (
   dataset_id     bigint NOT NULL REFERENCES eval_datasets(id) ON DELETE RESTRICT,
   case_key       text   NOT NULL,
@@ -5082,9 +5094,16 @@ CREATE TABLE eval_cases (
   labelled_at    timestamptz NOT NULL,
   labeller_id    bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
   case_version   text   NOT NULL CHECK (btrim(case_version) <> ''),
+  episode_id     bigint NOT NULL,
+  episode_revision int  NOT NULL,
   PRIMARY KEY (dataset_id, case_key),
   UNIQUE (dataset_id, discrepancy_id),
-  CONSTRAINT eval_cases_key_is_the_discrepancy CHECK (case_key = discrepancy_id::text)
+  CONSTRAINT eval_cases_key_is_the_discrepancy CHECK (case_key = discrepancy_id::text),
+  -- the case's episode revision is its discrepancy's, never asserted by the caller
+  CONSTRAINT eval_cases_episode_provenance FOREIGN KEY (discrepancy_id, episode_id, episode_revision)
+    REFERENCES discrepancies (id, episode_id, episode_revision) ON DELETE RESTRICT,
+  -- one case per episode revision: a run binds one job per revision (revision 2.12, row 18)
+  CONSTRAINT eval_cases_one_case_per_episode_revision UNIQUE (dataset_id, episode_id, episode_revision)
 );
 
 -- draft -> frozen is one-way; a frozen dataset is immutable; only a draft may be deleted
@@ -5662,12 +5681,19 @@ BEGIN
   END IF;
   INSERT INTO eval_datasets (slug, state, created_by, created_at, case_method)
   VALUES (p_slug, 'draft', p_created_by, now(), p_case_method) RETURNING id INTO did;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_cases) AS c
+              LEFT JOIN discrepancies d ON d.id = (c->>'discrepancy_id')::bigint
+             WHERE d.id IS NULL) THEN
+    RAISE EXCEPTION 'a case names a discrepancy that does not exist'
+      USING ERRCODE = 'foreign_key_violation';
+  END IF;
   INSERT INTO eval_cases (dataset_id, case_key, discrepancy_id, reference, rationale,
-    evidence_ref, labelled_at, labeller_id, case_version)
-  SELECT did, c->>'discrepancy_id', (c->>'discrepancy_id')::bigint, c->>'reference',
+    evidence_ref, labelled_at, labeller_id, case_version, episode_id, episode_revision)
+  SELECT did, c->>'discrepancy_id', d.id, c->>'reference',
          c->>'rationale', c->>'evidence_ref', (c->>'labelled_at')::timestamptz, p_created_by,
-         c->>'case_version'
-    FROM jsonb_array_elements(p_cases) AS c;
+         c->>'case_version', d.episode_id, d.episode_revision
+    FROM jsonb_array_elements(p_cases) AS c
+    JOIN discrepancies d ON d.id = (c->>'discrepancy_id')::bigint;
   RETURN did;
 END $fn$;
 

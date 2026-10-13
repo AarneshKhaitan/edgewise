@@ -129,6 +129,9 @@ CREATE TABLE eval_datasets (
     CHECK ((state = 'frozen') = (frozen_at IS NOT NULL AND manifest_sha256 IS NOT NULL))
 );
 
+ALTER TABLE discrepancies ADD CONSTRAINT discrepancies_episode_provenance_key
+  UNIQUE (id, episode_id, episode_revision);
+
 CREATE TABLE eval_cases (
   dataset_id     bigint NOT NULL REFERENCES eval_datasets(id) ON DELETE RESTRICT,
   case_key       text   NOT NULL,
@@ -140,9 +143,16 @@ CREATE TABLE eval_cases (
   labelled_at    timestamptz NOT NULL,
   labeller_id    bigint NOT NULL REFERENCES analysts(id) ON DELETE RESTRICT,
   case_version   text   NOT NULL CHECK (btrim(case_version) <> ''),
+  episode_id     bigint NOT NULL,
+  episode_revision int  NOT NULL,
   PRIMARY KEY (dataset_id, case_key),
   UNIQUE (dataset_id, discrepancy_id),
-  CONSTRAINT eval_cases_key_is_the_discrepancy CHECK (case_key = discrepancy_id::text)
+  CONSTRAINT eval_cases_key_is_the_discrepancy CHECK (case_key = discrepancy_id::text),
+  -- the case's episode revision is its discrepancy's, never asserted by the caller
+  CONSTRAINT eval_cases_episode_provenance FOREIGN KEY (discrepancy_id, episode_id, episode_revision)
+    REFERENCES discrepancies (id, episode_id, episode_revision) ON DELETE RESTRICT,
+  -- one case per episode revision: a run binds one job per revision (revision 2.12, row 18)
+  CONSTRAINT eval_cases_one_case_per_episode_revision UNIQUE (dataset_id, episode_id, episode_revision)
 );
 
 -- draft -> frozen is one-way; a frozen dataset is immutable; only a draft may be deleted
@@ -692,12 +702,19 @@ BEGIN
   END IF;
   INSERT INTO eval_datasets (slug, state, created_by, created_at, case_method)
   VALUES (p_slug, 'draft', p_created_by, now(), p_case_method) RETURNING id INTO did;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(p_cases) AS c
+              LEFT JOIN discrepancies d ON d.id = (c->>'discrepancy_id')::bigint
+             WHERE d.id IS NULL) THEN
+    RAISE EXCEPTION 'a case names a discrepancy that does not exist'
+      USING ERRCODE = 'foreign_key_violation';
+  END IF;
   INSERT INTO eval_cases (dataset_id, case_key, discrepancy_id, reference, rationale,
-    evidence_ref, labelled_at, labeller_id, case_version)
-  SELECT did, c->>'discrepancy_id', (c->>'discrepancy_id')::bigint, c->>'reference',
+    evidence_ref, labelled_at, labeller_id, case_version, episode_id, episode_revision)
+  SELECT did, c->>'discrepancy_id', d.id, c->>'reference',
          c->>'rationale', c->>'evidence_ref', (c->>'labelled_at')::timestamptz, p_created_by,
-         c->>'case_version'
-    FROM jsonb_array_elements(p_cases) AS c;
+         c->>'case_version', d.episode_id, d.episode_revision
+    FROM jsonb_array_elements(p_cases) AS c
+    JOIN discrepancies d ON d.id = (c->>'discrepancy_id')::bigint;
   RETURN did;
 END $fn$;
 
@@ -976,6 +993,7 @@ def downgrade() -> None:
     op.execute("ALTER TABLE explanation_jobs DROP CONSTRAINT explanation_jobs_run_cutoff_fkey")
     for table in TABLES:
         op.execute(f"DROP TABLE {table}")
+    op.execute("ALTER TABLE discrepancies DROP CONSTRAINT discrepancies_episode_provenance_key")
     for function in FUNCTIONS:
         op.execute(f"DROP FUNCTION {function}")
     op.execute(

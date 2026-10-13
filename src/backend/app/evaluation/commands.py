@@ -91,7 +91,11 @@ class PostgresEvaluationCommands:
             )
         except psycopg.errors.ForeignKeyViolation:
             raise Refused("validation", "A case names a discrepancy that does not exist.") from None
-        except psycopg.errors.UniqueViolation:
+        except psycopg.errors.UniqueViolation as exc:
+            if exc.diag.constraint_name == "eval_cases_one_case_per_episode_revision":
+                raise Refused(
+                    "validation", "Two cases belong to the same episode revision."
+                ) from None
             raise Refused("validation", "A dataset with this name already exists.") from None
         except psycopg.errors.CheckViolation:
             raise Refused("validation", "A case is missing a field IN-04 requires.") from None
