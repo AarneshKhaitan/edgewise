@@ -52,7 +52,7 @@ const FIGURES: { key: keyof AnalyticsFigures; label: string; definition: string 
   {
     key: "clv",
     label: "Closing-line value",
-    definition: "Not computed in Wave 4.",
+    definition: "Shown for completeness; it is never reported as a number in this release.",
   },
 ];
 
@@ -193,7 +193,7 @@ function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
           </label>
         )}
         <label>
-          Note <span className="muted">(optional)</span>
+          Note (optional)
           <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
         </label>
         <button type="submit" className="button" disabled={start.isPending}>
@@ -308,6 +308,13 @@ export function BacktestView() {
             </dl>
             {data.failure_reason && <p className="inline-error">Failed: {data.failure_reason}</p>}
             {RUN_IN_FLIGHT.has(data.backtest.state) && <p className="muted">{WORKER_NOTE}</p>}
+            {!RUN_IN_FLIGHT.has(data.backtest.state) && data.backtest.attempted_count === 0 && data.backtest.bound_count > 0 && (
+              <p className="source-note" data-testid="model-off-note">
+                No case reached the model: it was switched off for this run, so every case was deferred.
+                The figures below score those deferrals, as the rules require; they say nothing about explanation
+                quality.
+              </p>
+            )}
           </div>
           {data.analytics ? (
             <>
@@ -488,6 +495,8 @@ export function DatasetsView() {
   );
 }
 
+const cases = (n: number) => `${n} ${n === 1 ? "case" : "cases"}`;
+
 function Freeze({ dataset }: { dataset: EvalDataset }) {
   const freeze = useFreezeDataset(dataset.id);
   const [confirmed, setConfirmed] = useState(false);
@@ -501,10 +510,12 @@ function Freeze({ dataset }: { dataset: EvalDataset }) {
       }}
     >
       <h2>Freeze</h2>
-      <p className="muted">Freezing is one-way: the {dataset.case_count} cases above become immutable and digested.</p>
+      <p className="muted">
+        Freezing is one-way: the {cases(dataset.case_count)} above become immutable and digested.
+      </p>
       <label className="checkbox">
         <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />I have checked
-        these {dataset.case_count} cases
+        the {cases(dataset.case_count)}
       </label>
       <button type="submit" className="button" disabled={!confirmed || freeze.isPending}>
         {freeze.isPending ? "Freezing…" : "Freeze dataset"}

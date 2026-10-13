@@ -470,7 +470,8 @@ footer { padding: 1rem 2rem 2rem; }
 .panel { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.25rem; }
 .panel h2 { font-size: var(--step-0); margin: 0; }
 .form-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
-.form-row label, .case-row label, .panel > .field { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--step--1); font-weight: 700; min-width: 12rem; flex: 1 1 12rem; }
+.form-row label, .case-row label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--step--1); font-weight: 700; min-width: 12rem; flex: 1 1 12rem; }
+.panel > .field { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--step--1); font-weight: 700; flex: 0 0 auto; }
 .panel input, .panel select { font: inherit; font-weight: 400; color: var(--ink); background: var(--surface-2); border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.45rem 0.6rem; min-width: 0; }
 .panel input:focus-visible, .panel select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .case-row { border: 1px dashed var(--rule); border-radius: var(--radius); padding: 0.75rem; margin: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
@@ -496,3 +497,4 @@ footer { padding: 1rem 2rem 2rem; }
   .form-row label, .case-row label { flex-basis: 100%; }
   .figure-value { font-size: 1.6rem; }
 }
+@media (max-width: 60rem) { .rail-section { display: none; } }
