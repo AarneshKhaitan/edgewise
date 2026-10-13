@@ -66,13 +66,20 @@ VIOLATORS = {name: fn for d in DRIVERS.values() for name, fn in d.violators.item
 def _db_states(conn) -> dict[tuple[str, str], set[str]]:
     found = {}
     for table, column in STATE_MACHINES:
-        for (definition,) in conn.execute(
-            "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
-            "WHERE conrelid = %s::regclass AND contype = 'c'",
-            (table,),
-        ).fetchall():
-            if definition.startswith(f"CHECK ({column} = ANY") or f"({column} = ANY" in definition:
-                found[(table, column)] = parse_check_states(definition)
+        mentions = [
+            definition
+            for (definition,) in conn.execute(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                "WHERE conrelid = %s::regclass AND contype = 'c' ORDER BY conname",
+                (table,),
+            ).fetchall()
+            if f"({column} = ANY" in definition
+        ]
+        # The column's own domain CHECK, not one that merely mentions some of its states (e.g.
+        # explanation_jobs_settled_iff_terminal); catalog order must not decide which is read.
+        domain = [d for d in mentions if d.startswith(f"CHECK (({column} = ANY")]
+        if domain or mentions:
+            found[(table, column)] = parse_check_states((domain or mentions)[0])
     return found
 
 
