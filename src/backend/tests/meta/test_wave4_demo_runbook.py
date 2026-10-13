@@ -57,7 +57,7 @@ def test_the_approved_limits_are_set_and_cleared():
     assert commands.count("& $py -m app.workers.explain") == 1  # exactly one worker
     for name in re.findall(r"\$env:([A-Z_]+) = ", "\n".join(commands)):
         assert f"Remove-Item Env:{name}" in commands, f"{name} is never cleared"
-    assert "personal network" in live and "0.05" in live and "never lowered" in live
+    assert "personal network" in live and "0.01" in live and "never lowered" in live
     assert "no automatic retry can make a third Groq request" in live
     assert "figures only" in live
 
@@ -65,7 +65,7 @@ def test_the_approved_limits_are_set_and_cleared():
 def test_nothing_lowers_or_overrides_the_threshold():
     commands = "\n".join(_commands(_text()))
     assert "EDGEWISE_DETECT_THRESHOLD" not in commands
-    assert "--policy ..\\..\\config\\wave2\\live-policy-v1.json" in commands
+    assert "--policy ..\\..\\config\\wave4\\live-policy-v2.json" in commands
 
 
 def test_the_preflight_runs_first_and_the_replay_fallback_is_labelled():

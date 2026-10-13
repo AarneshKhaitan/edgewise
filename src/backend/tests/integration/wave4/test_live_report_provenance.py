@@ -24,7 +24,8 @@ from tests.support.db import connect
 pytestmark = [pytest.mark.requires_services, pytest.mark.req("REP-03", level="foundation")]
 
 DEMO = REPO_ROOT / "config" / "wave4" / "demo-policy-0.01.json"
-APPROVED = REPO_ROOT / "config" / "wave2" / "live-policy-v1.json"
+APPROVED = REPO_ROOT / "config" / "wave4" / "live-policy-v2.json"  # rev 2.13 row 9
+HISTORY = REPO_ROOT / "config" / "wave2" / "live-policy-v1.json"
 
 
 def test_the_report_identifies_the_demo_policy_it_ran_under():
@@ -40,11 +41,16 @@ def test_the_report_identifies_the_demo_policy_it_ran_under():
     assert block["values"]["detector_threshold"] == "0.01"  # explicitly the experimental demo value
     assert "provisional" in block["threshold_ref"] and policy["screening_label"] == "experimental"
     approved = json.loads(APPROVED.read_bytes())
-    assert approved["values"]["detector_threshold"] == "0.05"  # the approved policy is untouched
+    assert approved["values"]["detector_threshold"] == "0.01"  # v2 adopts the same threshold...
     other = policy_provenance(APPROVED, APPROVED.read_bytes(), approved)
-    assert (
-        other["path"] == "config/wave2/live-policy-v1.json" and other["sha256"] != block["sha256"]
-    )
+    assert other["path"] == "config/wave4/live-policy-v2.json"
+    assert other["sha256"] != block["sha256"]  # ...but is a different, separately versioned file
+    assert other["threshold_ref"].startswith("wave2-live-policy-v2@")
+    history = json.loads(HISTORY.read_bytes())
+    assert history["values"]["detector_threshold"] == "0.05"  # v1 is kept, unchanged, as history
+    assert {k: v for k, v in approved["values"].items() if k != "detector_threshold"} == {
+        k: v for k, v in history["values"].items() if k != "detector_threshold"
+    }  # v2 changed the threshold and nothing else
 
 
 def test_a_relative_path_resolves_to_the_same_record(monkeypatch):

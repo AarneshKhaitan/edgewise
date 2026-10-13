@@ -16,14 +16,18 @@ No key, provider body, evidence text or model narrative is recorded here.
 Measured on session 3: 34 aligned cross-venue pairs (within 15 s), **max gap 0.0101, median 0.0101** —
 a steady ~1-point offset between the venues; zero pairs at 0.02 or above.
 
-## Demo threshold — an owner decision, not the approved policy
+## The 0.01 threshold — the demo policy, since adopted as the live policy
 
 The owner chose **0.01** for this demonstration. It is a separate, versioned file,
 [`config/wave4/demo-policy-0.01.json`](../../config/wave4/demo-policy-0.01.json)
 (`threshold_ref = wave4-demo-policy-v1-0.01-provisional`, status *provisional demo threshold, not
 calibrated*), identical to `live-policy-v1` except `detector_threshold`. **`live-policy-v1` (0.05) is
-unchanged**, and the preflight still checks it. Discrepancies flagged at 0.01 are a demonstration of
-the explanation path, never a detection claim (B7): the gap they flag is the venues' standing offset.
+unchanged**. **After this run the owner adopted 0.01 as the live policy:**
+[`config/wave4/live-policy-v2.json`](../../config/wave4/live-policy-v2.json)
+(`wave2-live-policy-v2@eab6a85dabf2`, revision 2.13 row 9), the same values as `live-policy-v1`
+except the threshold. Session 5 itself ran under the demo file above — same threshold, a different
+file and reference — and its report names that file. Flags at 0.01 stay experimental, never a
+detection claim (B7): the gap flagged here is the venues' standing ~1-point offset.
 
 ## The demo run
 
@@ -51,6 +55,6 @@ The report for the episode's first discrepancy is served at `/d/1` with the expl
 It proves the **live explanation path end to end on real venue data**: capture → derivation →
 detector → episode → one queued job → one worker → first-party evidence bound before inference →
 a real Groq call under the call cap → validated, cited explanation → settlement → report. It does
-**not** show a qualifying discrepancy under the approved 0.05 policy — none has occurred in four
+**not** show a qualifying discrepancy under the former 0.05 policy (v1) — none occurred in four
 sessions — and the classification is the model's reading of first-party facts, labelled experimental,
 with no accuracy or calibration claim.

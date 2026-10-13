@@ -165,7 +165,7 @@ def test_first_party_evidence_is_deterministic_market_data_with_the_policy_refer
     assert all(i.available_at <= cutoff for i in items)
     facts = [json.loads(i.body) for i in items]
     ref, freshness = live_policy()
-    assert (ref, freshness) == ("wave2-live-policy-v1", Decimal(70))
+    assert (ref, freshness) == ("wave2-live-policy-v2", Decimal(70))
     ages = [f for f in facts if f["kind"] == "quote_age"]
     books = [f for f in facts if f["kind"] == "liquidity_context"]
     assert len(ages) == len(books) == 2  # one of each per compared venue
@@ -336,7 +336,7 @@ def test_both_live_detection_paths_queue_only_when_the_operator_opts_in(
     assert (refs == live_job_refs(settings)) if queues else refs is None
     policy = json.loads(
         (
-            Path(__file__).resolve().parents[5] / "config" / "wave2" / "live-policy-v1.json"
+            Path(__file__).resolve().parents[5] / "config" / "wave4" / "live-policy-v2.json"
         ).read_text()
     )
     assert detector_config(policy, 1, refs).explain == refs  # the bounded live session's detector

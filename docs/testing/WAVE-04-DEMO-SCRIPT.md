@@ -60,7 +60,8 @@ npm run dev
 Fixed for this run, by the owner's decision of 13 Oct 2026:
 
 - a **personal network** only — never NTU campus Wi-Fi; TLS verification stays on;
-- the detector threshold stays the versioned **0.05** of `config/wave2/live-policy-v1.json`; it is
+- the detector threshold stays the approved **0.01** of `config/wave4/live-policy-v2.json` (owner
+  decision, revision 2.13 row 9; v1's 0.05 is history); it is
   **never lowered** to manufacture a discrepancy;
 - **exactly one** explanation worker, `EDGEWISE_LLM_MAX_CONCURRENCY = 1`;
 - **`EDGEWISE_EXPLAIN_MAX_CALLS = 2`**. The cap is a hard ceiling on requests that reach Groq. Once two
@@ -74,7 +75,7 @@ Fixed for this run, by the owner's decision of 13 Oct 2026:
 Every step runs from `src\backend` in **one** PowerShell window.
 
 **L0 — Preflight (offline, read-only).** Prints the database target as host, port and name only, then
-PASS or FAIL for: development environment, one job at a time, threshold 0.05 and freshness 70 s
+PASS or FAIL for: development environment, one job at a time, the approved v2 threshold 0.01 (its reference hashing its body) and freshness 70 s
 unchanged, tokenizer, payload store, provider key present (value never shown), a recorded
 non-placeholder price, both operator-configured ledgers, and the system analyst. **Stop on any FAIL.**
 The ledgers must exist before L2: the detector queues jobs in the same transaction as the episode.
@@ -110,7 +111,7 @@ INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
 database target: 127.0.0.1:5432/<your demo database> (credentials not shown)
 PASS  environment is development: development
 PASS  one explanation job at a time: EDGEWISE_LLM_MAX_CONCURRENCY=1
-PASS  detector threshold unchanged: 0.05 in live-policy-v1.json
+PASS  detector threshold is the approved policy's: 0.01 in live-policy-v2.json
 PASS  freshness reference unchanged: 70 s
 PASS  tokenizer reference set: <your approved tokenizer reference>
 PASS  payload store configured: EDGEWISE_BLOB_URI
@@ -135,12 +136,12 @@ $stamp = Get-Date -Format "yyyyMMddTHHmmss"
 
 ```powershell
 $env:EDGEWISE_DETECT_QUEUE_EXPLANATIONS = "1"
-& $py -m app.workers.ingest --wave2-live-session --execute --policy ..\..\config\wave2\live-policy-v1.json --mapping ..\..\config\wave2\fomc-2026-10-mapping-v1.json --minutes 5 --report "C:\Users\HP\Desktop\sc3040\wave4-live-session-$stamp.json"
+& $py -m app.workers.ingest --wave2-live-session --execute --policy ..\..\config\wave4\live-policy-v2.json --mapping ..\..\config\wave2\fomc-2026-10-mapping-v1.json --minutes 5 --report "C:\Users\HP\Desktop\sc3040\wave4-live-session-$stamp.json"
 Remove-Item Env:EDGEWISE_DETECT_QUEUE_EXPLANATIONS
 ```
 
 **L3 — Capture → detector → episode → job (offline).** Compare `live_jobs.queued` with L0's status:
-one new queued job per **new** live episode revision. **If none was added, nothing qualified at 0.05:
+one new queued job per **new** live episode revision. **If none was added, nothing qualified at 0.01:
 skip L4 and go to L5.**
 
 ```powershell
@@ -176,7 +177,7 @@ the first-party note and the cited quote-age and order-book items.
 ```
 
 Then the fixture dashboard (started without `VITE_DEMO_DATA`), whose **"Demonstration data"** banner
-is shown. Say explicitly: *no live discrepancy qualified at the versioned 0.05 threshold; this is
+is shown. Say explicitly: *no live discrepancy qualified at the approved 0.01 threshold; this is
 replay/fixture data, not a live result.*
 
 **After.** Clear the session references, then record the session id, the call count, job outcomes and

@@ -24,9 +24,17 @@ from app.core.config import Settings, load_settings
 from app.explain.budget import SYSTEM_ACCOUNT_BUDGET_REF, SYSTEM_BUDGET_REF
 from app.explain.canonical import UPPER_BOUND_TOKENIZER
 from app.explain.first_party import POLICY_PATH
+from app.ingest.live_policy import canonical_sha256
 
-APPROVED_THRESHOLD = Decimal("0.05")  # the versioned live-policy detector threshold; never lowered
+APPROVED_THRESHOLD = Decimal("0.01")  # live-policy-v2, owner decision 13 Oct 2026 (rev 2.13 row 9)
 APPROVED_FRESHNESS = Decimal(70)
+
+
+def _ref_reproducible(policy_path: Path) -> bool:
+    """The file's threshold_ref is the hash of its own body: an edited policy no longer matches."""
+    policy = json.loads(policy_path.read_text(encoding="utf-8"))
+    body = {k: v for k, v in policy.items() if k != "threshold_ref"}
+    return policy.get("threshold_ref", "").endswith("@" + canonical_sha256(body)[:12])
 
 
 def database_target(url: str) -> str:
@@ -57,8 +65,8 @@ def prerequisites(
             f"EDGEWISE_LLM_MAX_CONCURRENCY={settings.llm_max_concurrency}",
         ),
         (
-            "detector threshold unchanged",
-            threshold == APPROVED_THRESHOLD,
+            "detector threshold is the approved policy's",
+            threshold == APPROVED_THRESHOLD and _ref_reproducible(policy_path),
             f"{threshold} in {policy_path.name}",
         ),
         ("freshness reference unchanged", freshness == APPROVED_FRESHNESS, f"{freshness} s"),

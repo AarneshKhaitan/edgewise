@@ -4,7 +4,7 @@ Deterministic facts read from stored quotes only — no web, news or tool call e
 episode's latest discrepancy at or before the cutoff, each compared venue quote yields two items:
 
 * quote age — the quote's age at detection against the versioned live-policy freshness reference
-  (70 s, `config/wave2/live-policy-v1.json`), whose reference the item carries;
+  (70 s, `config/wave4/live-policy-v2.json`), whose reference the item carries;
 * liquidity context — bid/ask availability, spread, displayed depth, and a one-sided or empty
   book. These are observed facts, **not proof of a liquidity cause**; no numeric spread or depth
   threshold is applied (a future one needs its own approved policy and version).
@@ -28,7 +28,8 @@ from app.explain.evidence import EvidenceCandidate
 
 SOURCE_ID = "edgewise-first-party-market-data"
 FIRST_PARTY_SOURCES = frozenset({SOURCE_ID})
-POLICY_PATH = Path(__file__).resolve().parents[4] / "config" / "wave2" / "live-policy-v1.json"
+# The approved live policy (revision 2.13 row 9). v1 (threshold 0.05) is kept as history.
+POLICY_PATH = Path(__file__).resolve().parents[4] / "config" / "wave4" / "live-policy-v2.json"
 LIQUIDITY_NOTE = "liquidity context: observed facts, not proof of a liquidity cause"
 
 

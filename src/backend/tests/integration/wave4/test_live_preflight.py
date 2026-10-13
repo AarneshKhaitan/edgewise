@@ -84,17 +84,29 @@ def test_each_unsafe_setting_fails(fresh_db, tmp_path, over, failing):
     assert failing in failed
 
 
-def test_a_changed_threshold_fails(fresh_db, tmp_path):
-    policy = tmp_path / "live-policy-v1.json"
-    policy.write_text(
-        live_preflight.POLICY_PATH.read_text(encoding="utf-8").replace(
-            '"detector_threshold": "0.05"', '"detector_threshold": "0.02"'
-        ),
-        encoding="utf-8",
-    )
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('"detector_threshold": "0.01"', '"detector_threshold": "0.005"'),  # lowered further
+        ('"detector_threshold": "0.01"', '"detector_threshold": "0.05"'),  # back to v1's value
+        ('"freshness_seconds": 70,', '"freshness_seconds": 71,'),  # any other edit to the body
+    ],
+)
+def test_a_threshold_other_than_v2_or_an_edited_policy_fails(fresh_db, tmp_path, old, new):
+    approved = live_preflight.POLICY_PATH.read_text(encoding="utf-8")
+    assert live_preflight.POLICY_PATH.name == "live-policy-v2.json" and old in approved
+    policy = tmp_path / "live-policy-v2.json"
+    policy.write_text(approved.replace(old, new, 1), encoding="utf-8")
     with psycopg.connect(fresh_db, autocommit=True) as conn:
-        checks = live_preflight.prerequisites(conn, _settings(fresh_db, tmp_path), policy)
-    assert ("detector threshold unchanged", False) in [(n, ok) for n, ok, _ in checks]
+        checks = {
+            n: ok
+            for n, ok, _ in live_preflight.prerequisites(
+                conn, _settings(fresh_db, tmp_path), policy
+            )
+        }
+    # a wrong threshold fails on value; any edit at all fails because threshold_ref no longer
+    # hashes the body
+    assert checks["detector threshold is the approved policy's"] is False
 
 
 def test_the_command_prints_no_credentials_and_cannot_write(

@@ -1,0 +1,57 @@
+{
+  "policy_id": "wave2-live-policy",
+  "policy_version": 2,
+  "status": "approved by the owner, 13 Oct 2026 (WAVE-04-ACCEPTANCE rev 2.13, row 9): detector threshold 0.01; every other value carried unchanged from v1; experimental screening, not calibrated, no significance claimed (B7)",
+  "screening_label": "experimental",
+  "values": {
+    "poll_cadence_seconds": 30,
+    "freshness_seconds": 70,
+    "alignment_seconds": 15,
+    "health_deadline_seconds": 140,
+    "detector_threshold": "0.01"
+  },
+  "derivation": {
+    "freshness_seconds": "ceil5(max p95 successful-poll gap + max p95 latency): a venue's latest quote stays usable until its next poll should have landed",
+    "alignment_seconds": "floor(min p50 poll gap / 2): same-cycle quotes are within latency of each other, adjacent-cycle quotes about one gap apart; half a gap separates the two (refused if below 2 x p95 latency)",
+    "health_deadline_seconds": "ceil5(2 x max p95 poll gap + max p95 latency): stale after two consecutive missed polls",
+    "poll_cadence_seconds": "the measured interval (B11), unchanged",
+    "detector_threshold": "owner decision (rev 2.13 row 9); provisional screening reference, no calibration or significance claimed (B7 pending)",
+    "inputs": {
+      "latency_seconds_p95": 1.184,
+      "poll_gap_seconds_p50": 31.176,
+      "poll_gap_seconds_p95": 67.372,
+      "per_provider": {
+        "polymarket": {
+          "requests": 56,
+          "http_ok": 51,
+          "latency_ms_p95": 424,
+          "poll_gap_seconds_p50": 31.176,
+          "poll_gap_seconds_p95": 67.372,
+          "poll_gap_seconds_max": 98.325
+        },
+        "kalshi": {
+          "requests": 56,
+          "http_ok": 51,
+          "latency_ms_p95": 1184,
+          "poll_gap_seconds_p50": 31.178,
+          "poll_gap_seconds_p95": 67.14,
+          "poll_gap_seconds_max": 97.277
+        }
+      }
+    }
+  },
+  "provenance": {
+    "decision": "DECISIONS.md G2/B2 (2026-10-11)",
+    "measurement_report": "docs/testing/g1-measure-fomc-20261011T135620Z.json",
+    "measurement_sha256": "5da289291495adf5d5f702f6be745b8030d98c6e9f8e84e92690be7cdccdb6f9",
+    "mapping_artefact": "config/wave2/fomc-2026-10-mapping-v1.json",
+    "mapping_version": 1,
+    "mapping_canonical_sha256": "3151ed02c1b7e81e917c2063fe60f493a92ca187599e26b611dfc142c84d22b8",
+    "transform_version": 2,
+    "transform": "decimal-odds-devig-v1+probability-own-bid-normalised-v1",
+    "detector_method": "cross-venue-range-v1"
+  },
+  "supersedes": "config/wave2/live-policy-v1.json (wave2-live-policy-v1@b08569f62242, threshold 0.05)",
+  "decision_basis": "Four bounded sessions at 0.05 found no qualifying gap; the two venues' aligned quotes sat a steady ~0.0101 apart (max 0.0101, none at 0.02).",
+  "threshold_ref": "wave2-live-policy-v2@eab6a85dabf2"
+}
