@@ -17,7 +17,20 @@ All commands are **Windows PowerShell**, one command per line. Environment varia
 `NAME=value command` syntax. The database, payload store and provider key come from the ignored
 `src\backend\.env` through the application's settings; no command prints a credential.
 
-## Preparation (not timed)
+## The dashboard demo — what the audience sees (revision 2.14)
+
+The audience sees **only the dashboard**. It is backed by the prepared development database: the
+stored real sessions, the explained live episode, feed health, session history and a frozen dataset.
+Nothing on screen captures from a venue or calls the model: live capture is operator-run beforehand
+(the live runbook below) and only if the network allows, and explanations are produced by the
+controlled worker. **Fixture mode is the labelled emergency fallback.**
+
+### Preparation (operator, before the audience arrives; not timed)
+
+Three PowerShell windows, all left open. The database target comes from the ignored `src\backend\.env`.
+
+Window 1 — services, migrations, and the API as the development administrator (so datasets can be
+created and frozen on screen):
 
 ```powershell
 Set-Location C:\Users\HP\Desktop\sc3040\edgewise
@@ -25,26 +38,62 @@ docker compose up -d --wait
 Set-Location .\src\backend
 $py = ".\.venv\Scripts\python.exe"
 & $py -m alembic upgrade head
-```
-
-API with the Postgres readers (in its own PowerShell window, from `src\backend`):
-
-```powershell
+& $py -m app.explain.live_preflight --status
 $env:EDGEWISE_AUTH_MODE = "disabled"
+$env:EDGEWISE_DEV_IDENTITY = "privileged"
 $env:EDGEWISE_DISCREPANCY_READER = "postgres"
 $env:EDGEWISE_SESSION_READER = "postgres"
 $env:EDGEWISE_FEED_HEALTH_READER = "postgres"
 $env:EDGEWISE_EVALUATION_READER = "postgres"
-& .\.venv\Scripts\python.exe -m uvicorn app.api.app:create_app --factory --host 127.0.0.1 --port 8000
+& $py -m uvicorn app.api.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Dashboard (in its own PowerShell window, from `src\frontend`):
+Window 2 — the controlled worker, which executes backtests started on screen. With the model
+**off** (the default for the demo) it sends nothing: every case is deferred and the run page says so.
+Switching the model on is a separate, approved decision with the call cap of the live runbook.
 
 ```powershell
+Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\backend
+$env:EDGEWISE_EXPLAIN_MODE = "live"
+$env:EDGEWISE_LLM_ENABLED = "false"
+$env:EDGEWISE_LLM_MAX_CONCURRENCY = "1"
+$env:EDGEWISE_EXPLAIN_MAX_CALLS = "1"
+& .\.venv\Scripts\python.exe -m app.workers.explain
+```
+
+Window 3 — the dashboard, then open `http://localhost:5173/` full screen:
+
+```powershell
+Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\frontend
 $env:VITE_DEMO_DATA = "false"
 $env:VITE_FEED_HEALTH_SOURCE = "postgres"
 npm run dev
 ```
+
+Check before starting: the feed shows the FOMC episode; `/d/1` shows the explanation; the sidebar
+reads "Development Admin (administrator)"; no demonstration banner is shown.
+
+### The storyline (about 12 minutes)
+
+| # | Page | Say | On screen |
+| --- | --- | --- | --- |
+| 1 | **Feed** (`/`) | EDGEWISE watches the same market on Polymarket and Kalshi, de-vigs both, and flags when they disagree — grouped into episodes so one disagreement is one card | The FOMC episode, 18 observations, the probability ruler, `Experimental screening`, the threshold reference with its `Demo threshold` tag (session 5 ran under the demo policy) |
+| 2 | **Report** (`/d/1`) | The market was observed at one time and the detector decided a few minutes later; both are kept, and quote ages are measured from the market time | Divergence, compared prices with ages, "market observed … · detector decided …" |
+| 3 | Report → **Explanation** | The explanation was produced automatically: the detector queued it, one worker bound first-party evidence *before* calling the model, the model's answer was validated against that evidence | `Liquidity-driven · confidence 90% (experimental)`, the narrative, the first-party note, two cited order-book items by name |
+| 4 | **Feed health** | Each venue's feed is judged against a 70 s freshness policy; outside a session there is no data, and that is said, not hidden | Both venues, last success, transition history |
+| 5 | **Sessions** → `#5` | Capture happens only inside planned, bounded sessions; every request is accounted for | Sealed sessions; 39 attempted / recorded / stored, 0 failed |
+| 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | Create a one-case draft on discrepancy `1` (reference *Liquidity-driven*), tick the confirmation, freeze — the manifest digest appears |
+| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker | Start a backtest from the dataset page → the run page moves Queued → Completed within seconds; the note explains that with the model off every case was deferred |
+| 8 | **Analytics** | Each figure carries its numerator and denominator; a figure that cannot be computed says why instead of showing zero | Five figure cards from the latest completed run; closing-line value *Unavailable* with its reason |
+| 9 | Close | Every write is one granted database procedure; nothing on screen spends money; flags are experimental, uncalibrated, and never a trading recommendation | The footer and the rail note |
+
+### If something goes wrong
+
+| Problem | Do this | Say |
+| --- | --- | --- |
+| The venues are unreachable | Nothing: the demo never needs a live call | "This is the stored real session from 13 Oct." |
+| A backtest stays *Queued* | Check window 2 is running; it picks runs up every few seconds | "Runs are executed by a separate controlled worker." |
+| The API will not start or the database is down | Stop window 3 and start fixture mode: `npm run dev:fixtures` | "This is the labelled fixture fallback" — the yellow *Demonstration data* banner says so on every page |
 
 ## Offline demonstration (no external call)
 
