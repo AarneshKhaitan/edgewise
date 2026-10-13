@@ -24,5 +24,12 @@ export default defineConfig({
   // straddling vitest's 60 s worker timeout, so the suite failed intermittently with
   // "Timeout waiting for worker to respond". It also wanted a narrower Node range
   // than the team runs. A component render needs neither.
-  test: { environment: "happy-dom", globals: true, setupFiles: ["./src/setupTests.ts"] },
+  // Two workers, not one per core: each holds its own DOM, and the suite runs after the
+  // backend's, when the machine has the least memory left.
+  test: {
+    environment: "happy-dom",
+    globals: true,
+    setupFiles: ["./src/setupTests.ts"],
+    maxWorkers: 2,
+  },
 });
