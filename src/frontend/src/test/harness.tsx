@@ -17,6 +17,9 @@ import errForbidden from "@fixtures/error.forbidden.json";
 import errNotFound from "@fixtures/error.not_found.json";
 import errUnavailable from "@fixtures/error.unavailable.json";
 import errNotImplemented from "@fixtures/error.not_implemented.json";
+import errInvalidCursor from "@fixtures/error.invalid_cursor.json";
+import errUnknownFilter from "@fixtures/error.unknown_filter.json";
+import errValidation from "@fixtures/error.validation.json";
 import meAnalyst from "@fixtures/me.analyst.json";
 import mePending from "@fixtures/me.pending.json";
 import mePrivileged from "@fixtures/me.privileged.json";
@@ -47,6 +50,12 @@ export type Handlers = Record<string, Handler>;
 
 export const ok = (body: unknown): Reply => ({ body });
 export const fail = (status: 401 | 403 | 404 | 501 | 503): Reply => ({ status, body: ERRORS[status] });
+
+/** A 422 carrying one of the contract's machine codes. */
+export const unprocessable = (code: "invalid_cursor" | "unknown_filter" | "validation_failed"): Reply => ({
+  status: 422,
+  body: { invalid_cursor: errInvalidCursor, unknown_filter: errUnknownFilter, validation_failed: errValidation }[code],
+});
 
 /** Stub fetch with fixture replies keyed by pathname. An unhandled request fails the test loudly. */
 export function mockApi(handlers: Handlers): { calls: URL[] } {
@@ -80,15 +89,17 @@ export function mockNetworkDown(): void {
   });
 }
 
+/** Render the app at a path. The QueryClient is returned so a test can force a refresh. */
 export function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchInterval: false } } });
-  return render(
+  const result = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <App />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...result, client };
 }
 
 export type { DiscrepancyDetail, DiscrepancyPage, FeedsHealth, SessionDetail, SessionPage };

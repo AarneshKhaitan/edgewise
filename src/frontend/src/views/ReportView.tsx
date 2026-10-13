@@ -1,10 +1,13 @@
 import { Link, useParams } from "react-router-dom";
-import type { DiscrepancyDetail, ExplanationAttribution } from "../api/types";
-import { useDiscrepancy } from "../api/queries";
-import { ErrorState, LoadingState } from "../components/ErrorState";
+import type { DiscrepancyDetail, ExplanationAttribution, ExplanationState } from "../api/types";
+import { IN_FLIGHT, useDiscrepancy } from "../api/queries";
+import { ErrorState, LoadingState, StaleNotice } from "../components/ErrorState";
 import { EpisodeBadge } from "../components/EpisodeBadge";
-import { ScreeningBadge } from "../components/ScreeningBadge";
-import { formatPoints, formatTime } from "../lib/format";
+import { ProbabilityRuler } from "../components/ProbabilityRuler";
+import { PageHeader, Provenance } from "../components/Provenance";
+import { EXPLANATION_COPY, EXPLANATION_TONE, ScreeningBadge } from "../components/ScreeningBadge";
+import { IN_FLIGHT_POLL_SECONDS } from "../lib/dataSource";
+import { formatAge, formatClock, formatPercent, formatPoints, formatTime } from "../lib/format";
 
 /** UC2: the report. Screening provenance stays visible; an explanation appears only once committed. */
 export function ReportView() {
@@ -12,63 +15,133 @@ export function ReportView() {
   const report = useDiscrepancy(id);
 
   return (
-    <section>
-      <p>
+    <section className="view view-report">
+      <p className="back">
         <Link to="/">← Feed</Link>
       </p>
       {report.isPending && <LoadingState what="the report" />}
-      {report.isError && <ErrorState error={report.error} />}
-      {report.isSuccess && <Report d={report.data} />}
+      {report.isError && !report.data && <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
+      {report.isRefetchError && report.data && (
+        <StaleNotice
+          error={report.error}
+          updatedAt={formatClock(report.dataUpdatedAt)}
+          onRetry={() => void report.refetch()}
+        />
+      )}
+      {report.data && <Report d={report.data} updatedAt={report.dataUpdatedAt} refreshing={report.isFetching} />}
     </section>
   );
 }
 
-function Report({ d }: { d: DiscrepancyDetail }) {
+function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt: number; refreshing: boolean }) {
+  const polling = IN_FLIGHT.has(d.explanation_state);
   return (
-    <article>
-      <h1>{d.event}</h1>
-      <p>{d.outcome}</p>
+    <article className="report">
+      <PageHeader title={d.event} intro={d.outcome} updatedAt={updatedAt} refreshing={refreshing} polls={false} />
 
-      <h2>Compared prices</h2>
-      <table aria-label="Compared prices">
-        <thead>
-          <tr>
-            <th scope="col">Venue</th>
-            <th scope="col">Implied probability</th>
-            <th scope="col">Observed</th>
-          </tr>
-        </thead>
-        <tbody>
-          {d.venues.map((v) => (
-            <tr key={v.venue}>
-              <th scope="row">{v.venue}</th>
-              <td>{(v.price * 100).toFixed(1)}%</td>
-              <td>{formatTime(v.observed_at)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>Divergence: {formatPoints(d.divergence)}</p>
+      <div className="report-grid">
+        <section className="report-main">
+          <div className="gap-figure">
+            <p className="gap-value">{formatPoints(d.divergence)}</p>
+            <p className="gap-caption">
+              <span>Divergence: {formatPoints(d.divergence)}</span>
+              <span className="muted">absolute gap in implied probability, observed {formatTime(d.observed_at)}</span>
+            </p>
+          </div>
+          <ProbabilityRuler venues={d.venues} divergence={d.divergence} size="large" />
 
-      <h2>Episode</h2>
-      <EpisodeBadge
-        episodeId={d.episode_id}
-        state={d.episode_state}
-        closeReason={d.episode_close_reason}
-        openedAt={d.episode_opened_at}
-        revision={d.episode_revision}
-        revisionCount={d.revision_count}
-        mode={d.mode}
-      />
+          <h2>Compared prices</h2>
+          <div className="table-scroll">
+            <table aria-label="Compared prices" className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Venue</th>
+                  <th scope="col">Implied probability</th>
+                  <th scope="col">Observed</th>
+                  <th scope="col">Age at observation</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.venues.map((v) => (
+                  <tr key={v.venue}>
+                    <th scope="row">{v.venue}</th>
+                    <td className="num">{formatPercent(v.price)}</td>
+                    <td>{formatTime(v.observed_at)}</td>
+                    <td className="num">{formatAge(v.freshness_seconds)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="muted table-note">Implied probability after removing the venue margin (de-vig).</p>
 
-      <h2>Screening</h2>
-      <ScreeningBadge
-        label={d.screening_label}
-        thresholdRef={d.threshold_ref}
-        explanationState={d.explanation_state}
-      />
-      {d.attribution && <Explanation a={d.attribution} />}
+          <ExplanationPanel state={d.explanation_state} attribution={d.attribution} polling={polling} />
+        </section>
+
+        <aside className="report-side">
+          <section className="side-block">
+            <h2>Screening</h2>
+            <ScreeningBadge
+              label={d.screening_label}
+              thresholdRef={d.threshold_ref}
+              explanationState={d.explanation_state}
+              showExplanation={false}
+            />
+            <p className="muted">
+              Flagged by a provisional screen against the threshold above. No calibrated significance is
+              claimed for it.
+            </p>
+          </section>
+          <section className="side-block">
+            <h2>Episode</h2>
+            <EpisodeBadge
+              episodeId={d.episode_id}
+              state={d.episode_state}
+              closeReason={d.episode_close_reason}
+              openedAt={d.episode_opened_at}
+              revision={d.episode_revision}
+              revisionCount={d.revision_count}
+              mode={d.mode}
+            />
+          </section>
+          <section className="side-block">
+            <Provenance metadata={d.metadata} />
+          </section>
+        </aside>
+      </div>
     </article>
+  );
+}
+
+/** What each unfinished or stopped state means. None of them is a finding about the gap. */
+const STATE_DETAIL: Record<Exclude<ExplanationState, "done">, string> = {
+  not_requested: "No explanation job exists for this episode revision, so there is no attribution to show. The screening result stands on its own.",
+  queued: `The job is waiting for a worker. This page checks again every ${IN_FLIGHT_POLL_SECONDS} s and shows the result when it is committed.`,
+  running: `The job is being worked on now. This page checks again every ${IN_FLIGHT_POLL_SECONDS} s and shows the result when it is committed.`,
+  failed: "The job stopped without committing a result: a provider error, exhausted retries or unsupported citations. This is an operational failure; it says nothing about the cause of the gap.",
+  deferred: "The budget guard or a provider limit held the job back. A deferral is not a finding: the cause of the gap is still unknown.",
+};
+
+function ExplanationPanel({
+  state,
+  attribution,
+  polling,
+}: {
+  state: ExplanationState;
+  attribution: ExplanationAttribution | null;
+  polling: boolean;
+}) {
+  // B19: a result exists exactly when the job is done. Anything else is an operational state.
+  if (state === "done" && attribution) return <Explanation a={attribution} />;
+  return (
+    <div className={`explain-panel tone-${EXPLANATION_TONE[state]}`} data-testid="explanation-state" data-kind={state}>
+      <h2>Explanation</h2>
+      <p className="explain-state">
+        {polling && <span className="spinner" aria-hidden="true" />}
+        {EXPLANATION_COPY[state]}
+      </p>
+      <p>{state === "done" ? "The job is done but no committed explanation was returned." : STATE_DETAIL[state]}</p>
+    </div>
   );
 }
 
@@ -86,27 +159,50 @@ export const FIRST_PARTY_NOTE =
 
 /** B19: the committed result. The evidence list is the persisted citations, in cited order. */
 function Explanation({ a }: { a: ExplanationAttribution }) {
+  const unresolved = a.classification === "unresolved";
   return (
-    <section aria-label="Explanation">
+    <section aria-label="Explanation" className={`explain-panel tone-result${unresolved ? " is-unresolved" : ""}`}>
       <h2>Explanation</h2>
-      <p data-testid="classification">
+      <p className="explain-state">{EXPLANATION_COPY.done}</p>
+      <p data-testid="classification" className="classification">
         {CATEGORY[a.classification]}
         {a.confidence !== null && ` · confidence ${(a.confidence * 100).toFixed(0)}% (experimental)`}
       </p>
-      <p>{a.narrative}</p>
+      {a.confidence !== null && (
+        <div className="confidence" aria-hidden="true">
+          <span style={{ width: `${a.confidence * 100}%` }} />
+        </div>
+      )}
+      {unresolved && (
+        <p className="muted">
+          Unresolved is a committed result: the pipeline finished and the bound evidence did not support
+          any of the three causes. It is not an error.
+        </p>
+      )}
+      <p className="narrative">{a.narrative}</p>
       {a.evidence.length > 0 && a.evidence.every((e) => e.source_id === FIRST_PARTY_SOURCE) && (
         <p className="muted" data-testid="first-party-note">
           {FIRST_PARTY_NOTE}
         </p>
       )}
-      {a.evidence.length > 0 && (
-        <ol aria-label="Evidence">
-          {a.evidence.map((e) => (
-            <li key={`${e.source_id}:${e.source_ref}`}>
-              {e.source_id} · {e.source_ref} · available {formatTime(e.available_at)}
-            </li>
-          ))}
-        </ol>
+      {a.evidence.length > 0 ? (
+        <>
+          <h3>Cited evidence</h3>
+          <ol aria-label="Evidence" className="evidence">
+            {a.evidence.map((e) => (
+              <li key={`${e.source_id}:${e.source_ref}`}>
+                <span className="evidence-source">{e.source_id}</span> · <span>{e.source_ref}</span> · available{" "}
+                {formatTime(e.available_at)}
+              </li>
+            ))}
+          </ol>
+          <p className="muted">In the order cited. Each item was available before the explanation's cutoff.</p>
+        </>
+      ) : (
+        <p className="muted">No evidence was cited.</p>
+      )}
+      {a.confidence !== null && (
+        <p className="muted">Confidence is the pipeline's own figure. It is experimental and not calibrated.</p>
       )}
     </section>
   );

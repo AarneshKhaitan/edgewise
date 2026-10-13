@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { fetchHealth, fetchReady, type Health, type Ready } from "../api/health";
-import type { VenueState } from "../api/types";
-import { useFeedHealth } from "../api/queries";
-import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
-import { formatPercent, formatTime } from "../lib/format";
+import type { VenueHealth, VenueState } from "../api/types";
+import { useApiStatus, useFeedHealth } from "../api/queries";
+import { EmptyState, ErrorState, LoadingState, StaleNotice } from "../components/ErrorState";
+import { PageHeader, Provenance } from "../components/Provenance";
+import { FEED_HEALTH_IS_FIXTURE } from "../lib/dataSource";
+import { UNAVAILABLE, formatClock, formatPercent, formatTime } from "../lib/format";
 import { HealthView } from "../HealthView";
 
 const STATE_LABEL: Record<VenueState, string> = {
@@ -13,75 +13,122 @@ const STATE_LABEL: Record<VenueState, string> = {
   unknown: "No data", // never "down" and never a stale "up": there is nothing to say (BR-05)
 };
 
+const STATE_ORDER: VenueState[] = ["up", "degraded", "down", "unknown"];
+
 /** UC10: per-venue feed health. A venue with no data is unknown; unavailable is never shown as zero. */
 export function FeedHealthView() {
   const health = useFeedHealth();
+  const venues = health.data?.venues ?? [];
   return (
-    <section>
-      <h1>Feed health</h1>
-      {health.isPending && <LoadingState what="feed health" />}
-      {health.isError && <ErrorState error={health.error} />}
-      {health.isSuccess && health.data.venues.length === 0 && (
-        <EmptyState title="No venues are configured yet" />
+    <section className="view view-health">
+      <PageHeader
+        title="Feed health"
+        intro="Whether each venue's feed is answering, from the most recent collection session."
+        updatedAt={health.dataUpdatedAt}
+        refreshing={health.isFetching}
+      />
+      {FEED_HEALTH_IS_FIXTURE && (
+        <p className="source-note" data-testid="health-source">
+          <strong>These states come from a published fixture</strong>, not from measuring the venues. The API
+          serves feed health from <code>docs/api/fixtures/feeds.health.json</code> until it runs with{" "}
+          <code>EDGEWISE_FEED_HEALTH_READER=postgres</code>.
+        </p>
       )}
-      {health.isSuccess && health.data.venues.length > 0 && (
-        <table aria-label="Venue health">
-          <thead>
-            <tr>
-              <th scope="col">Venue</th>
-              <th scope="col">State</th>
-              <th scope="col">Last success</th>
-              <th scope="col">Rejection rate</th>
-              <th scope="col">Recent events</th>
-            </tr>
-          </thead>
-          <tbody>
-            {health.data.venues.map((v) => (
-              <tr key={v.venue} data-testid="venue" data-state={v.state}>
-                <th scope="row">{v.venue}</th>
-                <td>{STATE_LABEL[v.state]}</td>
-                <td>{formatTime(v.last_success_at)}</td>
-                <td>{formatPercent(v.rejection_rate)}</td>
-                <td>
-                  {v.recent_events.length === 0
-                    ? "None recorded"
-                    : v.recent_events.map((e) => `${e.event} (${formatTime(e.at)})`).join("; ")}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      {health.isPending && <LoadingState what="feed health" />}
+      {health.isError && !health.data && <ErrorState error={health.error} onRetry={() => void health.refetch()} />}
+      {health.isRefetchError && health.data && (
+        <StaleNotice
+          error={health.error}
+          updatedAt={formatClock(health.dataUpdatedAt)}
+          onRetry={() => void health.refetch()}
+        />
+      )}
+      {health.isSuccess && venues.length === 0 && (
+        <EmptyState title="No venues are configured yet">
+          Venues appear here once a feed configuration names them.
+        </EmptyState>
+      )}
+      {venues.length > 0 && (
+        <>
+          <ul className="state-strip" aria-label="Venues by state">
+            {STATE_ORDER.map((state) => {
+              const n = venues.filter((v) => v.state === state).length;
+              return n ? (
+                <li key={state} className={`venue-state is-${state}`}>
+                  <strong>{n}</strong> {STATE_LABEL[state].toLowerCase()}
+                </li>
+              ) : null;
+            })}
+          </ul>
+          <div className="table-scroll">
+            <table aria-label="Venue health" className="data-table health-table">
+              <thead>
+                <tr>
+                  <th scope="col">Venue</th>
+                  <th scope="col">State</th>
+                  <th scope="col">Last success</th>
+                  <th scope="col">Rejection rate</th>
+                  <th scope="col">Recent events</th>
+                </tr>
+              </thead>
+              <tbody>
+                {venues.map((v) => (
+                  <VenueRow key={v.venue} v={v} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       <p className="muted" data-testid="rejection-rate-meaning">
         Rejection rate is market-level: the share of markets excluded at derivation among the markets
         parsed from responses received in the health policy's rolling window. It is not a per-quote
         rate, and it is shown as unavailable when no market was parsed, never as 0%.
       </p>
+      {health.data && <Provenance metadata={health.data.metadata} />}
       <ApiStatus />
     </section>
   );
 }
 
+function VenueRow({ v }: { v: VenueHealth }) {
+  return (
+    <tr data-testid="venue" data-state={v.state}>
+      <th scope="row">{v.venue}</th>
+      <td>
+        <span className={`venue-state is-${v.state}`}>{STATE_LABEL[v.state]}</span>
+      </td>
+      <td className={v.last_success_at === null ? "is-unavailable" : undefined}>{formatTime(v.last_success_at)}</td>
+      <td className={v.rejection_rate === null ? "is-unavailable num" : "num"}>{formatPercent(v.rejection_rate)}</td>
+      <td>
+        {v.recent_events.length === 0 ? (
+          <span className="muted">None recorded</span>
+        ) : (
+          <ol className="events">
+            {v.recent_events.map((e) => (
+              <li key={`${e.at}-${e.event}`}>
+                <span>{e.event}</span> <span className="muted">({formatTime(e.at)})</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </td>
+    </tr>
+  );
+}
+
 /** The API's own liveness and readiness: unauthenticated, shown even when the data routes are not. */
 function ApiStatus() {
-  const [status, setStatus] = useState<{ health: Health; ready: Ready } | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    Promise.all([fetchHealth(), fetchReady()])
-      .then(([health, ready]) => live && setStatus({ health, ready }))
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, []);
-
+  const status = useApiStatus();
   return (
-    <section aria-label="API status">
+    <section aria-label="API status" className="api-status">
       <h2>API status</h2>
-      {failed && <p role="alert">The API status could not be read.</p>}
-      {status && <HealthView health={status.health} ready={status.ready} />}
+      {status.isPending && <p className="muted">Checking the API…</p>}
+      {status.isError && !status.data && (
+        <p className="inline-error">The API status could not be read: {UNAVAILABLE.toLowerCase()}.</p>
+      )}
+      {status.data && <HealthView health={status.data.health} ready={status.data.ready} />}
     </section>
   );
 }

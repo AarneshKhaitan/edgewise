@@ -152,6 +152,15 @@ client used to call `http://127.0.0.1:8000` directly, which is a different origi
 server, and `EDGEWISE_CORS_ORIGINS` is empty in `.env.example` — so a fresh clone could not call
 the API at all, from any browser. Proxying removes the failure rather than documenting around it.
 
+**Without the API: `npm run dev:fixtures`.** One process, no Python, no database. The dev server
+answers `/api`, `/health` and `/ready` itself from `docs/api/fixtures` (`dev/fixtureApi.ts`), using the
+same relative requests, and the page shows the demonstration-data banner. A **Fixture scenarios**
+panel (bottom right, development only) switches what it answers, so every documented state can be put
+on screen on purpose: each explanation state, `unresolved`, an empty feed, `401`/`403`/`501`/`503`,
+a rejected cursor, a refresh that fails with data on screen, an unreachable API, a slow response.
+It never runs in a build or in the tests, and it is not evidence that the real API works: the
+two-process path above is.
+
 Set `EDGEWISE_CORS_ORIGINS` only for a **split-origin deployment**, where the dashboard is served
 from somewhere other than the API. `VITE_API_URL` overrides the client's base for that case.
 
