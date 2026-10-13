@@ -22,6 +22,7 @@ from collections.abc import Callable
 import psycopg
 
 from app.core.config import Settings
+from app.evaluation.runner import BacktestRunner, RunnerConfig, queued_runs
 from app.explain.budget import SYSTEM_ACCOUNT_BUDGET_REF, SYSTEM_BUDGET_REF
 from app.explain.client import ExplanationClient, GroqClient
 from app.explain.first_party import FirstPartyEvidenceSource
@@ -112,6 +113,35 @@ def run_pass(
     return drain(conn, run)
 
 
+def run_backtests(
+    conn: psycopg.Connection,
+    store: PayloadStore,
+    client: PacedClient | None,
+    settings: Settings,
+) -> dict[int, str]:
+    """Queued backtests started from the dashboard, oldest first, one at a time (rev 2.14, row 2).
+
+    With no client -- the model switched off -- every case is deferred `provider_unavailable`,
+    never classified and never sent (§5.4). With the capped client, a run is started only while
+    the cap allows another call; once spent, the remaining runs stay queued for a later approved
+    run, exactly as live jobs do.
+    """
+    runner = BacktestRunner(
+        conn=conn,
+        payload_store=store,
+        evidence_source=FirstPartyEvidenceSource(conn),
+        client=client,
+        config=RunnerConfig(pipeline=pipeline_config(settings)),
+    )
+    done = {}
+    for run in queued_runs(conn):
+        if client is not None and not client.has_capacity():
+            done[run] = "queued"
+            continue
+        done[run] = runner.run(run)
+    return done
+
+
 def run_explain_worker(
     settings: Settings,
     *,
@@ -123,14 +153,26 @@ def run_explain_worker(
     poll_seconds: float = POLL_SECONDS,
 ) -> None:
     check_startup(settings, max_calls)
-    if not settings.llm_enabled:
-        log.info("explain.disabled", reason="EDGEWISE_LLM_ENABLED is false; jobs stay queued")
-        while not stop_requested():
-            time.sleep(min(poll_seconds, 1.0))
-        return
-    paced = PacedClient(client or GroqClient(settings), pace=pace_seconds, max_calls=max_calls)
     store = PayloadStore.from_uri(settings.blob_uri)
     url = settings.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+    def idle() -> None:
+        deadline = time.monotonic() + poll_seconds
+        while not stop_requested() and time.monotonic() < deadline:
+            time.sleep(0.2)
+
+    if not settings.llm_enabled:
+        log.info("explain.disabled", reason="EDGEWISE_LLM_ENABLED is false; live jobs stay queued")
+        if stop_requested():
+            return
+        with psycopg.connect(url, autocommit=True) as conn:
+            while not stop_requested():  # backtests still run: every case deferred, nothing sent
+                runs = run_backtests(conn, store, None, settings)
+                if runs:
+                    log.info("backtest.pass", runs=len(runs), model="disabled")
+                idle()
+        return
+    paced = PacedClient(client or GroqClient(settings), pace=pace_seconds, max_calls=max_calls)
     with psycopg.connect(url, autocommit=True) as conn:
         check_spend_preconditions(conn, settings)
         log.info("explain.recovering", queued=len(queued_live_jobs(conn)))
@@ -138,6 +180,7 @@ def run_explain_worker(
             states = run_pass(conn, store, paced, settings)
             if states:
                 log.info("explain.pass", jobs=len(states), calls=paced.calls)
-            deadline = time.monotonic() + poll_seconds
-            while not stop_requested() and time.monotonic() < deadline:
-                time.sleep(0.2)
+            runs = run_backtests(conn, store, paced, settings)
+            if runs:
+                log.info("backtest.pass", runs=len(runs), calls=paced.calls)
+            idle()

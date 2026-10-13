@@ -512,3 +512,88 @@ def test_a_spent_cap_defers_the_job_in_progress_and_leaves_an_unstarted_job_queu
     assert untouched == dict.fromkeys(untouched, 0)  # never bound, reserved or attempted
     assert _ledgers(settings.database_url) == cap.at_block  # the cap stop moved no money
     assert queued_live_jobs(conn) == [second]  # a later approved run will find it
+
+
+# --- backtests started from the dashboard, drained by the same worker (revision 2.14, row 2) ---------
+
+
+def _queued_backtest(conn, url: str) -> int:
+    """A frozen dataset over two real discrepancies and a run queued exactly as the API creates it."""
+    from app.evaluation.runner import account_budget_ref
+
+    ids = ev.discrepancies(url)
+    analyst = x.human(conn, privileged=True)
+    conn.execute(
+        "INSERT INTO budget_ledger (budget_ref, scope, account_id, cap_cents, daily_calls_cap, "
+        "updated_at) VALUES (%s, 'account', %s, 1000, 25, now())",
+        (account_budget_ref(analyst), analyst),
+    )
+    dataset = ev.dataset(
+        conn, analyst, [ev.case(ids[0], "stale_pricing"), ev.case(ids[1], "liquidity_driven")]
+    )
+    return ev.run(conn, analyst, dataset)
+
+
+def test_with_the_model_off_a_queued_backtest_runs_and_every_case_is_deferred(world):
+    from app.explain.worker import run_backtests
+
+    conn, store, settings = world
+    run = _queued_backtest(conn, settings.database_url)
+    assert run_backtests(conn, store, None, settings) == {run: "completed"}
+    outcomes = [
+        r[0]
+        for r in conn.execute(
+            "SELECT outcome_class FROM run_case_results WHERE run_id = %s", (run,)
+        ).fetchall()
+    ]
+    assert outcomes == ["deferred", "deferred"]  # settled as deferred, never classified
+    assert x.count(conn, "explanation_attempts") == 0  # nothing reserved, nothing sent
+    defer = {
+        r[0]
+        for r in conn.execute(
+            "SELECT defer_reason FROM explanation_jobs WHERE run_id = %s", (run,)
+        ).fetchall()
+    }
+    assert defer == {"provider_unavailable"}
+
+
+def test_a_spent_cap_leaves_a_queued_backtest_queued(world):
+    from app.explain.worker import run_backtests
+
+    conn, store, settings = world
+    run = _queued_backtest(conn, settings.database_url)
+    fake = FakeClient()
+    assert run_backtests(conn, store, PacedClient(fake, pace=0, max_calls=0), settings) == {
+        run: "queued"
+    }
+    assert fake.calls == []
+    assert conn.execute("SELECT state FROM backtest_runs WHERE id = %s", (run,)).fetchone() == (
+        "queued",
+    )
+
+
+def test_with_the_model_on_a_backtest_explains_its_cases_from_first_party_evidence(world):
+    from app.explain.worker import run_backtests
+    from tests.integration.wave4.test_integration_exit import CitingClient
+
+    conn, store, settings = world
+    run = _queued_backtest(conn, settings.database_url)
+    client = CitingClient("stale_pricing")
+    assert run_backtests(conn, store, PacedClient(client, pace=0, max_calls=4), settings) == {
+        run: "completed"
+    }
+    assert len(client.calls) == 2  # one call per case, within the cap
+    outcomes = sorted(
+        r[0]
+        for r in conn.execute(
+            "SELECT outcome_class FROM run_case_results WHERE run_id = %s", (run,)
+        ).fetchall()
+    )
+    assert outcomes == ["stale_pricing", "stale_pricing"]
+    figures = {
+        m: (n, d)
+        for m, n, d in conn.execute(
+            "SELECT metric, numerator, denominator FROM backtest_results WHERE run_id = %s", (run,)
+        ).fetchall()
+    }
+    assert figures["coverage"] == (2, 2) and figures["accuracy"] == (1, 2)
