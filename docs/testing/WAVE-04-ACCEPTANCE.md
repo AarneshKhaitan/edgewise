@@ -3,7 +3,7 @@
 > **Phase 9 explanation pipeline · minimal Phase 10 identity boundary · Phase 11 backtesting,
 > evaluation and analytics.** Gated on **D5** (spend) and the evaluation protocol.
 
-Status: **binding, written before implementation.** Revision **2.12**, 13 Oct 2026.
+Status: **binding, written before implementation.** Revision **2.13**, 13 Oct 2026.
 Owner: Khaitan Aarnesh (Lead Developer).
 Predecessors: `WAVE-01-ACCEPTANCE.md`, `WAVE-02-ACCEPTANCE.md`, `WAVE-03-ACCEPTANCE.md`.
 
@@ -74,6 +74,8 @@ registered in the sweep, and an explicit `analyst_kind` for the system actor —
 complete executable DDL is §17. Change log is §16.
 
 Revision **2.12** is MR-C's first commit, written after MR-A merged (`main` = `a4eaf73`, head `0017_explanation_layer`). It records five decisions approved on 13 Oct 2026 (§2.3) — **B21** for the dataset-case contract, run inputs **pinned at creation** with **every case explained at its own cutoff**, development-only analyst provisioning, a dataset manifest digest, and CLV served as unavailable — corrects the record's own run-case DDL, which forced every case onto the run's cutoff, and adds MR-C's executable DDL as §18.
+
+Revision **2.13** is MR-D's first commit, branched from MR-C's local tip and **dependent on MR-C**. It records four decisions approved on 13 Oct 2026 (§16, 2.13): a **scoped concurrency deferral** — one explanation worker, one job at a time, enforced in-process and never described as a database-wide control; the **offline full gate as MR-D's implementation evidence**, with the bounded live session a separately recorded, separately approved demonstration; **first-party market-data evidence** with no new numeric thresholds; and `information_driven` **retained in the contract but refused** while the bound evidence is first-party only. Automatic explanation is wired at the detector, not discovered by the worker.
 
 The narrative plan at `docs/design/phases/WAVE-04-explanation-identity-and-evaluation.md` is working
 material and is **not committed**. Anything a merge request is judged against is here, before the code.
@@ -1461,7 +1463,7 @@ is baselined.
 | Secret | **`GROQ_API_KEY` only** |
 | Enabled | **`false` by default** until D5 is recorded and the local secret exists |
 
-**Concurrency enforcement, stated honestly (revision 2.11).** MR-A enforces the budget caps and the daily-call limit in the database, under row locks, against any number of workers. It does **not** enforce `EDGEWISE_LLM_MAX_CONCURRENCY = 1` across workers: the setting is read, and nothing yet stops two processes from each holding a call in flight. MR-A is serial by construction instead — the only command that calls the model is G5a, a single process making one call at a time, paced and capped. **Cross-worker concurrency enforcement is deferred to MR-D**, which adds the automatic explanation worker and must enforce one worker and one in-flight explanation for the demo. Until then no document describes the setting as a database-level control.
+**Concurrency enforcement, stated honestly (revision 2.11).** MR-A enforces the budget caps and the daily-call limit in the database, under row locks, against any number of workers. It does **not** enforce `EDGEWISE_LLM_MAX_CONCURRENCY = 1` across workers: the setting is read, and nothing yet stops two processes from each holding a call in flight. MR-A is serial by construction instead — the only command that calls the model is G5a, a single process making one call at a time, paced and capped. **Cross-worker concurrency enforcement is deferred to MR-D**, which adds the automatic explanation worker and must enforce one worker and one in-flight explanation for the demo. Until then no document describes the setting as a database-level control. **Revision 2.13 narrows that:** MR-D runs **exactly one** explanation worker, which processes **one job at a time** and refuses to start unless `EDGEWISE_LLM_MAX_CONCURRENCY = 1`. That is a **process-local** guarantee. Database-wide enforcement across workers is **still not claimed** and remains later work; running a second explanation worker is outside the supported deployment.
 
 **Removed from the configuration surface**: `EDGEWISE_LLM_API_KEY`, and the Anthropic-specific
 `EDGEWISE_LLM_EFFORT`, together with the thinking-effort, prompt-caching, per-MTok pricing, model-lifecycle
@@ -3454,7 +3456,7 @@ written, and the gate reported `CLAIMED BY MORE THAN ONE MR: B-1, A-10`.
 | --- | --- | --- |
 | MR-A, explanation | **yes, for G5a only** | A-10's bounded real calls to `openai/gpt-oss-120b` are the one paid step, and they are gated on **D5**. Everything else in MR-A is testable with fake and recorded clients, and `EDGEWISE_LLM_ENABLED=false` by default (§3.1a) |
 | MR-C, evaluation | **no** | backtests run over the frozen manifest and fixture datasets; the runner makes no provider call |
-| MR-D, integration exit | **to confirm** | replay reproducibility and the restore drill read stored artifacts, but Wave 2's exit needed a real session. Whether Wave 4's exit does is decided when MR-D is branched, not assumed here |
+| MR-D, integration exit | **decided (2.13)** | the **offline** full gate (`scripts/check --with-services --with-linux-shutdown`) is MR-D's implementation evidence. The bounded live session is a **separately recorded demonstration and acceptance step**, run only with the owner's explicit approval on a personal network; until it succeeds, Wave 4's live path is **not** called proven |
 | MR-E, identity (last) | **no** | B-1 requires the JWKS verifier to be tested with mocked transport and **no network in tests**; a Clerk development instance is configuration, not a run |
 
 **A live-run-gated MR extends the serial chain by the duration of its run.** MR-C cannot be branched
@@ -3605,6 +3607,18 @@ A gate is not claimed without its evidence.
 ---
 
 ## 16 Change log
+
+**2.13 — 13 Oct 2026.** MR-D's first commit, on `chore/wave4-integration-exit`, branched from MR-C's
+local tip (`ea0c25e`) and **dependent on MR-C**. Four decisions and one design correction, approved by the
+owner on 13 Oct 2026, written before any MR-D code.
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | **Concurrency: a scoped deferral.** Exactly one explanation worker runs, processing one job at a time; it refuses to start unless `EDGEWISE_LLM_MAX_CONCURRENCY = 1`. This is documented as a **process-local** setting. **No database-wide cross-worker guarantee is claimed**; that remains later work | §4.5, §14 |
+| 2 | **Wave 4 exit.** The offline full gate is MR-D's implementation evidence. The bounded live session is a separately recorded demonstration/acceptance step, run only with the owner's explicit approval on a personal network. Wave 4's live path is **not** called proven until that run succeeds | §14, §15 |
+| 3 | **First-party evidence, no new thresholds.** The evidence source reads only stored market data — `discrepancy_quotes` → `outcome_quotes.venue_observation_id` → `venue_observations` — and emits deterministic facts. **Stale pricing:** each quote's age at detection against the already versioned live-policy freshness reference, **70 s** (`config/wave2/live-policy-v1.json`), whose policy reference is carried in the evidence. **Liquidity:** observed facts only — bid/ask availability, spread, displayed depth, and a one-sided or empty book — labelled **liquidity context, not proof of a liquidity cause**. No numeric spread or depth threshold is introduced; a future one needs its own approved policy and version. Evidence binds before inference; no web, news or tool call exists. Every explanation stays `experimental` | §5 |
+| 4 | **`information_driven` is retained in the B19 contract** for future compatibility, but the validator **rejects** it when every bound evidence item is first-party market data. MR-D's source therefore permits only `stale_pricing`, `liquidity_driven` or `unresolved`; insufficient evidence is `unresolved`. A future approved news source adds the evidence capability `information_driven` needs | §4.6, §5 |
+| 5 | **Automatic explanation is created by the detector, drained by the worker.** When the live detector produces a new eligible live episode revision, it creates the queued job **in the same transaction**, through `create_live_explanation_job`, whose one-job-per-live-episode-revision key makes it idempotent. The worker drains queued live jobs on startup and then serially, so jobs produced while it was down are recovered. Nothing backfills historical episodes during migration or deployment. Retries reuse the bound snapshot and packet; `EDGEWISE_LLM_ENABLED = false` leaves jobs queued; a budget or daily-limit stop **defers** the job (`budget_exhausted`, `daily_call_limit`), never `unresolved`. Known limit: a job left `running` by a crash mid-call is not resumed automatically — its reservation is reclaimed at expiry and the job is reported for the operator | §4.4, §5.4 |
 
 **2.12 — 13 Oct 2026.** MR-C's first commit, after MR-A merged. Five decisions (§2.3), one DDL
 correction, and MR-C's executable DDL.
