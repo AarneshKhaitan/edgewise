@@ -172,7 +172,7 @@ paths:
       description: |
         Records the request only. The capture worker runs it: a live request calls the venues'
         public APIs and runs only on a worker the operator started with live capture enabled; a
-        demo request replays recorded bodies with no network call. One request is open at a
+        demo request simulates the demo markets with no network call. One request is open at a
         time: a second is 409 conflict.
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -828,7 +828,7 @@ components:
     Origin:
       type: string
       enum: [live, demo]
-      description: "Revision 2.14 row 6: where a session's venue bodies came from -- the venues' public APIs (live) or bodies recorded in earlier live sessions, replayed with no network call (demo). Fixed when the session is planned and inherited by everything derived from it; a demo record is never presented as live"
+      description: "Revision 2.14 row 6: where a session's venue bodies came from -- the venues' public APIs (live) or simulated order books for the demo markets, generated with no network call (demo). Fixed when the session is planned and inherited by everything derived from it; a demo record is never presented as live"
     CaptureRequestCreate:
       type: object
       additionalProperties: false

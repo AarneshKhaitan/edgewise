@@ -9,7 +9,7 @@ export const CLOSE_REASON_TEXT: Record<EpisodeCloseReason, string> = {
   scope_finalized: "closed when processing ended while the divergence persisted (not a resolution)",
 };
 
-/** Revision 2.14 row 6: a record from a demo session, which replayed recorded venue bodies. Shown
+/** Revision 2.14 row 6: a record from a demo session, which simulated demo markets' order books. Shown
  * wherever such a record appears, so a demo is never mistaken for a live capture. Live shows nothing. */
 export function OriginTag({ origin }: { origin: Origin }) {
   if (origin !== "demo") return null;
@@ -17,7 +17,7 @@ export function OriginTag({ origin }: { origin: Origin }) {
     <span
       className="badge badge-demo"
       data-testid="origin-demo"
-      title="Demo session: venue bodies recorded in an earlier live session, replayed with no network call"
+      title="Demo session: simulated order books for demo markets, with no network call"
     >
       Demo
     </span>
@@ -28,8 +28,8 @@ export function OriginTag({ origin }: { origin: Origin }) {
 export function DemoNote({ what = "These prices" }: { what?: string }) {
   return (
     <p className="demo-note" data-testid="demo-note">
-      <strong>Demo session.</strong> {what} come from venue bodies recorded in an earlier live session and replayed
-      with no network call. This is not a live capture.
+      <strong>Demo session.</strong> {what} come from simulated order books for demo markets, generated with no
+      network call. This is not a live capture.
     </p>
   );
 }

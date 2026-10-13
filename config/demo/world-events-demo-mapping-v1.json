@@ -1,0 +1,314 @@
+{
+  "artefact": "EDGEWISE demo cross-venue mapping",
+  "mapping_version": 1,
+  "status": "approved",
+  "approval": {
+    "decisions": [
+      "WAVE-04-ACCEPTANCE rev 2.14 row 6"
+    ],
+    "recorded_in": "docs/testing/WAVE-04-ACCEPTANCE.md",
+    "approved_on": "2026-10-14",
+    "note": "DEMO ONLY. Fictional provider keys; never requested from a venue. Every session that uses it is planned with origin 'demo' and labelled Demo on the dashboard."
+  },
+  "scope": "Demo markets: politics & elections, geopolitics & world events",
+  "topics": {
+    "demo-us-2028-president-dem": "politics",
+    "demo-us-2026-house-dem": "politics",
+    "demo-uk-pm-change-2027": "politics",
+    "demo-ceasefire-treaty-2026": "geopolitics",
+    "demo-eu-ai-act-delay-2027": "geopolitics",
+    "demo-us-iran-deal-2027": "geopolitics"
+  },
+  "events": [
+    {
+      "slug": "demo-us-2028-president-dem",
+      "description": "2028 US presidential election: the Democratic nominee wins (binary)",
+      "scheduled_start": "2028-11-07T00:00:00Z",
+      "settlement_basis": "Certified Electoral College result",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "slug": "demo-us-2026-house-dem",
+      "description": "US House control after the 2026 midterms: Democrats win a majority (binary)",
+      "scheduled_start": "2026-11-03T00:00:00Z",
+      "settlement_basis": "Party holding 218+ seats when the new House convenes",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "slug": "demo-uk-pm-change-2027",
+      "description": "UK Prime Minister leaves office before 1 Jan 2027 (binary)",
+      "scheduled_start": "2026-12-31T23:59:00Z",
+      "settlement_basis": "A new Prime Minister formally appointed before the date",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "slug": "demo-ceasefire-treaty-2026",
+      "description": "Russia and Ukraine sign a ceasefire agreement by 31 Dec 2026 (binary)",
+      "scheduled_start": "2026-12-31T23:59:00Z",
+      "settlement_basis": "A signed ceasefire text published by both governments",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "slug": "demo-eu-ai-act-delay-2027",
+      "description": "EU formally adopts a delay to AI Act high-risk obligations by 31 Mar 2027 (binary)",
+      "scheduled_start": "2027-03-31T23:59:00Z",
+      "settlement_basis": "Publication of the adopted amendment in the Official Journal",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    },
+    {
+      "slug": "demo-us-iran-deal-2027",
+      "description": "US and Iran announce a nuclear agreement by 30 Jun 2027 (binary)",
+      "scheduled_start": "2027-06-30T23:59:00Z",
+      "settlement_basis": "A joint announcement of an agreed text by both governments",
+      "canonical_outcomes": [
+        {
+          "slug": "yes",
+          "ordinal": 0
+        },
+        {
+          "slug": "no",
+          "ordinal": 1
+        }
+      ]
+    }
+  ],
+  "provider_markets": [
+    {
+      "venue": "kalshi",
+      "provider_market_key": "DEMO-US2028PRESIDENTDEM",
+      "label": "Yes",
+      "event_slug": "demo-us-2028-president-dem",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "DEMO-US2028PRESIDENTDEM:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "DEMO-US2028PRESIDENTDEM:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "demo-condition-demo-us-2028-president-dem",
+      "label": "Yes",
+      "event_slug": "demo-us-2028-president-dem",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "demo-token-demo-us-2028-president-dem-yes",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "demo-token-demo-us-2028-president-dem-no",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "DEMO-US2026HOUSEDEM",
+      "label": "Yes",
+      "event_slug": "demo-us-2026-house-dem",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "DEMO-US2026HOUSEDEM:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "DEMO-US2026HOUSEDEM:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "demo-condition-demo-us-2026-house-dem",
+      "label": "Yes",
+      "event_slug": "demo-us-2026-house-dem",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "demo-token-demo-us-2026-house-dem-yes",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "demo-token-demo-us-2026-house-dem-no",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "DEMO-UKPMCHANGE2027",
+      "label": "Yes",
+      "event_slug": "demo-uk-pm-change-2027",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "DEMO-UKPMCHANGE2027:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "DEMO-UKPMCHANGE2027:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "demo-condition-demo-uk-pm-change-2027",
+      "label": "Yes",
+      "event_slug": "demo-uk-pm-change-2027",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "demo-token-demo-uk-pm-change-2027-yes",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "demo-token-demo-uk-pm-change-2027-no",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "DEMO-CEASEFIRETREATY2026",
+      "label": "Yes",
+      "event_slug": "demo-ceasefire-treaty-2026",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "DEMO-CEASEFIRETREATY2026:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "DEMO-CEASEFIRETREATY2026:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "demo-condition-demo-ceasefire-treaty-2026",
+      "label": "Yes",
+      "event_slug": "demo-ceasefire-treaty-2026",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "demo-token-demo-ceasefire-treaty-2026-yes",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "demo-token-demo-ceasefire-treaty-2026-no",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "DEMO-EUAIACTDELAY2027",
+      "label": "Yes",
+      "event_slug": "demo-eu-ai-act-delay-2027",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "DEMO-EUAIACTDELAY2027:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "DEMO-EUAIACTDELAY2027:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "demo-condition-demo-eu-ai-act-delay-2027",
+      "label": "Yes",
+      "event_slug": "demo-eu-ai-act-delay-2027",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "demo-token-demo-eu-ai-act-delay-2027-yes",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "demo-token-demo-eu-ai-act-delay-2027-no",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "kalshi",
+      "provider_market_key": "DEMO-USIRANDEAL2027",
+      "label": "Yes",
+      "event_slug": "demo-us-iran-deal-2027",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "DEMO-USIRANDEAL2027:YES",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "DEMO-USIRANDEAL2027:NO",
+          "canonical_outcome": "no"
+        }
+      ]
+    },
+    {
+      "venue": "polymarket",
+      "provider_market_key": "demo-condition-demo-us-iran-deal-2027",
+      "label": "Yes",
+      "event_slug": "demo-us-iran-deal-2027",
+      "outcome_map": [
+        {
+          "provider_outcome_key": "demo-token-demo-us-iran-deal-2027-yes",
+          "canonical_outcome": "yes"
+        },
+        {
+          "provider_outcome_key": "demo-token-demo-us-iran-deal-2027-no",
+          "canonical_outcome": "no"
+        }
+      ]
+    }
+  ]
+}

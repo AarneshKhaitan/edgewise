@@ -4,8 +4,8 @@ Revision ID: 0021_capture_requests
 Revises: 0020_discrepancy_observed_at
 
 `collection_sessions.origin` says where a session's venue bodies came from: `live` (the venues'
-public APIs) or `demo` (bodies recorded in earlier live sessions, replayed with fresh timestamps and
-no network call). It is set when the session is planned and never changes, so every row derived
+public APIs) or `demo` (simulated order books for the demo markets, generated with no network
+call). It is set when the session is planned and never changes, so every row derived
 from a session -- snapshots, discrepancies, episodes, dataset cases -- inherits an origin no client
 can relabel (WAVE-04-ACCEPTANCE revision 2.14, rows 5-6). Existing sessions were all live captures.
 
@@ -13,6 +13,10 @@ can relabel (WAVE-04-ACCEPTANCE revision 2.14, rows 5-6). Existing sessions were
 requests a bounded session through one granted procedure, the worker claims it, attaches the session
 it planned, and finishes it. At most one request is open at a time, so two clicks never run two
 captures against the venues at once.
+
+Feed health binds to the latest **live** session only: a demo session's simulated responses must
+never make a venue look up, degraded or down. `evaluate_feed_health` is redefined from its own
+stored definition with that one predicate added, so its 0018 settings are kept.
 """
 
 from alembic import op
@@ -135,9 +139,27 @@ ALTER TABLE collection_sessions DROP COLUMN origin;
 """
 
 
+HEALTH_FUNCTION = "evaluate_feed_health(bigint, timestamptz, int, int, int, text)"
+BOUND_SESSION = "WHERE opened_at IS NOT NULL AND opened_at <= p_at"
+BOUND_LIVE_SESSION = BOUND_SESSION + " AND origin = 'live'"
+
+
+def _rebind_health(old: str, new: str) -> None:
+    bind = op.get_bind()
+    source = bind.exec_driver_sql(
+        f"SELECT pg_get_functiondef('{HEALTH_FUNCTION}'::regprocedure)"
+    ).scalar()
+    assert source.count(old) == 1, "evaluate_feed_health's bound-session query changed"
+    bind.exec_driver_sql(
+        source.replace(old, new).replace("%", "%%")
+    )  # %ROWTYPE is not a placeholder
+
+
 def upgrade() -> None:
     op.execute(UPGRADE)
+    _rebind_health(BOUND_SESSION + "\n", BOUND_LIVE_SESSION + "\n")
 
 
 def downgrade() -> None:
+    _rebind_health(BOUND_LIVE_SESSION, BOUND_SESSION)
     op.execute(DOWNGRADE)

@@ -45,7 +45,7 @@ from app.ingest.providers import KalshiAdapter, PolymarketAdapter
 MAX_SESSION_MINUTES = 5
 PARSER_VERSION = 1
 SCOPE_KEY = "wave2-live-fomc"
-DEMO_SCOPE_KEY = "wave2-demo-fomc"  # a demo episode never joins a live one
+DEMO_SCOPE_KEY = "wave2-demo-world"  # a demo episode never joins a live one
 REPO_ROOT = Path(__file__).resolve().parents[4]
 GATE_REFERENCES = {
     "G1": "docs/testing/G1-EVIDENCE-FOMC-2026-10.md",
@@ -73,7 +73,8 @@ def capture_config(
 ) -> dict:
     cadence = policy["values"]["poll_cadence_seconds"]
     cycles = minutes * 60 // cadence + 1
-    per_cycle = 1 + 3  # one Polymarket batch, three Kalshi books (the mapped tickers)
+    # one Polymarket batch, then one Kalshi book per mapped ticker
+    per_cycle = 1 + len(load_controlled_mapping(mapping_path).instruments("kalshi"))
     return {
         "live_enabled": True,
         "active_session_id": session_id,
@@ -439,11 +440,14 @@ def run_bounded_session(
 ) -> dict[str, Any]:
     """Plan, capture, seal, derive, detect and finalize one bounded session, and summarise it.
 
-    A `demo` session (revision 2.14 row 6) runs the same path with a replay `transport`: it is
-    planned with origin `demo`, never touches feed health, and detects in its own scope.
+    A `demo` session (revision 2.14 row 6) runs the same path with the demo mapping and a simulating
+    `transport`: it is planned with origin `demo`, never touches feed health, and detects in its own
+    scope.
     """
     if origin not in ("live", "demo") or (origin == "demo") != (transport is not None):
-        raise ValueError("a demo session needs a replay transport and a live one must not have one")
+        raise ValueError(
+            "a demo session needs a simulating transport and a live one must not have one"
+        )
     assert settings.database_url and settings.blob_uri
     policy_raw = policy_path.read_bytes()
     policy = json.loads(policy_raw)
@@ -460,7 +464,7 @@ def run_bounded_session(
         on_planned(session_id)
     config = capture_config(policy, mapping_path, session_id, minutes)
     if origin == "demo":
-        config.pop("health_policy_artefact")  # replayed bodies never make a venue look healthy
+        config.pop("health_policy_artefact")  # simulated books never make a venue look healthy
     with tempfile.TemporaryDirectory() as scratch:
         config_path = Path(scratch) / "capture.json"
         config_path.write_text(json.dumps(config))
@@ -491,7 +495,7 @@ def run_bounded_session(
     report = {
         "report_type": "Wave 2 bounded real session (development)"
         if origin == "live"
-        else "Demo session replaying recorded venue bodies (development)",
+        else "Demo session over simulated demo-market books (development)",
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "screening_label": "experimental",
         "origin": origin,

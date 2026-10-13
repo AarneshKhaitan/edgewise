@@ -35,7 +35,7 @@ const SOURCES: { origin: Origin; label: string; detail: string }[] = [
     origin: "demo",
     label: "Demo",
     detail:
-      "Replays venue bodies recorded in an earlier live session, with no network call. Everything it produces is labelled Demo.",
+      "Simulates order books for demo markets in politics and world events, with no network call. Everything it produces is labelled Demo.",
   },
 ];
 
@@ -59,9 +59,9 @@ function StartSession({ open }: { open: boolean }) {
     <form className="panel start-session" aria-label="Start a capture session" onSubmit={submit}>
       <h2>Start a capture session</h2>
       <p className="muted">
-        One bounded session for the 28 Oct 2026 FOMC decision: Hike, Hold and Cut on Polymarket and Kalshi. When it
-        ends, its captures are derived and screened against the approved threshold, and each new episode is queued
-        for an explanation automatically.
+        One bounded session. Live captures the 28 Oct 2026 FOMC decision (Hike, Hold and Cut) on Polymarket and
+        Kalshi; Demo simulates the demo markets. When it ends, its captures are derived and screened against the
+        approved threshold, and each new episode is queued for an explanation automatically.
       </p>
       <fieldset>
         <legend>Source</legend>

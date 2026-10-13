@@ -7,7 +7,9 @@ over bodies recorded in an earlier live session, and every row derived from it i
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import psycopg
 import pytest
@@ -22,13 +24,17 @@ from app.evaluation import dev_analysts
 from app.ingest import capture_requests as worker
 from app.ingest.capture_config import parse_capture_config
 from app.ingest.capture_queue import PostgresCaptureRequests
-from app.ingest.controlled_mapping import load_controlled_mapping
-from app.ingest.demo_replay import DemoReplayTransport, NothingToReplay
+from app.ingest.demo_world import (
+    DEMO_MAPPING,
+    DEMO_POLICY,
+    DemoWorldTransport,
+    load_demo_mapping,
+    seed_demo_mapping,
+)
 from app.ingest.live_capture import run_concurrent_live_session
 from app.ingest.live_runtime import _provider_runtimes
 from app.ingest.live_session import (
     DEMO_SCOPE_KEY,
-    _adapters,
     capture_config,
     derive_sealed_session,
     detector_config,
@@ -36,7 +42,7 @@ from app.ingest.live_session import (
 )
 from app.ingest.payload_store import PayloadStore
 from tests.api.conftest import make_client
-from tests.integration.test_wave2_live_session import MAPPING, SyntheticFomcTransport, _policy
+from tests.integration.test_wave2_live_session import MAPPING, _policy
 from tests.integration.wave4.test_evaluation_api import as_app
 from tests.support.contract import assert_conforms
 from tests.support.db import connect
@@ -189,19 +195,6 @@ def test_a_live_request_fails_without_any_call_unless_the_operator_enabled_live_
         )
 
 
-def test_a_demo_request_with_nothing_recorded_fails_before_a_session_is_planned(world, tmp_path):
-    url, analysts = world
-    with connect(url, autocommit=True) as conn:
-        conn.execute("SELECT request_capture_session(%s, 'demo', 1)", (analysts["privileged"],))
-    request = worker.claim(url)
-    reason = worker.handle(
-        _settings(url, tmp_path), request, allow_live=False, log=_Log(), run=None
-    )
-    assert reason == worker.NOTHING_TO_REPLAY
-    with connect(url, autocommit=True) as conn:
-        assert conn.execute("SELECT count(*) FROM collection_sessions").fetchone()[0] == 0
-
-
 def test_a_failing_session_is_recorded_with_a_fixed_sentence_never_the_exception_text(
     world, tmp_path
 ):
@@ -224,62 +217,65 @@ def test_a_failing_session_is_recorded_with_a_fixed_sentence_never_the_exception
 # --- the demo origin, end to end -------------------------------------------------------------------
 
 
-def test_a_demo_session_replays_recorded_bodies_and_everything_from_it_is_served_as_demo(
+def _demo_policy() -> dict:
+    policy = json.loads(DEMO_POLICY.read_text(encoding="utf-8"))
+    policy["values"]["poll_cadence_seconds"] = 1  # compressed cadence for the test
+    return policy
+
+
+def test_each_demo_session_makes_one_market_per_topic_disagree_by_four_to_six_points():
+    mapping = load_demo_mapping()
+    covered = set()
+    for rotation in range(3):
+        transport = DemoWorldTransport(mapping, rotation=rotation)
+        assert len(transport.diverging) == 2
+        topics_hit = {mapping.document["topics"][slug] for slug in transport.diverging}
+        assert topics_hit == {"politics", "geopolitics"}
+        covered |= transport.diverging
+    assert covered == {e["slug"] for e in mapping.document["events"]}  # three sessions, all six
+    assert not covered & {"fomc-2026-10-hike-25bps", "fomc-2026-10-hold"}
+
+
+def test_a_demo_session_simulates_world_events_and_everything_from_it_is_served_as_demo(
     fresh_db, tmp_path
 ):
     url = fresh_db
     store = PayloadStore(tmp_path / "blobs")
-    mapping = load_controlled_mapping(MAPPING)
-    policy = _policy()
-    live = _session(url, "live")
-    _capture(url, store, live, SyntheticFomcTransport(mapping))
-
-    replay = DemoReplayTransport(url, store)
-    replay.check(
-        spec
-        for adapter, context in _adapters(mapping).values()
-        for spec in adapter.request_plan(context)
-    )
+    mapping = load_demo_mapping()
+    with connect(url, autocommit=True) as conn:
+        seed_demo_mapping(conn, mapping)
+        seed_demo_mapping(conn, mapping)  # idempotent
+    policy = _demo_policy()
     demo = _session(url, "demo")
-    _capture(url, store, demo, replay)
+    transport = DemoWorldTransport(mapping, rotation=0, seed=7)
+    config = parse_capture_config(capture_config(policy, str(DEMO_MAPPING), demo, 1))
+    run_concurrent_live_session(
+        url, store, config=config, runtimes=_provider_runtimes(url, config), transport=transport
+    )
     derivation = derive_sealed_session(
         url, store, session_id=demo, mapping=mapping, mapping_version=1
     )
     detected = run_detector(url, detector_config(policy, derivation, scope_key=DEMO_SCOPE_KEY))
     assert detected["claimed"] > 0
 
+    with connect(url, autocommit=True) as conn:
+        found = conn.execute(
+            "SELECT e.slug, d.statistic FROM discrepancies d JOIN events e ON e.id = d.event_id"
+        ).fetchall()
+    assert found
+    assert {slug for slug, _ in found} == transport.diverging  # agreeing markets never qualify
+    assert all(Decimal("0.04") <= stat <= Decimal("0.06") for _, stat in found)
+
     client = make_client(
         discrepancies=PostgresDiscrepancyReader(url), sessions=PostgresSessionReader(url)
     )
     sessions = client.get("/api/sessions")
     assert_conforms("get", "/api/sessions", sessions)
-    origins = {s["id"]: s["origin"] for s in sessions.json()["items"]}
-    assert origins == {str(live): "live", str(demo): "demo"}
+    assert [(s["id"], s["origin"]) for s in sessions.json()["items"]] == [(str(demo), "demo")]
     page = client.get("/api/discrepancies?limit=50")
     assert_conforms("get", "/api/discrepancies", page)
-    with connect(url, autocommit=True) as conn:
-        demo_ids = {
-            str(r[0])
-            for r in conn.execute(
-                "SELECT d.id FROM discrepancies d JOIN detector_scopes s ON s.id = d.scope_id "
-                "WHERE s.scope_key = %s",
-                (DEMO_SCOPE_KEY,),
-            ).fetchall()
-        }
-    assert demo_ids
-    served = {item["id"]: item["origin"] for item in page.json()["items"]}
-    assert {served[i] for i in demo_ids} == {"demo"}
-    detail = client.get(f"/api/discrepancies/{min(demo_ids)}")
+    items = page.json()["items"]
+    assert items and {item["origin"] for item in items} == {"demo"}
+    detail = client.get(f"/api/discrepancies/{items[0]['id']}")
     assert_conforms("get", "/api/discrepancies/{id}", detail)
     assert detail.json()["origin"] == "demo"
-
-
-def test_the_replay_refuses_a_request_no_live_session_recorded(fresh_db, tmp_path):
-    mapping = load_controlled_mapping(MAPPING)
-    replay = DemoReplayTransport(fresh_db, PayloadStore(tmp_path / "blobs"))
-    with pytest.raises(NothingToReplay):
-        replay.check(
-            spec
-            for adapter, context in _adapters(mapping).values()
-            for spec in adapter.request_plan(context)
-        )

@@ -20,12 +20,14 @@ All commands are **Windows PowerShell**, one command per line. Environment varia
 ## The dashboard demo — what the audience sees (revision 2.14)
 
 The audience sees **only the dashboard**. It is backed by the prepared development database: two
-real live sessions with their explained episodes, three **demo** sessions and a frozen demo dataset
-(each labelled *Demo* on every page), feed health, and the frozen live holdout. From the dashboard an
+real live FOMC sessions with their explained episodes and the frozen live holdout; three **demo**
+sessions over simulated politics and world-events markets, their six explained episodes and two frozen
+demo datasets (each labelled *Demo* on every page); and feed health. From the dashboard an
 administrator can start a bounded capture session (revision 2.14 row 5) and a backtest; the browser
 only records the request, and the capture and explanation workers do the work under their caps. A
-**demo** session replays venue bodies recorded in the live sessions, with no network call, and is
-labelled *Demo* everywhere (row 6) — never present it as live. **Fixture mode is the labelled
+**demo** session simulates order books for the demo markets (politics & elections, geopolitics &
+world events), with no network call, and is labelled *Demo* everywhere (row 6) — never present it as
+live. The FOMC markets are never simulated. **Fixture mode is the labelled
 emergency fallback.**
 
 ### Preparation (operator, before the audience arrives; not timed)
@@ -103,10 +105,11 @@ $env:VITE_FEED_HEALTH_SOURCE = "postgres"
 npm run dev
 ```
 
-Check before starting: the feed shows the two live FOMC Hike episodes with their explanations and the
-three demo episodes tagged *Demo*; Sessions shows the *Start a capture session* form and sessions 3–5
-tagged *Demo*; Datasets lists *FOMC hike holdout* and *FOMC hike demo set* (tagged *Demo*), both
-frozen; Backtests lists the earlier model-on runs as *Completed*; the sidebar reads "Development Admin
+Check before starting: the feed shows the two live FOMC Hike episodes and six demo episodes tagged
+*Demo* (US presidency, House control, UK Prime Minister; ceasefire, EU AI Act, US–Iran), each with its
+explanation; Sessions shows the *Start a capture session* form and sessions 7–9 tagged *Demo*;
+Datasets lists *FOMC hike holdout* (live) and *Politics & elections demo set* and *Geopolitics & world
+events demo set* (tagged *Demo*), all frozen; Backtests lists the earlier model-on runs as *Completed*; the sidebar reads "Development Admin
 (administrator)"; no demonstration banner is shown. The only spend possible during the demo is the
 explanation worker's capped calls.
 
@@ -118,10 +121,10 @@ explanation worker's capped calls.
 | 2 | **Report** (open the newest episode's card) | The market was observed at one time and the detector decided a few minutes later; both are kept, and quote ages are measured from the market time | Divergence, compared prices with ages, "market observed … · detector decided …" |
 | 3 | Report → **Explanation** | The explanation was produced automatically: the detector queued it, one worker bound first-party evidence *before* calling the model, the model's answer was validated against that evidence | `Liquidity-driven · confidence 90% (experimental)`, the narrative, the first-party note, two cited order-book items by name |
 | 4 | **Feed health** | Each venue's feed is judged against a 70 s freshness policy; outside a session there is no data, and that is said, not hidden | Both venues, last success, transition history |
-| 5 | **Sessions** → *Start a capture session* | Capture happens only inside planned, bounded sessions, and an administrator can start one from here; the browser records the request and the capture worker runs it | Choose *Live* on a network that reaches the venues (window 3 started with live capture enabled), otherwise *Demo* and say it replays the recorded live bodies; 1 minute; *Start session*. The request moves *Waiting* → *Capturing and screening* → *Done* with its session link (about 90 s; talk through the sealed sessions and their attempted / recorded / stored counts meanwhile) |
+| 5 | **Sessions** → *Start a capture session* | Capture happens only inside planned, bounded sessions, and an administrator can start one from here; the browser records the request and the capture worker runs it | Choose *Live* on a network that reaches the venues (window 3 started with live capture enabled), otherwise *Demo* and say it simulates the demo markets (one politics and one world-events market disagree by 4–6 points); 1 minute; *Start session*. The request moves *Waiting* → *Capturing and screening* → *Done* with its session link (about 90 s; talk through the sealed sessions and their attempted / recorded / stored counts meanwhile) |
 | 5b | **Feed** → the new episode | The session's disagreement was screened as soon as it sealed and its explanation queued automatically | The new episode at the top (tagged *Demo* if it was a demo session); open it: the explanation goes from queued to done within about 15 s |
-| 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | The frozen *FOMC hike holdout* (2 live cases, one per episode) and the *FOMC hike demo set* (3 cases from the demo sessions, tagged *Demo*), with their manifest digests. To show the form, create a draft and leave it unfrozen |
-| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker, which binds evidence and asks the model case by case under the call cap | Choose *FOMC hike holdout* (live) from the dropdown — a run on the demo set is tagged *Demo* and costs 3 calls and start: the run page shows Queued → Running → Completed in about 25 s (talk through the pinned inputs meanwhile). Each case then shows the model's explanation with its cited evidence; the reference label is never shown |
+| 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | The frozen *FOMC hike holdout* (2 live cases, one per episode) and the two demo sets — *Politics & elections* and *Geopolitics & world events*, 3 cases each, tagged *Demo* — with their manifest digests. To show the form, create a draft and leave it unfrozen |
+| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker, which binds evidence and asks the model case by case under the call cap | Choose *FOMC hike holdout* (live) from the dropdown — a run on a demo set is tagged *Demo* and costs 3 calls and start: the run page shows Queued → Running → Completed in about 25 s (talk through the pinned inputs meanwhile). Each case then shows the model's explanation with its cited evidence; the reference label is never shown |
 | 8 | **Analytics** | Each figure carries its numerator and denominator; a figure that cannot be computed says why instead of showing zero | The new run's figures (coverage and accuracy from its two explained cases); closing-line value *Unavailable* with its reason |
 | 9 | Close | Every write is one granted database procedure; the only spend is the worker's capped model calls; flags are experimental, uncalibrated, and never a trading recommendation | The footer and the rail note |
 
@@ -130,7 +133,7 @@ explanation worker's capped calls.
 | Problem | Do this | Say |
 | --- | --- | --- |
 | The venues are unreachable | Nothing: the demo never needs a live call | "This is the stored real session from 13 Oct." |
-| A *Live* request fails or its session records only failed results | Start a *Demo* session instead | "The venues are blocked on this network; this replays the recorded live bodies, and it is labelled Demo." |
+| A *Live* request fails or its session records only failed results | Start a *Demo* session instead | "The venues are blocked on this network; this is a simulated demo session, and it is labelled Demo." |
 | A capture request stays *Waiting* | The page notes after 30 s that no capture worker has picked it up. Check window 3 is running | "Sessions are run by a separate capture worker." |
 | A new episode's explanation stays queued | Check window 2 is running and its cap is not spent | "The explanation worker runs one job at a time under its call cap." |
 | A backtest stays *Queued* | The run page warns after 30 s that no worker has picked it up. Check window 2 is running | "Runs are executed by a separate controlled worker." |

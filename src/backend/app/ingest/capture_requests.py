@@ -8,7 +8,8 @@ explanation worker explains each new episode. One request runs at a time.
 
 A `live` request calls the venues' public APIs, so the worker runs one only when the operator
 started it with EDGEWISE_CAPTURE_ALLOW_LIVE=1; otherwise the request fails with that reason and no
-call is made. A `demo` request replays recorded bodies (`demo_replay`) and makes no network call.
+call is made. A `demo` request runs over the demo mapping with simulated order books
+(`demo_world`) and makes no network call; it never touches the FOMC markets.
 A failure reason is one of a fixed set of sentences: exception text never reaches the dashboard.
 """
 
@@ -21,17 +22,21 @@ from pathlib import Path
 import psycopg
 
 from app.core.config import Settings
-from app.ingest.controlled_mapping import load_controlled_mapping
-from app.ingest.demo_replay import DemoReplayTransport, NothingToReplay
-from app.ingest.live_session import REPO_ROOT, PolicyRefused, _adapters, run_bounded_session
-from app.ingest.payload_store import PayloadStore
+from app.ingest.demo_world import (
+    DEMO_MAPPING,
+    DEMO_POLICY,
+    DemoWorldTransport,
+    demo_rotation,
+    load_demo_mapping,
+    seed_demo_mapping,
+)
+from app.ingest.live_session import REPO_ROOT, PolicyRefused, run_bounded_session
 
 POLICY = REPO_ROOT / "config" / "wave4" / "live-policy-v2.json"
 MAPPING = REPO_ROOT / "config" / "wave2" / "fomc-2026-10-mapping-v1.json"
 POLL_SECONDS = 2.0
 
 LIVE_DISABLED = "Live capture is not enabled on the capture worker."
-NOTHING_TO_REPLAY = "Nothing recorded to replay: run a live session first."
 POLICY_REFUSED = "The approved policy and mapping do not match."
 SESSION_FAILED = "The session stopped with an error; see the capture worker's log."
 
@@ -72,16 +77,11 @@ def handle(
     if origin == "live" and not allow_live:
         reason = LIVE_DISABLED
     elif origin == "demo":
-        transport = DemoReplayTransport(url, PayloadStore.from_uri(settings.blob_uri))
-        mapping = load_controlled_mapping(str(mapping_path))
-        try:
-            transport.check(
-                spec
-                for adapter, context in _adapters(mapping).values()
-                for spec in adapter.request_plan(context)
-            )
-        except NothingToReplay:
-            reason = NOTHING_TO_REPLAY
+        mapping = load_demo_mapping()
+        with psycopg.connect(url) as conn:
+            seed_demo_mapping(conn, mapping)
+        transport = DemoWorldTransport(mapping, rotation=demo_rotation(url))
+        policy_path, mapping_path = DEMO_POLICY, DEMO_MAPPING
     if reason is None:
         try:
             result = run(
