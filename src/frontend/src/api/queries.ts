@@ -9,6 +9,10 @@ import type {
   BacktestRequest,
   BacktestState,
   BacktestSummary,
+  CaptureRequest,
+  CaptureRequestCreate,
+  CaptureRequestList,
+  CaptureRequestState,
   EvalDataset,
   EvalDatasetCreate,
   EvalDatasetDetail,
@@ -76,19 +80,46 @@ export const useFeedHealth = () =>
     refetchInterval: POLL_MS,
   });
 
-export const useSessions = () =>
+/** `poll` while a capture session is open, so its row appears and moves without a reload. */
+export const useSessions = (poll = false) =>
   useInfiniteQuery({
     queryKey: ["sessions"],
     queryFn: ({ pageParam }) => apiGet<SessionPage>("/api/sessions", { cursor: pageParam }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
+    refetchInterval: poll ? IN_FLIGHT_POLL_SECONDS * 1000 : false,
   });
 
 export const useSession = (id: string) =>
   useQuery({
     queryKey: ["session", id],
     queryFn: () => apiGet<SessionDetail>(`/api/sessions/${encodeURIComponent(id)}`),
+    refetchInterval: (query) =>
+      query.state.data && !["sealed", "failed"].includes(query.state.data.session.state)
+        ? IN_FLIGHT_POLL_SECONDS * 1000
+        : false,
   });
+
+// --- capture sessions requested from the dashboard (revision 2.14 row 5) ---------------------------
+
+/** Requests the capture worker has yet to finish. */
+export const CAPTURE_OPEN: ReadonlySet<CaptureRequestState> = new Set(["requested", "running"]);
+
+export const useCaptureRequests = () =>
+  useQuery({
+    queryKey: ["capture-requests"],
+    queryFn: () => apiGet<CaptureRequestList>("/api/capture-requests"),
+    refetchInterval: (query) =>
+      query.state.data?.items.some((r) => CAPTURE_OPEN.has(r.state)) ? IN_FLIGHT_POLL_SECONDS * 1000 : POLL_MS,
+  });
+
+export function useRequestCapture() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CaptureRequestCreate) => apiPost<CaptureRequest>("/api/capture-requests", body),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["capture-requests"] }),
+  });
+}
 
 /** /health and /ready: unauthenticated liveness and readiness of the API process itself. */
 export const useApiStatus = () =>

@@ -1,6 +1,10 @@
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { useSession, useSessions } from "../api/queries";
-import type { SessionCounts, SessionState, SessionSummary } from "../api/types";
+import { CAPTURE_OPEN, useCaptureRequests, useRequestCapture, useSession, useSessions } from "../api/queries";
+import type { CaptureRequest, Origin, SessionCounts, SessionState, SessionSummary } from "../api/types";
+import { useCurrentUser } from "../auth/AuthGate";
+import { DemoNote, OriginTag } from "../components/EpisodeBadge";
 import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
 import { PageHeader, Provenance } from "../components/Provenance";
 import { UNAVAILABLE, formatCount, formatTime } from "../lib/format";
@@ -14,10 +18,126 @@ const STATE_LABEL: Record<SessionSummary["state"], string> = {
   failed: "Failed",
 };
 
+// --- capture sessions requested from the dashboard (revision 2.14 row 5) ---------------------------
+
+const MINUTES = [1, 2, 3, 4, 5];
+/** A request normally starts within a poll or two; longer means no capture worker is running. */
+const STALE_REQUEST_SECONDS = 30;
+
+const SOURCES: { origin: Origin; label: string; detail: string }[] = [
+  {
+    origin: "live",
+    label: "Live",
+    detail:
+      "Calls Polymarket's and Kalshi's public APIs. Runs only on a capture worker the operator started with live capture enabled, and needs a network that reaches both venues.",
+  },
+  {
+    origin: "demo",
+    label: "Demo",
+    detail:
+      "Replays venue bodies recorded in an earlier live session, with no network call. Everything it produces is labelled Demo.",
+  },
+];
+
+const REQUEST_LABEL: Record<CaptureRequest["state"], string> = {
+  requested: "Waiting for the capture worker",
+  running: "Capturing and screening",
+  done: "Done",
+  failed: "Failed",
+};
+
+/** An administrator requests one bounded session; the capture worker runs it (never the browser). */
+function StartSession({ open }: { open: boolean }) {
+  const request = useRequestCapture();
+  const [origin, setOrigin] = useState<Origin>("live");
+  const [minutes, setMinutes] = useState(2);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    request.mutate({ origin, minutes });
+  };
+  return (
+    <form className="panel start-session" aria-label="Start a capture session" onSubmit={submit}>
+      <h2>Start a capture session</h2>
+      <p className="muted">
+        One bounded session for the 28 Oct 2026 FOMC decision: Hike, Hold and Cut on Polymarket and Kalshi. When it
+        ends, its captures are derived and screened against the approved threshold, and each new episode is queued
+        for an explanation automatically.
+      </p>
+      <fieldset>
+        <legend>Source</legend>
+        {SOURCES.map((s) => (
+          <label key={s.origin} className="choice">
+            <input
+              type="radio"
+              name="origin"
+              value={s.origin}
+              checked={origin === s.origin}
+              onChange={() => setOrigin(s.origin)}
+            />
+            <span>
+              <strong>{s.label}</strong> — {s.detail}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="form-row">
+        <label>
+          Length
+          <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+            {MINUTES.map((m) => (
+              <option key={m} value={m}>
+                {m} {m === 1 ? "minute" : "minutes"}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="button" disabled={open || request.isPending}>
+          {request.isPending ? "Requesting…" : "Start session"}
+        </button>
+      </div>
+      {open && <p className="muted">A session is already requested or running; wait for it to finish.</p>}
+      {request.isError && <ErrorState error={request.error} />}
+    </form>
+  );
+}
+
+function CaptureQueue({ items, fetchedAt }: { items: CaptureRequest[]; fetchedAt: number }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-label="Capture requests">
+      <h2>Recent capture requests</h2>
+      <ul className="capture-queue">
+        {items.map((r) => (
+          <li key={r.id} data-testid="capture-request" data-state={r.state}>
+            <span className={`capture-state is-${r.state}`}>{REQUEST_LABEL[r.state]}</span>
+            <span className="name-with-tag">
+              {r.origin === "live" ? "Live" : <OriginTag origin="demo" />} · {r.minutes} min
+            </span>
+            {r.session_id && <Link to={`/sessions/${r.session_id}`}>Session #{r.session_id}</Link>}
+            {r.state === "done" && <Link to="/">See its episodes in the feed</Link>}
+            <span className="muted">requested {formatTime(r.requested_at)}</span>
+            {r.failure_reason && <span>{r.failure_reason}</span>}
+            {r.state === "requested" && (fetchedAt - Date.parse(r.requested_at)) / 1000 > STALE_REQUEST_SECONDS && (
+              <span className="muted" data-testid="no-capture-worker">
+                No capture worker has picked this up yet. The operator runs it in its own window.
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Collection sessions: the windows during which data is captured. The system does not run continuously. */
 export function SessionsView() {
-  const sessions = useSessions();
+  const me = useCurrentUser();
+  const requests = useCaptureRequests();
+  const queue = requests.data?.items ?? [];
+  const open = queue.some((r) => CAPTURE_OPEN.has(r.state));
+  const sessions = useSessions(open);
   const items = sessions.data?.pages.flatMap((p) => p.items) ?? [];
+  useRefreshWhenCaptureEnds(open);
 
   return (
     <section className="view view-sessions">
@@ -28,6 +148,8 @@ export function SessionsView() {
         refreshing={sessions.isFetching}
         polls={false}
       />
+      {me.privileged && <StartSession open={open} />}
+      <CaptureQueue items={queue} fetchedAt={requests.dataUpdatedAt} />
       {sessions.isPending && <LoadingState what="sessions" />}
       {sessions.isError && <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} />}
       {sessions.isSuccess && items.length === 0 && (
@@ -50,7 +172,10 @@ export function SessionsView() {
               {items.map((s) => (
                 <tr key={s.id} data-testid="session" data-state={s.state}>
                   <th scope="row">
-                    <Link to={`/sessions/${s.id}`}>#{s.id}</Link>
+                    <span className="name-with-tag">
+                      <Link to={`/sessions/${s.id}`}>#{s.id}</Link>
+                      <OriginTag origin={s.origin} />
+                    </span>
                   </th>
                   <td>
                     <span className={`session-state is-${s.state}`}>{STATE_LABEL[s.state]}</span>
@@ -77,6 +202,19 @@ export function SessionsView() {
       )}
     </section>
   );
+}
+
+/** When the open request finishes, its session and episodes are new: fetch them once more. */
+function useRefreshWhenCaptureEnds(open: boolean) {
+  const client = useQueryClient();
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current && !open) {
+      void client.invalidateQueries({ queryKey: ["sessions"] });
+      void client.invalidateQueries({ queryKey: ["feed"] });
+    }
+    wasOpen.current = open;
+  }, [open, client]);
 }
 
 function outcome(s: SessionSummary): string {
@@ -130,6 +268,7 @@ export function SessionView() {
       {detail.isSuccess && (
         <article>
           <PageHeader title={`Session #${detail.data.session.id}`} updatedAt={detail.dataUpdatedAt} polls={false} />
+          {detail.data.session.origin === "demo" && <DemoNote what="This session's venue bodies" />}
           <p className="session-outcome">
             <span className={`session-state is-${detail.data.session.state}`}>
               {STATE_LABEL[detail.data.session.state]}

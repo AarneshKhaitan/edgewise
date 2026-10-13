@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { DiscrepancySummary, ExplanationState } from "../api/types";
 import { useFeed, type FeedFilters } from "../api/queries";
 import { EmptyState, ErrorState, LoadingState, StaleNotice } from "../components/ErrorState";
-import { EpisodeBadge } from "../components/EpisodeBadge";
+import { EpisodeBadge, OriginTag } from "../components/EpisodeBadge";
 import { ProbabilityRuler } from "../components/ProbabilityRuler";
 import { PageHeader } from "../components/Provenance";
 import { ExperimentalLabel, EXPLANATION_COPY, ExplanationChip, ThresholdRef } from "../components/ScreeningBadge";
@@ -190,8 +190,11 @@ function EpisodeGroup({ group }: { group: DiscrepancySummary[] }) {
           <h2>{head.event}</h2>
           <p className="episode-outcome">{head.outcome}</p>
         </div>
-        <span className={`episode-pill is-${head.episode_state}`}>
-          {head.episode_state === "open" ? "Episode open" : "Episode closed"}
+        <span className="episode-tags">
+          <OriginTag origin={head.origin} />
+          <span className={`episode-pill is-${head.episode_state}`}>
+            {head.episode_state === "open" ? "Episode open" : "Episode closed"}
+          </span>
         </span>
       </header>
       <p className="muted episode-count">
@@ -292,6 +295,7 @@ function Observation({ d }: { d: DiscrepancySummary }) {
         revision={d.episode_revision}
         revisionCount={d.revision_count}
         mode={d.mode}
+        origin={d.origin}
       />
     </li>
   );

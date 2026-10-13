@@ -29,6 +29,9 @@ export type ScreeningLabel = "experimental";
 export type EpisodeState = "open" | "closed";
 export type EpisodeCloseReason = "below_threshold_three_cycles" | "scope_finalized";
 export type Mode = "live" | "replay";
+/** Revision 2.14 row 6: where a session's venue bodies came from. A demo session replays bodies
+ * recorded in earlier live sessions; everything derived from it carries `demo`, from the API. */
+export type Origin = "live" | "demo";
 
 export interface ResponseMetadata {
   generated_at: string;
@@ -68,6 +71,7 @@ export interface DiscrepancySummary {
   episode_opened_at: string;
   revision_count: number;
   mode: Mode;
+  origin: Origin;
 }
 
 export interface DiscrepancyPage {
@@ -108,6 +112,7 @@ export interface SessionSummary {
   sealed_at: string | null;
   drain_outcome: "complete" | "incomplete" | null;
   failure_reason: string | null;
+  origin: Origin;
 }
 
 export interface SessionCounts {
@@ -164,6 +169,7 @@ export interface BacktestSummary {
   bound_count: number;
   attempted_count: number;
   unfinished_count: number;
+  origin: Origin;
 }
 
 export interface BacktestPage {
@@ -243,6 +249,7 @@ export interface EvalDataset {
   created_at: string;
   frozen_at: string | null;
   manifest_digest: string | null;
+  origin: Origin;
 }
 
 export interface EvalDatasetPage {
@@ -266,4 +273,28 @@ export interface BacktestRequest {
 export interface EvalDatasetFreeze {
   confirm: true;
   expected_case_count: number;
+}
+
+// Revision 2.14 row 5: capture sessions requested from the dashboard and run by the capture worker.
+export type CaptureRequestState = "requested" | "running" | "done" | "failed";
+
+export interface CaptureRequestCreate {
+  origin: Origin;
+  minutes: number;
+}
+
+export interface CaptureRequest {
+  id: string;
+  origin: Origin;
+  minutes: number;
+  state: CaptureRequestState;
+  session_id: string | null;
+  failure_reason: string | null;
+  requested_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface CaptureRequestList {
+  items: CaptureRequest[];
 }

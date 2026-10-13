@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import type { DiscrepancyDetail, ExplanationAttribution, ExplanationState } from "../api/types";
 import { IN_FLIGHT, useDiscrepancy } from "../api/queries";
 import { ErrorState, LoadingState, StaleNotice } from "../components/ErrorState";
-import { EpisodeBadge } from "../components/EpisodeBadge";
+import { DemoNote, EpisodeBadge } from "../components/EpisodeBadge";
 import { ProbabilityRuler } from "../components/ProbabilityRuler";
 import { PageHeader, Provenance } from "../components/Provenance";
 import { EXPLANATION_COPY, EXPLANATION_TONE, ScreeningBadge } from "../components/ScreeningBadge";
@@ -38,6 +38,7 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
   return (
     <article className="report">
       <PageHeader title={d.event} intro={d.outcome} updatedAt={updatedAt} refreshing={refreshing} polls={false} />
+      {d.origin === "demo" && <DemoNote />}
 
       <div className="report-grid">
         <section className="report-main">
@@ -105,6 +106,7 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
               revision={d.episode_revision}
               revisionCount={d.revision_count}
               mode={d.mode}
+              origin={d.origin}
             />
           </section>
           <section className="side-block">

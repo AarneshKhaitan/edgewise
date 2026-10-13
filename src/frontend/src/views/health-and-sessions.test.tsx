@@ -1,11 +1,13 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import feeds from "@fixtures/feeds.health.json";
 import sessionsList from "@fixtures/sessions.list.json";
 import sessionSealed from "@fixtures/sessions.sealed.json";
 import sessionFailed from "@fixtures/sessions.failed.json";
+import captureRequests from "@fixtures/capture-requests.list.json";
 import type { FeedsHealth, SessionDetail } from "../api/types";
-import { fail, mockApi, ok, renderAt } from "../test/harness";
+import { fireEvent } from "@testing-library/react";
+import { ME, fail, mockApi, ok, renderAt } from "../test/harness";
 
 describe("feed health (UC10)", () => {
   it("shows each venue's state, and a venue with no data as no data (BR-05)", async () => {
@@ -60,10 +62,13 @@ describe("sessions", () => {
     mockApi({ "/api/sessions": ok(sessionsList) });
     renderAt("/sessions");
     const rows = await screen.findAllByTestId("session");
-    expect(rows.map((r) => r.getAttribute("data-state"))).toEqual(["planned", "sealed", "failed"]);
-    expect(rows[1]).toHaveTextContent("Sealed, drain complete");
-    expect(rows[2]).toHaveTextContent("Failed: payload store unwritable during drain");
-    expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", "/sessions/4");
+    expect(rows.map((r) => r.getAttribute("data-state"))).toEqual(["sealed", "planned", "sealed", "failed"]);
+    expect(rows[2]).toHaveTextContent("Sealed, drain complete");
+    expect(rows[3]).toHaveTextContent("Failed: payload store unwritable during drain");
+    expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/sessions/4");
+    // revision 2.14 row 6: the demo session is labelled; live ones carry no tag
+    expect(within(rows[0]).getByTestId("origin-demo")).toHaveTextContent("Demo");
+    expect(rows.slice(1).every((r) => within(r).queryByTestId("origin-demo") === null)).toBe(true);
   });
 
   it("renders no sessions as an empty state", async () => {
@@ -152,5 +157,69 @@ describe("persisted feed health (Wave 3 H-14, R-2)", () => {
     expect(row).toHaveTextContent("Down");
     expect(row).toHaveTextContent("degraded → down (elapsed_time)");
     expect(row).toHaveTextContent("Unavailable");
+  });
+});
+
+describe("capture sessions from the dashboard (revision 2.14 row 5)", () => {
+  const queue = (items: unknown[]) => ok({ items });
+
+  it("lets an administrator request a bounded demo session, and sends only the request", async () => {
+    const { requests } = mockApi({
+      "/api/me": ok(ME.privileged),
+      "/api/sessions": ok(sessionsList),
+      "/api/capture-requests": (_url, init) =>
+        init?.method === "POST" ? { status: 202, body: captureRequests.items[0] } : queue([]),
+    });
+    renderAt("/sessions");
+    const form = await screen.findByRole("form", { name: "Start a capture session" });
+    fireEvent.click(within(form).getByRole("radio", { name: /Demo/ }));
+    fireEvent.change(within(form).getByRole("combobox", { name: "Length" }), { target: { value: "1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Start session" }));
+    await screen.findAllByTestId("session");
+    await vi.waitFor(() => {
+      const posted = requests.filter((r) => r.method === "POST");
+      expect(posted.map((r) => [r.url.pathname, r.body])).toEqual([
+        ["/api/capture-requests", { origin: "demo", minutes: 1 }],
+      ]);
+    });
+  });
+
+  it("offers no start form to an analyst, who still sees the queue", async () => {
+    mockApi({ "/api/sessions": ok(sessionsList), "/api/capture-requests": ok(captureRequests) });
+    renderAt("/sessions");
+    expect(await screen.findAllByTestId("capture-request")).toHaveLength(4);
+    expect(screen.queryByRole("form", { name: "Start a capture session" })).toBeNull();
+  });
+
+  it("disables the button while a session is open and says why", async () => {
+    mockApi({
+      "/api/me": ok(ME.privileged),
+      "/api/sessions": ok(sessionsList),
+      "/api/capture-requests": ok(captureRequests),
+    });
+    renderAt("/sessions");
+    await screen.findAllByTestId("capture-request");
+    expect(screen.getByRole("button", { name: "Start session" })).toBeDisabled();
+    expect(screen.getByText(/already requested or running/)).toBeInTheDocument();
+  });
+
+  it("shows each request's state, its session, a failure's fixed reason and a stale-queue note", async () => {
+    mockApi({ "/api/sessions": ok(sessionsList), "/api/capture-requests": ok(captureRequests) });
+    renderAt("/sessions");
+    const rows = await screen.findAllByTestId("capture-request");
+    expect(rows.map((r) => r.getAttribute("data-state"))).toEqual(["requested", "failed", "done", "running"]);
+    expect(rows[1]).toHaveTextContent("Live capture is not enabled on the capture worker.");
+    expect(within(rows[2]).getByRole("link", { name: "Session #6" })).toHaveAttribute("href", "/sessions/6");
+    expect(within(rows[2]).getByRole("link", { name: "See its episodes in the feed" })).toHaveAttribute("href", "/");
+    expect(within(rows[0]).getByTestId("origin-demo")).toBeInTheDocument();
+    // the fixture's request is from 2026, long before the test runs: nothing has picked it up
+    expect(within(rows[0]).getByTestId("no-capture-worker")).toBeInTheDocument();
+  });
+
+  it("labels a demo session's own page", async () => {
+    const demo = sessionsList.items[0];
+    mockApi({ "/api/sessions/5": ok({ ...sessionSealed, session: demo }) });
+    renderAt("/sessions/5");
+    expect(await screen.findByTestId("demo-note")).toHaveTextContent("This is not a live capture");
   });
 });

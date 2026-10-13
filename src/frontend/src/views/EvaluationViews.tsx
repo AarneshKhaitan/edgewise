@@ -21,6 +21,7 @@ import type {
   ReferenceLabel,
 } from "../api/types";
 import { useCurrentUser } from "../auth/AuthGate";
+import { DemoNote, OriginTag } from "../components/EpisodeBadge";
 import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
 import { EXPLANATION_COPY } from "../components/ScreeningBadge";
 import { Explanation } from "./ReportView";
@@ -117,6 +118,7 @@ export function AnalyticsView() {
               <>No backtest has completed yet, so every figure is unavailable. Start one from Backtests.</>
             )}
           </p>
+          {data.metadata.run_id !== null && <AnalyticsOrigin runId={String(data.metadata.run_id)} />}
           <FigureGrid figures={data.figures} />
           <p className="muted">{NO_CLAIM}</p>
           <Provenance metadata={data.metadata} />
@@ -124,6 +126,13 @@ export function AnalyticsView() {
       )}
     </section>
   );
+}
+
+/** Revision 2.14 row 6: figures scored on a demo dataset say so. */
+function AnalyticsOrigin({ runId }: { runId: string }) {
+  const run = useBacktest(runId);
+  if (run.data?.backtest.origin !== "demo") return null;
+  return <DemoNote what="The cases behind these figures" />;
 }
 
 // --- backtests -------------------------------------------------------------------------------------
@@ -199,6 +208,7 @@ function StartBacktest({ fixedDatasetId, fixedDatasetName }: { fixedDatasetId?: 
               {frozen.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name} · {cases(d.case_count)}
+                  {d.origin === "demo" ? " · Demo" : ""}
                 </option>
               ))}
             </select>
@@ -261,7 +271,10 @@ export function BacktestsView() {
               {items.map((r) => (
                 <tr key={r.id} data-testid="backtest">
                   <th scope="row">
-                    <Link to={`/backtests/${r.id}`}>#{r.id}</Link>
+                    <span className="name-with-tag">
+                      <Link to={`/backtests/${r.id}`}>#{r.id}</Link>
+                      <OriginTag origin={r.origin} />
+                    </span>
                   </th>
                   <td>
                     <RunState state={r.state} />
@@ -301,6 +314,7 @@ export function BacktestView() {
       {data && (
         <>
           <PageHeader title={`Backtest #${data.backtest.id}`} updatedAt={run.dataUpdatedAt} refreshing={run.isFetching} polls={false} />
+          {data.backtest.origin === "demo" && <DemoNote what="This run's cases" />}
           <div className="panel run-summary">
             <RunState state={data.backtest.state} />
             <dl className="facts">
@@ -539,7 +553,10 @@ export function DatasetsView() {
               {items.map((d) => (
                 <tr key={d.id} data-testid="dataset">
                   <th scope="row">
-                    <Link to={`/datasets/${d.id}`}>{d.name}</Link>
+                    <span className="name-with-tag">
+                      <Link to={`/datasets/${d.id}`}>{d.name}</Link>
+                      <OriginTag origin={d.origin} />
+                    </span>
                   </th>
                   <td>
                     <DatasetState dataset={d} />
@@ -604,6 +621,7 @@ export function DatasetView() {
       {data && (
         <>
           <PageHeader title={data.dataset.name} updatedAt={detail.dataUpdatedAt} refreshing={detail.isFetching} polls={false} />
+          {data.dataset.origin === "demo" && <DemoNote what="Cases in this dataset" />}
           <div className="panel">
             <DatasetState dataset={data.dataset} />
             <dl className="facts">

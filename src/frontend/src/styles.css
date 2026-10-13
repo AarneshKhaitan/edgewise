@@ -19,6 +19,9 @@
   --caution-bg: #fff1c2;
   --caution-ink: #5f4100;
   --caution-rule: #dcbb52;
+  --demo-bg: #efe7ff;
+  --demo-ink: #4b2a8a;
+  --demo-rule: #a487d9;
   --up: #1d7445;
   --up-bg: #e3f2e8;
   --degraded: #8a5c00;
@@ -66,6 +69,9 @@
     --caution-bg: #3a2f10;
     --caution-ink: #f3d78a;
     --caution-rule: #7a6224;
+    --demo-bg: #2a2140;
+    --demo-ink: #d6c6ff;
+    --demo-rule: #6d58a3;
     --up: #6fd49a;
     --up-bg: #183427;
     --degraded: #f0c05a;
@@ -504,3 +510,18 @@ footer { padding: 1rem 2rem 2rem; }
 .run-cases { margin: 1rem 0; }
 .run-case-head { margin: 0; font-weight: 700; }
 .run-case .explain-panel { margin: 0; }
+
+/* Revision 2.14 rows 5-6: demo records and the capture-session panel. */
+.badge-demo { color: var(--demo-ink); background: var(--demo-bg); border-color: var(--demo-rule); }
+.episode-tags { display: inline-flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.demo-note { padding: 0.75rem 1rem; border: 1px solid var(--demo-rule); background: var(--demo-bg); color: var(--demo-ink); border-radius: var(--radius); max-width: 80ch; }
+.name-with-tag { display: inline-flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.start-session fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.start-session legend { font-weight: 600; margin-bottom: 0.25rem; }
+.start-session .choice { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 400; }
+.start-session .choice input { margin-top: 0.25rem; }
+.capture-queue { list-style: none; padding: 0; margin: 0.5rem 0 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.capture-queue li { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: baseline; padding: 0.6rem 0.8rem; border: 1px solid var(--rule); border-radius: var(--radius); }
+.capture-state { font-weight: 700; }
+.capture-state.is-failed { color: var(--down); }
+.capture-state.is-done { color: var(--up); }

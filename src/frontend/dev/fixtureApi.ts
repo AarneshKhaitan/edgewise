@@ -61,6 +61,7 @@ export function createFixtureApi(fixturesDir: string) {
     details: ["discrepancy.detail.json", "discrepancy.explained.json", "discrepancy.explained-unresolved.json", "discrepancy.explanation-deferred.json"].map(load),
     feeds: load("feeds.health.json"),
     sessions: load("sessions.list.json"),
+    captureRequests: load("capture-requests.list.json"),
     sessionDetails: ["sessions.sealed.json", "sessions.failed.json"].map(load),
     backtests: load("backtests.list.json"),
     backtestDetails: ["queued", "running", "completed", "partial", "failed", "aborted"].map((s) => load(`backtest.${s}.json`)),
@@ -114,7 +115,12 @@ export function createFixtureApi(fixturesDir: string) {
 
     if (s.latency !== "0") await new Promise((r) => setTimeout(r, Number(s.latency)));
     // The dashboard's only writes (revision 2.14): create/freeze a dataset and start a backtest.
-    const WRITES = [/^\/api\/eval-datasets$/, /^\/api\/eval-datasets\/[^/]+\/freeze$/, /^\/api\/backtests$/];
+    const WRITES = [
+      /^\/api\/eval-datasets$/,
+      /^\/api\/eval-datasets\/[^/]+\/freeze$/,
+      /^\/api\/backtests$/,
+      /^\/api\/capture-requests$/,
+    ];
     if (req.method !== "GET" && !(req.method === "POST" && WRITES.some((w) => w.test(path)))) return error(501);
 
     // --- unauthenticated routes -------------------------------------------------------------------
@@ -181,6 +187,14 @@ export function createFixtureApi(fixturesDir: string) {
         v.last_success_at === null && v.rejection_rate === null ? { ...v, state: "unknown" } : v,
       ); // BR-05, as without_data_is_unknown()
       return send(200, { metadata: metadata(), venues });
+    }
+
+    // --- capture requests (revision 2.14 row 5): recorded intent only, never a capture -----------
+    if (path === "/api/capture-requests") {
+      if (req.method === "GET") return send(200, f.captureRequests);
+      if (s.me !== "privileged") return error(403);
+      const queued = (f.captureRequests.items as Json[]).find((r) => r.state === "requested");
+      return send(202, queued); // the fixture's own queued request; nothing is captured
     }
 
     // --- sessions --------------------------------------------------------------------------------
