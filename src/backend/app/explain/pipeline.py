@@ -225,6 +225,11 @@ class ExplanationPipeline:
     def _attempt(self, job: int, retries: int) -> bool:
         """One attempt. True when the job is terminal afterwards, False when it was requeued."""
         packet, members, cutoff, first_party_only = self._bound(job)
+        if not getattr(self.client, "has_capacity", lambda: True)():
+            # The process-level call cap is spent: nothing has been or will be sent, so nothing is
+            # reserved, settled or charged; the stop is a visible deferral, never a result.
+            self.defer(job, "local_call_cap")
+            return True
         c = self.config
         try:
             with self.conn.transaction():  # COMMITS before the call (A-24)

@@ -112,6 +112,12 @@ def status(conn: psycopg.Connection) -> dict:
                 "GROUP BY state ORDER BY state"
             ).fetchall()
         ),
+        "live_defer_reasons": dict(
+            conn.execute(
+                "SELECT defer_reason, count(*) FROM explanation_jobs WHERE run_id IS NULL "
+                "AND state = 'deferred' GROUP BY defer_reason ORDER BY defer_reason"
+            ).fetchall()
+        ),
         "live_provider_attempts": conn.execute(
             "SELECT count(*) FROM explanation_attempts a JOIN explanation_jobs j ON j.id = a.job_id "
             "WHERE j.run_id IS NULL"

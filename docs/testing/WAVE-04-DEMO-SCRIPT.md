@@ -64,8 +64,9 @@ Fixed for this run, by the owner's decision of 13 Oct 2026:
   **never lowered** to manufacture a discrepancy;
 - **exactly one** explanation worker, `EDGEWISE_LLM_MAX_CONCURRENCY = 1`;
 - **`EDGEWISE_EXPLAIN_MAX_CALLS = 2`**. The cap is a hard ceiling on requests that reach Groq: once two
-  calls are spent the worker starts no further job, and any retry inside a job in flight is answered
-  locally as a provider error, never sent — no automatic retry can make a third Groq request;
+  calls are spent the worker starts no further job, and a retry inside a job in flight is stopped
+  before any reservation and deferred as `local_call_cap` — nothing reserved, settled or charged —
+  so no automatic retry can make a third Groq request;
 - **first-party market-data evidence only**; no news, web or tool call exists;
 - evidence written up as **figures only** — no response body, evidence text, key or payload.
 
@@ -123,8 +124,9 @@ Remove-Item Env:EDGEWISE_EXPLAIN_MAX_CALLS
 ```
 
 Expected: `live_provider_attempts` up by **at most 2**; each job `done`, `failed`, or `deferred`
-(`budget_exhausted` / `daily_call_limit`) — a budget stop is never `unresolved`; jobs left `queued`
-once the cap is spent are correct, not a fault. Then open the report of a discrepancy in an explained
+(`budget_exhausted` / `daily_call_limit`, or `local_call_cap` when the cap stopped a retry with no
+charge) — a budget stop is never `unresolved`; jobs left `queued` once the cap is spent are correct,
+not a fault. A timeout after hand-off is charged its full reservation: it may have run. Then open the report of a discrepancy in an explained
 episode: the classification (`stale_pricing`, `liquidity_driven` or `unresolved`), `(experimental)`,
 the first-party note and the cited quote-age and order-book items.
 

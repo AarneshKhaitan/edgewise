@@ -20,6 +20,7 @@ import pytest
 from app.core.config import Settings
 from app.detector.worker import DetectorConfig, _queue_if_new, consume_batch
 from app.explain.budget import configure_budgets, record_price
+from app.explain.client import ProviderResponse
 from app.explain.first_party import (
     FIRST_PARTY_SOURCES,
     LIQUIDITY_NOTE,
@@ -374,3 +375,112 @@ def test_spend_needs_a_real_price_and_operator_configured_ledgers(fresh_db, tmp_
             check_spend_preconditions(conn, real)
         configure_budgets(conn, cap_cents=10, daily_calls=2)
         check_spend_preconditions(conn, real)
+
+
+# --- the process-level call cap stops locally, before any reservation (revision 2.13, row 8) ----------
+
+
+def _ledgers(url: str) -> dict:
+    with psycopg.connect(url, autocommit=True) as c:
+        return {
+            ref: (reserved, spent)
+            for ref, reserved, spent in c.execute(
+                "SELECT budget_ref, reserved_cents, spent_cents FROM budget_ledger "
+                "WHERE budget_ref IN ('system', 'account:system') ORDER BY budget_ref"
+            ).fetchall()
+        }
+
+
+class _WatchedCap(PacedClient):
+    """Records both ledgers the moment the cap first refuses, i.e. just before the local stop."""
+
+    def __init__(self, inner, *, max_calls: int, url: str):
+        super().__init__(inner, pace=0, max_calls=max_calls)
+        self.url, self.at_block = url, None
+
+    def has_capacity(self) -> bool:
+        free = super().has_capacity()
+        if not free and self.at_block is None:
+            self.at_block = _ledgers(self.url)
+        return free
+
+
+def _money(conn, job: int) -> tuple[int, int, list]:
+    reservations = x.count(conn, "budget_reservations", "job_id = %s", (job,))
+    settlements = conn.execute(
+        "SELECT disposition, amount_cents, ledger_charge_cents FROM budget_reservation_settlements "
+        "WHERE job_id = %s ORDER BY attempt_no",
+        (job,),
+    ).fetchall()
+    return reservations, len(settlements), settlements
+
+
+BUSY = ProviderResponse(503, b'{"error": "busy"}', 900, "provider_error")
+
+
+def test_two_calls_reach_the_provider_and_a_third_is_stopped_locally_without_money(world):
+    conn, store, settings = world
+    _detect(settings.database_url, refs=live_job_refs(settings), scope="cap-two")
+    (job,) = queued_live_jobs(conn)
+    fake = FakeClient([BUSY, BUSY])  # two handed-off attempts, each answered with an error
+    cap = _WatchedCap(fake, max_calls=2, url=settings.database_url)
+    assert run_pass(conn, store, cap, settings) == {job: "deferred"}
+    assert len(fake.calls) == 2 and cap.calls == 2  # exactly the first two reached the provider
+    assert conn.execute(
+        "SELECT state, defer_reason FROM explanation_jobs WHERE id = %s", (job,)
+    ).fetchone() == ("deferred", "local_call_cap")
+    assert x.count(conn, "explanation_attempts", "job_id = %s", (job,)) == 2  # none for the third
+    reservations, settled, _ = _money(conn, job)
+    assert (reservations, settled) == (2, 2)  # the blocked attempt reserved and settled nothing
+    assert cap.at_block is not None and _ledgers(settings.database_url) == cap.at_block
+    assert x.count(conn, "explanations", "job_id = %s", (job,)) == 0  # never a result
+
+
+def test_the_local_stop_is_visible_as_a_deferral_with_its_reason(world):
+    from app.api.postgres_readers import PostgresDiscrepancyReader
+    from app.explain import live_preflight
+    from tests.api.conftest import make_client
+
+    conn, store, settings = world
+    scope = _detect(settings.database_url, refs=live_job_refs(settings), scope="cap-visible")
+    assert len(queued_live_jobs(conn)) == 1
+    run_pass(conn, store, PacedClient(FakeClient([BUSY]), pace=0, max_calls=1), settings)
+    status = live_preflight.status(conn)
+    assert status["live_defer_reasons"] == {"local_call_cap": 1}
+    assert status["live_provider_attempts"] == 1
+    discrepancy = conn.execute(
+        "SELECT id FROM discrepancies WHERE scope_id = %s ORDER BY id LIMIT 1", (scope,)
+    ).fetchone()[0]
+    detail = (
+        make_client(discrepancies=PostgresDiscrepancyReader(settings.database_url))
+        .get(f"/api/discrepancies/{discrepancy}")
+        .json()
+    )
+    assert detail["explanation_state"] == "deferred" and detail["attribution"] is None
+
+
+def test_a_post_handoff_timeout_keeps_the_conservative_charge(world):
+    conn, store, settings = world
+    _detect(settings.database_url, refs=live_job_refs(settings), scope="cap-timeout")
+    (job,) = queued_live_jobs(conn)
+    before = _ledgers(settings.database_url)
+    fake = FakeClient([ProviderResponse(None, None, 60000, "timeout")])  # sent; answer unknown
+    cap = _WatchedCap(fake, max_calls=1, url=settings.database_url)
+    assert run_pass(conn, store, cap, settings) == {job: "deferred"}
+    assert len(fake.calls) == 1
+    reservations, settled, rows = _money(conn, job)
+    assert (reservations, settled) == (1, 1)
+    ((disposition, amount, charge),) = rows
+    assert disposition == "reclaimed" and charge == amount > 0  # charged in full: it may have run
+    after = _ledgers(settings.database_url)
+    for ref in after:
+        assert after[ref][0] == before[ref][0]  # nothing left reserved
+        assert after[ref][1] - before[ref][1] == charge  # the full reservation, on each ledger
+    assert after == cap.at_block  # and the local stop that followed added nothing
+
+
+def test_the_pacer_reports_its_capacity():
+    paced = PacedClient(FakeClient([ok(b"a")]), pace=0, max_calls=1)
+    assert paced.has_capacity()
+    paced.complete(b"x")
+    assert not paced.has_capacity()
