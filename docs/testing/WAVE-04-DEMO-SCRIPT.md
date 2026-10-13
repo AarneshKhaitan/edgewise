@@ -76,11 +76,18 @@ which NTU Wi-Fi blocks: set `EDGEWISE_CAPTURE_ALLOW_LIVE` only on a network that
 phone hotspot), and only with the owner's approval. Without it a *Live* request fails at once with
 "Live capture is not enabled on the capture worker." and no call is made; *Demo* requests always run.
 
+Only on a network that reaches both venues, and with the owner's approval, first run:
+
+```powershell
+$env:EDGEWISE_CAPTURE_ALLOW_LIVE = "1"
+```
+
+Then, in every case:
+
 ```powershell
 Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\backend
 $env:EDGEWISE_INGEST_MODE = "requests"
 $env:EDGEWISE_DETECT_QUEUE_EXPLANATIONS = "1"
-# $env:EDGEWISE_CAPTURE_ALLOW_LIVE = "1"   # only on a network that reaches both venues
 & .\.venv\Scripts\python.exe -m app.workers.ingest
 ```
 
