@@ -67,15 +67,23 @@ describe("backtests (PROC-06, revision 2.14)", () => {
     expect(within(rows[1]).getByTestId("run-state")).toHaveTextContent("Running");
   });
 
-  it("an analyst starts a backtest by dataset id and is taken to the queued run", async () => {
+  /** Choose a frozen dataset in the start form once the list has loaded (revision 2.14, row 4). */
+  async function chooseDataset(form: HTMLElement, id: string) {
+    const select = within(form).getByRole("combobox", { name: /Frozen dataset/ });
+    await waitFor(() => expect(select.querySelector(`option[value="${id}"]`)).not.toBeNull());
+    fireEvent.change(select, { target: { value: id } });
+  }
+
+  it("an analyst chooses a frozen dataset, never types an id, and is taken to the queued run", async () => {
     const { requests } = mockApi({
       "/api/backtests": (_url, init) => (init?.method === "POST" ? { status: 202, body: queued.backtest } : ok(runs)),
-      "/api/eval-datasets": fail(403),
+      "/api/eval-datasets": ok(datasetsList as EvalDatasetPage),
       [`/api/backtests/${queued.backtest.id}`]: ok(queued),
     });
     renderAt("/backtests");
     const form = await screen.findByRole("form", { name: "Start a backtest" });
-    fireEvent.change(within(form).getByLabelText(/Frozen dataset id/), { target: { value: "ds-2" } });
+    expect(within(form).queryByLabelText(/Frozen dataset id/)).toBeNull();
+    await chooseDataset(form, "ds-2");
     fireEvent.change(within(form).getByLabelText(/Note/), { target: { value: "demo run" } });
     fireEvent.click(within(form).getByRole("button", { name: "Start backtest" }));
     expect(await screen.findByRole("heading", { name: `Backtest #${queued.backtest.id}` })).toBeInTheDocument();
@@ -85,30 +93,37 @@ describe("backtests (PROC-06, revision 2.14)", () => {
     expect(screen.getByText(/executed by the controlled worker/)).toBeInTheDocument();
   });
 
-  it("an administrator chooses among frozen datasets only", async () => {
-    mockApi({
-      "/api/me": ok(ME.privileged),
-      "/api/backtests": ok(runs),
-      "/api/eval-datasets": ok(datasetsList as EvalDatasetPage),
-    });
+  it("offers frozen datasets only, by name and case count", async () => {
+    mockApi({ "/api/backtests": ok(runs), "/api/eval-datasets": ok(datasetsList as EvalDatasetPage) });
     renderAt("/backtests");
-    const select = await screen.findByRole("combobox", { name: /Frozen dataset/ }); // once datasets load
-    const options = Array.from(select.querySelectorAll("option")).map((o) => o.textContent);
+    const select = await screen.findByRole("combobox", { name: /Frozen dataset/ });
     const frozenNames = (datasetsList as EvalDatasetPage).items.filter((d) => d.state === "frozen").map((d) => d.name);
-    expect(options.slice(1).map((o) => o?.split(" · ")[0])).toEqual(frozenNames);
+    await waitFor(() =>
+      expect(
+        Array.from(select.querySelectorAll("option"))
+          .slice(1)
+          .map((o) => o.textContent?.split(" · ")[0]),
+      ).toEqual(frozenNames),
+    );
+  });
+
+  it("falls back to a typed id only when the dataset list cannot be read", async () => {
+    mockApi({ "/api/backtests": ok(runs), "/api/eval-datasets": fail(503) });
+    renderAt("/backtests");
+    expect(await screen.findByLabelText(/Frozen dataset id/)).toBeInTheDocument();
   });
 
   it("a refused start shows the API's reason and stays on the page", async () => {
     mockApi({
       "/api/backtests": (_url, init) =>
         init?.method === "POST"
-          ? { status: 422, body: { error: { code: "validation_failed", message: "dataset ds-1 is not frozen", request_id: "r" } } }
+          ? { status: 422, body: { error: { code: "validation_failed", message: "dataset ds-2 is not frozen", request_id: "r" } } }
           : ok(runs),
-      "/api/eval-datasets": fail(403),
+      "/api/eval-datasets": ok(datasetsList as EvalDatasetPage),
     });
     renderAt("/backtests");
     const form = await screen.findByRole("form", { name: "Start a backtest" });
-    fireEvent.change(within(form).getByLabelText(/Frozen dataset id/), { target: { value: "ds-1" } });
+    await chooseDataset(form, "ds-2");
     fireEvent.click(within(form).getByRole("button", { name: "Start backtest" }));
     expect(await within(form).findByRole("alert")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Backtests" })).toBeInTheDocument();
@@ -183,12 +198,20 @@ describe("datasets (UC12, privileged)", () => {
     expect(screen.getAllByTestId("case")).toHaveLength(frozen.cases.length);
   });
 
-  it("an analyst is told datasets are an administrator's, and gets the access state", async () => {
-    mockApi({ "/api/eval-datasets": fail(403) });
+  it("an analyst sees every dataset but cannot create one", async () => {
+    mockApi({ "/api/eval-datasets": ok(datasetsList as EvalDatasetPage) });
     renderAt("/datasets");
-    expect(await screen.findByText(/Datasets are managed by administrators/)).toBeInTheDocument();
+    expect(await screen.findAllByTestId("dataset")).toHaveLength((datasetsList as EvalDatasetPage).items.length);
+    expect(screen.getByTestId("datasets-note")).toHaveTextContent("created and labelled by administrators");
     expect(screen.queryByRole("form", { name: "Create a dataset" })).toBeNull();
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("an analyst opening a dataset's labelled cases is told they are an administrator's", async () => {
+    mockApi({ "/api/eval-datasets/ds-2": fail(403) });
+    renderAt("/datasets/ds-2");
+    expect(await screen.findByText(/labelled cases are visible to administrators only/)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access");
   });
 });
 

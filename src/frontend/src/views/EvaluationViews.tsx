@@ -24,6 +24,8 @@ import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
 import { PageHeader, Provenance } from "../components/Provenance";
 import { formatCount, formatPercent, formatTime } from "../lib/format";
 
+const cases = (n: number) => `${n} ${n === 1 ? "case" : "cases"}`;
+
 // --- the figures (OUT-03: an uncomputable figure is unavailable with its reason, never zero) --------
 
 const FIGURES: { key: keyof AnalyticsFigures; label: string; definition: string }[] = [
@@ -147,7 +149,6 @@ const WORKER_NOTE =
 /** Start a backtest on a frozen dataset: the third granted write (revision 2.14). */
 function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
   const navigate = useNavigate();
-  const me = useCurrentUser();
   const start = useStartBacktest();
   const datasets = useDatasets();
   const frozen = (datasets.data?.pages.flatMap((p) => p.items) ?? []).filter((d) => d.state === "frozen");
@@ -164,7 +165,9 @@ function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
     );
   };
 
-  const canList = me.privileged && datasets.isSuccess;
+  // Revision 2.14, row 4: any provisioned analyst can list datasets, so a run is started by choosing
+  // one. The typed id is only a fallback for when the list itself cannot be read.
+  const canList = !datasets.isError;
   return (
     <form className="panel start-run" aria-label="Start a backtest" onSubmit={submit}>
       <h2>Start a backtest</h2>
@@ -177,11 +180,11 @@ function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
         ) : canList ? (
           <label>
             Frozen dataset
-            <select value={datasetId} onChange={(e) => setDatasetId(e.target.value)} required>
-              <option value="">Choose a frozen dataset</option>
+            <select value={datasetId} onChange={(e) => setDatasetId(e.target.value)} required disabled={datasets.isPending}>
+              <option value="">{datasets.isPending ? "Loading datasets…" : "Choose a frozen dataset"}</option>
               {frozen.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name} · {d.case_count} cases
+                  {d.name} · {cases(d.case_count)}
                 </option>
               ))}
             </select>
@@ -200,7 +203,7 @@ function StartBacktest({ fixedDatasetId }: { fixedDatasetId?: string }) {
           {start.isPending ? "Starting…" : "Start backtest"}
         </button>
       </div>
-      {canList && frozen.length === 0 && (
+      {datasets.isSuccess && frozen.length === 0 && (
         <p className="muted">No dataset is frozen yet. Freeze one under Datasets first.</p>
       )}
       {start.isError && <ErrorState error={start.error} />}
@@ -455,7 +458,10 @@ export function DatasetsView() {
         polls={false}
       />
       {!me.privileged && (
-        <p className="source-note">Datasets are managed by administrators. You can start backtests on a frozen one.</p>
+        <p className="source-note" data-testid="datasets-note">
+          Datasets are created and labelled by administrators. You can see them all here and start a backtest on any
+          frozen one from Backtests.
+        </p>
       )}
       {me.privileged && <CreateDataset />}
       {datasets.isPending && <LoadingState what="datasets" />}
@@ -495,8 +501,6 @@ export function DatasetsView() {
   );
 }
 
-const cases = (n: number) => `${n} ${n === 1 ? "case" : "cases"}`;
-
 function Freeze({ dataset }: { dataset: EvalDataset }) {
   const freeze = useFreezeDataset(dataset.id);
   const [confirmed, setConfirmed] = useState(false);
@@ -535,7 +539,12 @@ export function DatasetView() {
         ← Datasets
       </Link>
       {detail.isPending && <LoadingState what="the dataset" />}
-      {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
+      {detail.isError && (
+        <>
+          <p className="source-note">A dataset's labelled cases are visible to administrators only.</p>
+          <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
+        </>
+      )}
       {data && (
         <>
           <PageHeader title={data.dataset.name} updatedAt={detail.dataUpdatedAt} refreshing={detail.isFetching} polls={false} />

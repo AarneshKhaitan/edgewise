@@ -95,10 +95,10 @@ describe("development fixture API", () => {
     expect((await get("/api/backtests/999")).status).toBe(404);
   });
 
-  it("keeps datasets for administrators, as the API does", async () => {
-    expect((await get("/api/eval-datasets")).status).toBe(403);
-    const listed = await get("/api/eval-datasets", { me: "privileged" });
-    expect(listed.status).toBe(200);
+  it("lists datasets for any analyst but keeps their cases and writes for administrators", async () => {
+    expect((await get("/api/eval-datasets", { me: "analyst" })).status).toBe(200);
+    expect((await get("/api/eval-datasets/ds-2", { me: "analyst" })).status).toBe(403);
+    expect((await get("/api/eval-datasets", { me: "analyst" }, "POST")).status).toBe(403);
     expect((await get("/api/eval-datasets/ds-2", { me: "privileged" })).json.dataset.state).toBe("frozen");
   });
 

@@ -24,7 +24,8 @@ describe("data kept on screen when a refresh fails (BR-08)", () => {
     let healthy = true;
     mockApi({ "/api/discrepancies": () => (healthy ? ok({ ...page, next_cursor: null }) : fail(503)) });
     const { client } = renderAt("/");
-    expect(await screen.findAllByTestId("discrepancy")).toHaveLength(6);
+    expect(await screen.findAllByTestId("discrepancy")).toHaveLength(2); // two episodes
+    expect(screen.getAllByTestId("earlier-observation")).toHaveLength(4); // their earlier rows
 
     healthy = false;
     await act(() => client.refetchQueries({ queryKey: ["feed"] }));
@@ -32,7 +33,8 @@ describe("data kept on screen when a refresh fails (BR-08)", () => {
     const stale = await screen.findByTestId("stale");
     expect(stale).toHaveTextContent("Showing data from");
     expect(stale).toHaveTextContent("may no longer be current");
-    expect(screen.getAllByTestId("discrepancy")).toHaveLength(6); // still there
+    expect(screen.getAllByTestId("discrepancy")).toHaveLength(2); // still there
+    expect(screen.getAllByTestId("earlier-observation")).toHaveLength(4);
   });
 });
 
@@ -48,7 +50,8 @@ describe("feed: the 422 codes are told apart (Record 2.1)", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveAttribute("data-code", "invalid_cursor");
     expect(alert).toHaveTextContent("The list changed since it was loaded");
-    expect(screen.getAllByTestId("discrepancy")).toHaveLength(6); // the loaded page stays
+    expect(screen.getAllByTestId("discrepancy")).toHaveLength(2); // the loaded page stays
+    expect(screen.getAllByTestId("earlier-observation")).toHaveLength(4);
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull(); // no retry with the bad cursor
 
     fireEvent.click(within(alert).getByRole("button", { name: "Reload from the newest" }));

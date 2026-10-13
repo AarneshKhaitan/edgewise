@@ -34,7 +34,7 @@ export interface Scenario {
 }
 
 export const DEFAULT_SCENARIO: Scenario = {
-  me: "analyst",
+  me: "privileged", // the demo's identity: every page, including dataset administration
   feed: "all-states",
   report: "fixture",
   health: "fixture",
@@ -221,7 +221,9 @@ export function createFixtureApi(fixturesDir: string) {
       const found = f.backtestDetails.find((d) => (d.backtest as Json).id === decodeURIComponent(runMatch[1]));
       return found ? send(200, found) : error(404);
     }
-    // Datasets are privileged (UC12): the API answers 403 to anyone else.
+    // The dataset LIST is any provisioned analyst's (revision 2.14, row 4); everything else about a
+    // dataset is privileged (UC12), and the API answers 403 to anyone else.
+    if (path === "/api/eval-datasets" && req.method === "GET") return send(200, { ...f.datasets, metadata: metadata() });
     if (path.startsWith("/api/eval-datasets") && s.me !== "privileged") return error(403);
     if (path === "/api/eval-datasets") {
       if (req.method === "POST") return send(201, (f.datasetDetails[0] as Json).dataset); // a draft

@@ -149,7 +149,7 @@ export function FeedView() {
               {groups.length === 1 ? "" : "s"} loaded{feed.hasNextPage ? ", more available" : ""}.
             </p>
             <ul className="tally" aria-label="Explanation states on screen">
-              {tallyStates(items).map(([state, n]) => (
+              {tallyStates(groups.map((g) => g[0])).map(([state, n]) => (
                 <li key={state} title={EXPLANATION_COPY[state]}>
                   <span className={`tally-swatch tone-${state}`} aria-hidden="true" />
                   {n} {state.replace("_", " ")}
@@ -199,11 +199,55 @@ function EpisodeGroup({ group }: { group: DiscrepancySummary[] }) {
         {group.length === 1 ? "" : "s"} on this page
       </p>
       <ul className="observations" aria-label={`Observations in episode ${head.episode_id}`}>
-        {group.map((d) => (
-          <Observation key={d.id} d={d} />
-        ))}
+        <Observation d={head} />
       </ul>
+      {group.length > 1 && <EarlierObservations rows={group.slice(1)} />}
     </li>
+  );
+}
+
+/** The episode's earlier qualifying observations, compact: one explanation covers the episode, so
+ * repeating its chip, threshold and badge on every row only adds noise. Newest first. */
+function EarlierObservations({ rows }: { rows: DiscrepancySummary[] }) {
+  const venues = Array.from(new Set(rows.flatMap((d) => d.venues.map((v) => v.venue)))).sort();
+  return (
+    <details className="earlier" data-testid="earlier-observations">
+      <summary>
+        {rows.length} earlier observation{rows.length === 1 ? "" : "s"} in this episode
+      </summary>
+      <div className="table-scroll">
+        <table className="data-table earlier-table" aria-label="Earlier observations">
+          <thead>
+            <tr>
+              <th scope="col">Observation</th>
+              <th scope="col">Market observed</th>
+              <th scope="col" className="num">Gap</th>
+              {venues.map((v) => (
+                <th scope="col" className="num" key={v}>
+                  {v}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((d) => (
+              <tr key={d.id} data-testid="earlier-observation">
+                <th scope="row">
+                  <Link to={`/d/${d.id}`}>{d.id}</Link>
+                </th>
+                <td>{formatTime(d.observed_at)}</td>
+                <td className="num">{formatPoints(d.divergence)}</td>
+                {venues.map((v) => (
+                  <td className="num" key={v}>
+                    {formatPercent(d.venues.find((x) => x.venue === v)?.price ?? null)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 

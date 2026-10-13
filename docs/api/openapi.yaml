@@ -371,7 +371,7 @@ paths:
     get:
       tags: [datasets]
       operationId: listEvalDatasets
-      summary: Evaluation datasets (UC12). Privileged.
+      summary: "Evaluation datasets (UC12): names, states and counts, never a label. Any provisioned analyst (rev 2.14); writes and detail stay privileged."
       security: [{ bearerAuth: [] }]
       parameters:
         - { $ref: "#/components/parameters/Cursor" }

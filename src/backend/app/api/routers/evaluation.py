@@ -165,7 +165,10 @@ async def get_analytics(request: Request, deps: Dependencies = Depends(get_depen
 # --- evaluation datasets (UC12), privileged --------------------------------------------------------------
 
 
-@datasets.get("/api/eval-datasets")
+# Revision 2.14, row 4: the LIST is open to any provisioned analyst so a backtest can be started by
+# choosing a frozen dataset. It carries names, states, counts and digests only -- never a reference
+# label. Detail, packet, create and freeze stay privileged.
+@runs.get("/api/eval-datasets")
 async def list_datasets(request: Request, deps: Dependencies = Depends(get_dependencies)):
     return await _page(request, deps, deps.evaluation.datasets)
 
