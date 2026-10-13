@@ -220,8 +220,11 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
                 if config.explain is not None and scope_is_live and config.run_id is None:
                     _queue_if_new(conn, episode_id, revision, seq, config.explain)
                 cur = conn.execute(
-                    "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s,'experimental',%s,%s,%s,%s) RETURNING id",
+                    # observed_at: when the qualifying snapshot reached EDGEWISE (market time);
+                    # detected_at: when this decision was made (processing time) -- rev 2.14.
+                    "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision,observed_at) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,'experimental',%s,%s,%s,%s,"
+                    "(SELECT received_ts FROM market_snapshots WHERE id=%s)) RETURNING id",
                     (
                         scope_id,
                         seq,
@@ -234,6 +237,7 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
                         config.run_id is None,
                         episode_id,
                         revision,
+                        snapshot_id,
                     ),
                 )
                 discrepancy_id = cur.fetchone()[0]

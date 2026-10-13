@@ -650,7 +650,7 @@ components:
     DiscrepancySummary:
       type: object
       additionalProperties: false
-      required: [id, event, outcome, venues, divergence, observed_at, screening_label, threshold_ref, explanation_state, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode]
+      required: [id, event, outcome, venues, divergence, observed_at, detected_at, screening_label, threshold_ref, explanation_state, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode]
       properties:
         id: { type: string }
         event: { type: string }
@@ -660,7 +660,8 @@ components:
           minItems: 2
           items: { $ref: "#/components/schemas/VenuePrice" }
         divergence: { type: number, description: Absolute probability-point difference }
-        observed_at: { type: string, format: date-time }
+        observed_at: { type: string, format: date-time, description: "Market time: when the qualifying snapshot reached EDGEWISE (rev 2.14). Quote ages are measured from it" }
+        detected_at: { type: string, format: date-time, description: "Decision time: when EDGEWISE made the detector decision; never earlier than observed_at. Feed order and filters use it" }
         screening_label: { type: string, enum: [experimental] }
         threshold_ref: { type: string, minLength: 1, pattern: '\S' }
         explanation_state: { $ref: "#/components/schemas/ExplanationState" }
@@ -720,7 +721,7 @@ components:
     DiscrepancyDetail:
       type: object
       additionalProperties: false
-      required: [metadata, id, event, outcome, venues, divergence, observed_at, screening_label, threshold_ref, explanation_state, attribution, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode]
+      required: [metadata, id, event, outcome, venues, divergence, observed_at, detected_at, screening_label, threshold_ref, explanation_state, attribution, episode_id, episode_revision, episode_state, episode_close_reason, episode_opened_at, revision_count, mode]
       properties:
         metadata: { $ref: "#/components/schemas/ResponseMetadata" }
         id: { type: string }
@@ -731,7 +732,8 @@ components:
           minItems: 2
           items: { $ref: "#/components/schemas/VenuePrice" }
         divergence: { type: number }
-        observed_at: { type: string, format: date-time }
+        observed_at: { type: string, format: date-time, description: "Market time (rev 2.14); quote ages use it" }
+        detected_at: { type: string, format: date-time, description: "Decision time (rev 2.14)" }
         screening_label: { type: string, enum: [experimental] }
         threshold_ref: { type: string, minLength: 1, pattern: '\S' }
         explanation_state: { $ref: "#/components/schemas/ExplanationState" }

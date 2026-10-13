@@ -178,6 +178,7 @@ erDiagram
         boolean is_live FK
         bigint episode_id FK,UK
         integer episode_revision FK,UK
+        timestamptz observed_at
     }
     discrepancy_quotes {
         bigint discrepancy_id PK,FK

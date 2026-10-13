@@ -3,7 +3,8 @@
 Deterministic facts read from stored quotes only — no web, news or tool call exists. For the
 episode's latest discrepancy at or before the cutoff, each compared venue quote yields two items:
 
-* quote age — the quote's age at detection against the versioned live-policy freshness reference
+* quote age — the quote's age at the market observation (`observed_at`, revision 2.14) against the
+  versioned live-policy freshness reference
   (70 s, `config/wave4/live-policy-v2.json`), whose reference the item carries;
 * liquidity context — bid/ask availability, spread, displayed depth, and a one-sided or empty
   book. These are observed facts, **not proof of a liquidity cause**; no numeric spread or depth
@@ -27,6 +28,8 @@ import psycopg
 from app.explain.evidence import EvidenceCandidate
 
 SOURCE_ID = "edgewise-first-party-market-data"
+# Part of every source_ref: an item built by an earlier method is never silently reused (2.14).
+EVIDENCE_METHOD = "observed-age-v2"
 FIRST_PARTY_SOURCES = frozenset({SOURCE_ID})
 # The approved live policy (revision 2.13 row 9). v1 (threshold 0.05) is kept as history.
 POLICY_PATH = Path(__file__).resolve().parents[4] / "config" / "wave4" / "live-policy-v2.json"
@@ -63,13 +66,14 @@ class FirstPartyEvidenceSource:
 
     def candidates(self, *, episode_id: int, cutoff: datetime) -> Sequence[EvidenceCandidate]:
         row = self.conn.execute(
-            "SELECT id, detected_at FROM discrepancies WHERE episode_id = %s AND detected_at <= %s "
+            "SELECT id, detected_at, observed_at FROM discrepancies WHERE episode_id = %s "
+            "AND detected_at <= %s "
             "ORDER BY detected_at DESC, id DESC LIMIT 1",
             (episode_id, cutoff),
         ).fetchone()
         if row is None:
             return []  # nothing observed by the cutoff: insufficient evidence, so `unresolved`
-        discrepancy, detected_at = row
+        discrepancy, detected_at, observed_at = row
         quotes = self.conn.execute(
             "SELECT dq.venue_id, v.slug, dq.implied_probability, dq.provider_ts, dq.received_ts, "
             "vo.bid, vo.ask, vo.depth FROM discrepancy_quotes dq "
@@ -83,13 +87,13 @@ class FirstPartyEvidenceSource:
         items = []
         for venue_id, slug, probability, provider_ts, received_ts, bid, ask, depth in quotes:
             quoted_at = provider_ts or received_ts
-            age = Decimal(str((detected_at - quoted_at).total_seconds()))
-            base = f"discrepancy:{discrepancy}:venue:{venue_id}"
+            age = Decimal(str((observed_at - quoted_at).total_seconds()))
+            base = f"{EVIDENCE_METHOD}:discrepancy:{discrepancy}:venue:{venue_id}"
             items.append(
                 EvidenceCandidate(
                     source_id=SOURCE_ID,
                     source_ref=f"{base}:quote-age",
-                    title=f"{slug} quote age at detection",
+                    title=f"{slug} quote age at observation",
                     body=_body(
                         {
                             "kind": "quote_age",
@@ -97,6 +101,7 @@ class FirstPartyEvidenceSource:
                             "implied_probability": _text(probability),
                             "quoted_at": quoted_at.isoformat(),
                             "timestamp_basis": "provider" if provider_ts else "received",
+                            "observed_at": observed_at.isoformat(),
                             "detected_at": detected_at.isoformat(),
                             "age_seconds": _text(age),
                             "freshness_seconds": _text(self.freshness_seconds),

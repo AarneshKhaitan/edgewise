@@ -27,6 +27,7 @@ CHAIN = [
     "0017_explanation_layer",
     "0018_evaluation_layer",
     "0019_local_call_cap",
+    "0020_discrepancy_observed_at",
 ]
 APP_TABLES = {
     "collection_sessions",

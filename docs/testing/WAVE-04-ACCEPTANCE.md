@@ -3,7 +3,7 @@
 > **Phase 9 explanation pipeline · minimal Phase 10 identity boundary · Phase 11 backtesting,
 > evaluation and analytics.** Gated on **D5** (spend) and the evaluation protocol.
 
-Status: **binding, written before implementation.** Revision **2.13**, 13 Oct 2026.
+Status: **binding, written before implementation.** Revision **2.14**, 13 Oct 2026.
 Owner: Khaitan Aarnesh (Lead Developer).
 Predecessors: `WAVE-01-ACCEPTANCE.md`, `WAVE-02-ACCEPTANCE.md`, `WAVE-03-ACCEPTANCE.md`.
 
@@ -3607,6 +3607,15 @@ A gate is not claimed without its evidence.
 ---
 
 ## 16 Change log
+
+**2.14 — 13 Oct 2026.** The dashboard follow-up, on `feat/frontend-dashboard` from `main` at the MR-D
+merge (`d14188e`), carrying a teammate's `feat/frontend-ui` work. Decisions by the owner, 13 Oct 2026.
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | **`discrepancies.observed_at`, beside `detected_at`.** `detected_at` keeps its meaning — when EDGEWISE made the detector decision (for a batch scope, the processing time) — and stays the audit, feed-order, filter and evidence-cutoff time. `observed_at` is new, immutable and NOT NULL: the triggering market snapshot's `received_ts`, with `observed_at <= detected_at` (`discrepancies_observed_before_detected`). Migration `0020_discrepancy_observed_at` backfills existing rows from their own detector input. The API's `observed_at` now serves the market time and a required `detected_at` field is added to `DiscrepancySummary` and `DiscrepancyDetail`; venue quote ages and first-party quote-age evidence are measured from `observed_at` (evidence method `observed-age-v2`, part of every source reference, so an item built by the earlier method is never silently reused). Found in the 13 Oct demo: all 18 discrepancies of a batch scope carried one processing timestamp, so the report aged quotes by the processing lag | §3, §5, §8; `0020` |
+| 2 | **Runs from the dashboard: datasets and backtests only.** The UI may create and freeze a dataset and start a backtest through the three existing procedures; the controlled worker drains queued backtests under the same guards as live explanation (one process, the call cap, the model switch). There is **no** live-capture button and **no** direct explanation button: live explanations stay automatically queued by the detector and processed by the worker, and the UI shows their queued/deferred/done state | §7, §8.1 |
+| 3 | **MR-E (Clerk) is withdrawn.** Wave 4 ends at MR-D; required auth stays fail-closed `501` and the development identities remain the only principals | §2, §14 |
 
 **2.13 — 13 Oct 2026.** MR-D's first commit, on `chore/wave4-integration-exit`, branched from MR-C's
 local tip (`ea0c25e`) and **dependent on MR-C**. Four decisions and one design correction, approved by the

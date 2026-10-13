@@ -151,7 +151,9 @@ class PostgresDiscrepancyReader:
         "(SELECT j.id FROM explanation_jobs j WHERE j.episode_id=ep.id "
         "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),"
         "coalesce((SELECT j.state FROM explanation_jobs j WHERE j.episode_id=ep.id "
-        "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),'not_requested')"
+        "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),'not_requested'),"
+        # revision 2.14: the market time, beside the decision time in column 1
+        "d.observed_at"
     )
     FROM = (
         "FROM discrepancies d JOIN events e ON e.id=d.event_id "
@@ -170,7 +172,8 @@ class PostgresDiscrepancyReader:
             "outcome": outcome,
             "venues": [],
             "divergence": float(statistic),
-            "observed_at": _ts(detected),
+            "observed_at": _ts(row[16]),  # market time: the qualifying snapshot (rev 2.14)
+            "detected_at": _ts(detected),  # decision time: audit, processing, evidence cutoff
             "screening_label": label,
             "threshold_ref": threshold,
             "explanation_state": explanation_state,
@@ -184,7 +187,8 @@ class PostgresDiscrepancyReader:
         }
 
     @staticmethod
-    def _fill_venues(conn: psycopg.Connection, summary: dict[str, Any], detected: datetime) -> None:
+    def _fill_venues(conn: psycopg.Connection, summary: dict[str, Any], observed: datetime) -> None:
+        """Each venue's quote, aged at the market observation, not at the processing time."""
         rows = conn.execute(
             "SELECT v.slug, dq.implied_probability, dq.provider_ts, dq.received_ts "
             "FROM discrepancy_quotes dq JOIN venues v ON v.id=dq.venue_id "
@@ -197,7 +201,7 @@ class PostgresDiscrepancyReader:
                 "price": float(price),
                 "observed_at": _ts(provider_ts or received_ts),
                 "freshness_seconds": max(
-                    0, int((detected - (provider_ts or received_ts)).total_seconds())
+                    0, int((observed - (provider_ts or received_ts)).total_seconds())
                 ),
             }
             for slug, price, provider_ts, received_ts in rows
@@ -242,13 +246,13 @@ class PostgresDiscrepancyReader:
                 items = []
                 for row in rows:
                     item = self._summary_row(row)
-                    self._fill_venues(conn, item, row[1])
+                    self._fill_venues(conn, item, row[16])
                     items.append(item)
         except psycopg.Error as exc:
             raise ReaderUnavailable(type(exc).__name__) from None
         chunk = items[:limit]
         last = chunk[-1] if chunk else None
-        next_key = (last["observed_at"], last["id"].zfill(ID_WIDTH)) if len(items) > limit else None
+        next_key = (last["detected_at"], last["id"].zfill(ID_WIDTH)) if len(items) > limit else None
         return Page(chunk, next_key)
 
     def _get(self, discrepancy_id: str) -> dict[str, Any] | None:
@@ -263,7 +267,7 @@ class PostgresDiscrepancyReader:
                 if row is None:
                     return None
                 detail = self._summary_row(row)
-                self._fill_venues(conn, detail, row[1])
+                self._fill_venues(conn, detail, row[16])
         except psycopg.Error as exc:
             raise ReaderUnavailable(type(exc).__name__) from None
         detail["attribution"] = (
@@ -636,8 +640,8 @@ class PostgresEvaluationReader:
                 if found is None:
                     return None
                 cases = []
-                for key, event, outcome, detected in conn.execute(
-                    "SELECT c.case_key, e.description, o.slug, d.detected_at FROM eval_cases c "
+                for key, event, outcome, observed in conn.execute(
+                    "SELECT c.case_key, e.description, o.slug, d.observed_at FROM eval_cases c "
                     "JOIN discrepancies d ON d.id = c.discrepancy_id "
                     "JOIN events e ON e.id = d.event_id "
                     "JOIN canonical_outcomes o ON o.id = d.canonical_outcome_id "
@@ -645,7 +649,7 @@ class PostgresEvaluationReader:
                     (did,),
                 ).fetchall():
                     case: dict[str, Any] = {"id": key}
-                    PostgresDiscrepancyReader._fill_venues(conn, case, detected)
+                    PostgresDiscrepancyReader._fill_venues(conn, case, observed)
                     cases.append(
                         {
                             "case_id": key,

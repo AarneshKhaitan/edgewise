@@ -376,8 +376,8 @@ def test_threshold_ref_is_nonblank_with_positive_control(database_at, threshold_
         episode = _open_episode(conn, scope, event, outcome)
         sql = (
             "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,"
-            "threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
-            "VALUES(%s,1,%s,%s,.1,'test',%s,'experimental',now(),true,%s,1)"
+            "threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision,observed_at) "
+            "VALUES(%s,1,%s,%s,.1,'test',%s,'experimental',now(),true,%s,1,now())"
         )
         if threshold_ref.strip():
             conn.execute(sql, (scope, event, outcome, threshold_ref, episode))
@@ -502,8 +502,8 @@ def test_discrepancy_requires_a_recorded_detector_input(database_at):
     ):
         episode = _open_episode(conn, result["scope_id"], event, outcomes["home"])
         conn.execute(
-            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
-            "VALUES (%s,2,%s,%s,.1,'test','test','experimental',now(),true,%s,1)",
+            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision,observed_at) "
+            "VALUES (%s,2,%s,%s,.1,'test','test','experimental',now(),true,%s,1,now())",
             (result["scope_id"], event, outcomes["home"], episode),
         )
 
@@ -521,8 +521,8 @@ def test_discrepancy_mode_must_match_scope_mode(database_at):
     ):
         episode = _open_episode(conn, result["scope_id"], event, outcomes["home"])
         conn.execute(
-            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
-            "VALUES (%s,1,%s,%s,.1,'test','test','experimental',now(),false,%s,1)",
+            "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision,observed_at) "
+            "VALUES (%s,1,%s,%s,.1,'test','test','experimental',now(),false,%s,1,now())",
             (result["scope_id"], event, outcomes["home"], episode),
         )
 

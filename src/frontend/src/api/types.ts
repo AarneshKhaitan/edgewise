@@ -51,7 +51,10 @@ export interface DiscrepancySummary {
   outcome: string;
   venues: VenuePrice[];
   divergence: number;
+  /** Market time: the qualifying snapshot reached EDGEWISE (rev 2.14). Quote ages use it. */
   observed_at: string;
+  /** Decision time: when EDGEWISE made the detector decision (audit, feed order). */
+  detected_at: string;
   screening_label: ScreeningLabel;
   threshold_ref: string;
   explanation_state: ExplanationState;

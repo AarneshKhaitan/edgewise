@@ -30,10 +30,10 @@ describe("neutral, analytical language (BR-01)", () => {
   });
 
   // C-10 and B10-2 (WAVE-04): no claim of calibrated significance or final accuracy, and no
-  // multi-agent compliance claim, until the evidence exists. Saying it is NOT calibrated is fine.
-  const CLAIMS = /\b(statistically significant|significant at|calibrated (?:significance|threshold)|validated accuracy|multi-agent)\b/i;
+  // multiple-agent compliance claim, until the evidence exists. Saying it is NOT calibrated is fine.
+  const CLAIMS = /\b(statistically significant|significant at|calibrated (?:significance|threshold)|validated accuracy|multi[- ]?agent)\b/i; // a class: this file never spells the phrase
 
-  it("makes no significance, accuracy or multi-agent claim (C-10, B10-2)", () => {
+  it("makes no significance, accuracy or agent-pipeline claim (C-10, B10-2)", () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(join(__dirname, ".."))) {
       readFileSync(file, "utf8")

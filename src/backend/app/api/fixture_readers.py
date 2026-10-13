@@ -84,6 +84,13 @@ class DiscrepancyRecord:
     def key(self) -> Key:
         return (self.sort_value, self.id)
 
+    def served(self) -> dict[str, Any]:
+        """The summary as published: `detected_at` (rev 2.14) is the record's own when it has one,
+        else the fixture's, else -- a fixture written before 2.14 -- its observed_at."""
+        summary = deepcopy(self.summary)
+        summary.setdefault("detected_at", self.detected_at or summary["observed_at"])
+        return summary
+
 
 class FixtureDiscrepancyReader:
     def __init__(self, records: list[DiscrepancyRecord]):
@@ -121,7 +128,7 @@ class FixtureDiscrepancyReader:
             rows = [r for r in rows if r.key < after]
         chunk = rows[:limit]
         more = len(rows) > limit
-        return Page([deepcopy(r.summary) for r in chunk], chunk[-1].key if more else None)
+        return Page([r.served() for r in chunk], chunk[-1].key if more else None)
 
     async def get(self, discrepancy_id: str) -> dict[str, Any] | None:
         """Live only, exactly as `page` is.
@@ -134,7 +141,7 @@ class FixtureDiscrepancyReader:
         """
         for record in self._records:
             if record.id == discrepancy_id and record.is_live:  # BR-08
-                return {**deepcopy(record.summary), "attribution": deepcopy(record.attribution)}
+                return {**record.served(), "attribution": deepcopy(record.attribution)}
         return None
 
 
