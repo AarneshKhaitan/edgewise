@@ -24,6 +24,8 @@ import psycopg
 from app.core.config import Settings, load_settings
 from app.detector.episodes import finalize_scope
 from app.detector.worker import DetectorConfig, consume_batch
+from app.explain.orchestration import LiveJobRefs
+from app.explain.worker import detector_explain_refs
 from app.health.evaluator import DEFAULT_POLICY as DEFAULT_HEALTH_POLICY
 from app.ingest.capture import digest_request
 from app.ingest.controlled_mapping import load_controlled_mapping
@@ -167,7 +169,10 @@ def derive_sealed_session(
     return derivation_id
 
 
-def detector_config(policy: dict[str, Any], derivation_id: int) -> DetectorConfig:
+def detector_config(
+    policy: dict[str, Any], derivation_id: int, explain: LiveJobRefs | None = None
+) -> DetectorConfig:
+    """`explain` queues one explanation job per new live episode revision (revision 2.13)."""
     values = policy["values"]
     return DetectorConfig(
         scope_key=SCOPE_KEY,
@@ -176,6 +181,7 @@ def detector_config(policy: dict[str, Any], derivation_id: int) -> DetectorConfi
         threshold_ref=policy["threshold_ref"],
         freshness_seconds=Decimal(values["freshness_seconds"]),
         alignment_seconds=Decimal(values["alignment_seconds"]),
+        explain=explain,
     )
 
 
@@ -406,7 +412,10 @@ def main(argv: list[str] | None = None) -> int:
         mapping=mapping,
         mapping_version=mapping.mapping_version,
     )
-    detected = run_detector(settings.database_url, detector_config(policy, derivation_id))
+    detected = run_detector(
+        settings.database_url,
+        detector_config(policy, derivation_id, detector_explain_refs(settings)),
+    )
     with psycopg.connect(settings.database_url) as conn, conn.transaction():
         # Wave 3 §3.6: the drained scope is finalized, closing residual episodes as
         # scope_finalized (processing ended), never as a resolution.

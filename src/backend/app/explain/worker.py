@@ -10,6 +10,7 @@ resolves it. Evidence is first-party market data only.
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable
 
@@ -47,6 +48,14 @@ def pipeline_config(settings: Settings) -> PipelineConfig:
 def live_job_refs(settings: Settings) -> LiveJobRefs:
     """What the live detector stamps on a job: exactly what this worker renders."""
     return LiveJobRefs(model_ref=pipeline_config(settings).model_ref)
+
+
+def detector_explain_refs(settings: Settings) -> LiveJobRefs | None:
+    """What the live detector stamps on queued jobs, or None: it queues only when the operator
+    sets EDGEWISE_DETECT_QUEUE_EXPLANATIONS=1, so no existing detection path changes by default."""
+    if os.environ.get("EDGEWISE_DETECT_QUEUE_EXPLANATIONS", "").strip() != "1":
+        return None
+    return live_job_refs(settings)
 
 
 def check_startup(settings: Settings, max_calls: int | None) -> None:

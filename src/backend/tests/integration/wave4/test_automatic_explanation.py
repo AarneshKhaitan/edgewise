@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import psycopg
 import pytest
@@ -316,3 +317,25 @@ def test_the_worker_refuses_to_start_outside_its_process_local_limits(tmp_path, 
 class _Log:
     def info(self, *_args, **_kw) -> None:
         pass
+
+
+@pytest.mark.parametrize(("flag", "queues"), [(None, False), ("0", False), ("1", True)])
+def test_both_live_detection_paths_queue_only_when_the_operator_opts_in(
+    monkeypatch, tmp_path, flag, queues
+):
+    from app.explain.worker import detector_explain_refs
+    from app.ingest.live_session import detector_config
+
+    if flag is None:
+        monkeypatch.delenv("EDGEWISE_DETECT_QUEUE_EXPLANATIONS", raising=False)
+    else:
+        monkeypatch.setenv("EDGEWISE_DETECT_QUEUE_EXPLANATIONS", flag)
+    settings = _settings("postgresql://u:p@db/x", (tmp_path / "p").as_uri())
+    refs = detector_explain_refs(settings)
+    assert (refs == live_job_refs(settings)) if queues else refs is None
+    policy = json.loads(
+        (
+            Path(__file__).resolve().parents[5] / "config" / "wave2" / "live-policy-v1.json"
+        ).read_text()
+    )
+    assert detector_config(policy, 1, refs).explain == refs  # the bounded live session's detector
