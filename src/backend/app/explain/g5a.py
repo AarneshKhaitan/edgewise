@@ -133,8 +133,13 @@ class PacedClient:
         self.calls = 0
         self._last: float | None = None
 
+    def has_capacity(self) -> bool:
+        """Whether another call may still reach the provider. The pipeline asks BEFORE reserving,
+        so a spent cap defers the job locally with nothing reserved or charged (revision 2.13, 8)."""
+        return self.calls < self.max_calls
+
     def complete(self, request_body: bytes) -> ProviderResponse:
-        if self.calls >= self.max_calls:
+        if self.calls >= self.max_calls:  # defence in depth: the pipeline should not get here
             return ProviderResponse(None, None, 0, "provider_error")
         if self._last is not None:
             wait = self.pace - (self.clock.monotonic() - self._last)

@@ -85,6 +85,7 @@ async def _run(component: str) -> int:
         if not threshold.is_finite() or threshold < 0 or batch_size < 1:
             raise RuntimeError("live detector threshold and batch size are outside valid bounds")
         from app.detector.worker import DetectorConfig, consume_batch
+        from app.explain.worker import detector_explain_refs
 
         result = await asyncio.to_thread(
             consume_batch,
@@ -96,6 +97,7 @@ async def _run(component: str) -> int:
                 threshold=threshold,
                 threshold_ref=threshold_ref,
                 expected_derivation_mode="live",
+                explain=detector_explain_refs(settings),
             ),
         )
         log.info("worker.detector_batch_complete", **result)
@@ -112,6 +114,19 @@ async def _run(component: str) -> int:
             stop_requested=lambda: shutdown.requested,
         )
         log.info("worker.live_capture_session_finished")
+    elif component == "explain" and mode == "live":
+        if settings.environment != "development":
+            raise RuntimeError("the explanation worker is restricted to development")
+        from app.explain.worker import run_explain_worker
+
+        cap = os.environ.get("EDGEWISE_EXPLAIN_MAX_CALLS", "").strip()
+        await asyncio.to_thread(
+            run_explain_worker,
+            settings,
+            max_calls=int(cap) if cap.isdecimal() else None,
+            stop_requested=lambda: shutdown.requested,
+            log=log,
+        )
     elif mode != "disabled":
         raise RuntimeError(f"unsupported {component} worker mode {mode!r}; live mode is not wired")
     else:

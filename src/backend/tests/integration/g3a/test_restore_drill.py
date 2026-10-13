@@ -4,7 +4,8 @@ pg_dump a populated database, restore it into a fresh disposable one, and verify
 and the payload store round-trip: row counts, primary keys and body_sha256 match, the guards
 survived, and EVERY payload_ref resolves in the store and hashes to its digest. Matching row
 counts alone would pass with a store full of dangling references, so the references are the
-point.
+point. Since MR-D (A-46) the drill re-reads and re-hashes every reference across all FIVE
+registered sources, and reports a missing object and a corrupt one as distinct failures.
 
 B-16b -- a real drill against the D6 backup target, with measured recovery objectives -- waits
 for D6 and is what DATA-02 and QP M10 need. Until then DATA-02 stays at foundation.
@@ -18,7 +19,13 @@ import subprocess
 import pytest
 
 from app.ingest.capture import record_response
-from app.ingest.payload_store import PayloadError, PayloadStore
+from app.ingest.payload_store import (
+    PAYLOAD_REF_SOURCES,
+    PayloadError,
+    PayloadStore,
+    verify_references,
+)
+from tests.support import explain as x
 from tests.support import rows
 from tests.support.db import (
     connect,
@@ -117,11 +124,28 @@ def _populate(url, store):
             content_encoding="gzip",
         )
         rows.new_result(c, rows.new_attempt(c, sealed, pid), sealed, "timeout")
+        errored = store.put(b'{"error": "upstream 503"}')  # referenced ONLY by the result
+        rows.new_result(
+            c,
+            rows.new_attempt(c, sealed, pid),
+            sealed,
+            "http_error",
+            response_sha256=errored.digest,
+            response_payload_ref=errored.ref,
+        )
         rows.new_attempt(c, sealed, pid)  # no result: counted as no_result_at_seal
         for step in ("closing", "draining", "sealed"):
             rows.advance(c, sealed, step)
         rows.new_session(c, "failed")
         rows.new_session(c, "planned")
+        # the three MR-A sources, each body stored first (write-then-reference)
+        for body in (b"evidence item body", b"another evidence body"):
+            store.put(body)
+            x.evidence_item(c, body=body)
+        store.put(b"canonical request packet")
+        x.packet(c, body=b"canonical request packet")
+        store.put(b'{"choices": []}')
+        x.artifact(c, b'{"choices": []}')
 
 
 def _snapshot(url):
@@ -162,20 +186,19 @@ def verify_restore(source_url, restored_url, store) -> list[str]:
         if a[key] != b[key]:
             problems.append(f"{key} differ after restore")
     with connect(restored_url, autocommit=True) as c:
+        report = verify_references(c, store)  # all five sources, re-read and re-hashed
         refs = c.execute(
             "SELECT payload_ref, body_sha256, content_encoding FROM poll_responses"
         ).fetchall()
+    problems += [f"{source} {ref}: missing from the store" for source, ref in report.missing]
+    problems += [f"{source} {ref}: corrupt in the store" for source, ref in report.corrupt]
     for ref, digest, encoding in refs:
         try:
-            stored = store.read(ref)  # resolves AND hashes to the reference
             store.read_decoded(ref, encoding)
-        except PayloadError as exc:
-            problems.append(f"{ref}: {exc}")
-            continue
+        except PayloadError:
+            continue  # already reported above, by name
         if "sha256:" + bytes(digest).hex() != ref:
             problems.append(f"{ref}: body_sha256 does not match payload_ref")
-        if len(stored) == 0:
-            problems.append(f"{ref}: empty body")
     return problems
 
 
@@ -198,6 +221,17 @@ def drill(database_at, server_url, tmp_path):
 def test_a_pg_dump_restore_round_trips_the_schema_and_every_payload_reference(drill):
     source, restored, store = drill
     assert verify_restore(source, restored, store) == []
+    with connect(restored, autocommit=True) as c:
+        report = verify_references(c, store)
+    assert report.ok
+    assert set(report.counts) == {f"{t}.{col}" for t, col in PAYLOAD_REF_SOURCES}
+    assert report.counts == {
+        "poll_responses.payload_ref": 2,
+        "poll_attempt_results.response_payload_ref": 1,
+        "evidence_items.payload_ref": 2,
+        "explanation_request_packets.payload_ref": 1,
+        "llm_response_artifacts.payload_ref": 1,
+    }  # the drill's per-source output: every source is exercised, none is vacuous
 
 
 def test_the_restored_database_still_enforces_the_guards(drill):
@@ -219,7 +253,7 @@ def test_the_restored_database_still_enforces_the_guards(drill):
             "FROM session_capture_counts WHERE session_id = %s",
             (sealed,),
         ).fetchone()
-    assert counts == (4, 3, 2, 1, 1)
+    assert counts == (5, 4, 2, 2, 1)  # including the http_error result that holds a body
 
 
 def test_negative_control_a_missing_blob_is_caught_where_row_counts_would_pass(drill):
@@ -232,5 +266,52 @@ def test_negative_control_a_missing_blob_is_caught_where_row_counts_would_pass(d
     path.unlink()
 
     problems = verify_restore(source, restored, store)
-    assert any(ref in p and "not in the store" in p for p in problems)
+    assert any(ref in p and "missing from the store" in p for p in problems)
     assert _snapshot(source)["counts"] == _snapshot(restored)["counts"]  # counts alone: still green
+
+
+def _corrupt(store: PayloadStore, ref: str) -> None:
+    path = store.path_for(ref)
+    os.chmod(path, 0o666)
+    path.write_bytes(b"bit rot")
+
+
+@pytest.mark.parametrize("source", [f"{t}.{c}" for t, c in PAYLOAD_REF_SOURCES])
+def test_a_deleted_and_a_corrupted_object_are_distinct_named_failures(drill, source):
+    """A-46, per source: delete one referenced object and corrupt another; each is named."""
+    _, restored, store = drill
+    table, column = source.split(".")
+    with connect(restored, autocommit=True) as c:
+        refs = [
+            r[0]
+            for r in c.execute(
+                f"SELECT {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY 1"
+            ).fetchall()
+        ]
+    gone = refs[0]
+    path = store.path_for(gone)
+    os.chmod(path, 0o666)
+    path.unlink()
+    others = [
+        r
+        for t, col in PAYLOAD_REF_SOURCES
+        if f"{t}.{col}" != source
+        for r in _refs_of(restored, t, col)
+    ]
+    rotten = others[0]
+    _corrupt(store, rotten)
+    with connect(restored, autocommit=True) as c:
+        report = verify_references(c, store)
+    assert (source, gone) in report.missing
+    assert [ref for _, ref in report.corrupt] == [rotten]
+    assert gone not in [ref for _, ref in report.corrupt]
+
+
+def _refs_of(url, table, column) -> list[str]:
+    with connect(url, autocommit=True) as c:
+        return [
+            r[0]
+            for r in c.execute(
+                f"SELECT {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY 1"
+            ).fetchall()
+        ]

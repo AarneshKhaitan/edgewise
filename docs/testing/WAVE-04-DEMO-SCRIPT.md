@@ -1,0 +1,195 @@
+# Wave 4 demo script — automatic explanation from first-party evidence, evaluation and analytics
+
+Tracked deliverable for `WAVE-04-ACCEPTANCE.md` §15 (revision 2.13). The **offline** part runs on any
+machine and calls no external service. The **live demonstration** is a separate acceptance step that
+runs **only with the owner's explicit approval, on a personal network** (decision 2.13-2); until it has
+run and succeeded, Wave 4's live path is **not** called proven.
+
+Every flag and every explanation shown is **experimental**. Nothing claims statistical significance,
+calibration, final accuracy or PERF-06 (B7, B8, C-10). Evidence is **first-party market data only**:
+quote ages against the versioned 70 s freshness reference, and order-book facts labelled as
+liquidity **context, not proof of a cause**. `information_driven` cannot be produced from it.
+
+**Driver:** Aarnesh Khaitan. **Fallback driver:** Bernard.
+
+All commands are **Windows PowerShell**, one command per line. Environment variables are set with
+`$env:NAME = "value"` on their own line and removed afterwards; nothing uses Unix inline
+`NAME=value command` syntax. The database, payload store and provider key come from the ignored
+`src\backend\.env` through the application's settings; no command prints a credential.
+
+## Preparation (not timed)
+
+```powershell
+Set-Location C:\Users\HP\Desktop\sc3040\edgewise
+docker compose up -d --wait
+Set-Location .\src\backend
+$py = ".\.venv\Scripts\python.exe"
+& $py -m alembic upgrade head
+```
+
+API with the Postgres readers (in its own PowerShell window, from `src\backend`):
+
+```powershell
+$env:EDGEWISE_AUTH_MODE = "disabled"
+$env:EDGEWISE_DISCREPANCY_READER = "postgres"
+$env:EDGEWISE_SESSION_READER = "postgres"
+$env:EDGEWISE_FEED_HEALTH_READER = "postgres"
+$env:EDGEWISE_EVALUATION_READER = "postgres"
+& .\.venv\Scripts\python.exe -m uvicorn app.api.app:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+Dashboard (in its own PowerShell window, from `src\frontend`):
+
+```powershell
+$env:VITE_DEMO_DATA = "false"
+$env:VITE_FEED_HEALTH_SOURCE = "postgres"
+npm run dev
+```
+
+## Offline demonstration (no external call)
+
+| # | Step (from `src\backend`) | Expected | Budget |
+| --- | --- | --- | --- |
+| 1 | `& $py -m pytest tests/integration/wave4/test_integration_exit.py -q` | `2 passed`: a live scope's detector queues one job, one worker binds first-party evidence **before** inference, a fake provider answers, the report read path serves `done` with first-party citations; and two replay runs over one frozen dataset produce identical packets, classifications and metric values (D-4) | 2 min |
+| 2 | `& $py -m pytest tests/integration/wave4/test_automatic_explanation.py -q` | Each rule of revision 2.13 as its own test: one job per new live revision and none backfilled; a restart recovers queued jobs; `information_driven` refused on first-party evidence; a budget stop **defers**; the model disabled sends nothing and leaves jobs queued; the worker refuses to start unless concurrency is 1 and a call cap is set | 2 min |
+| 3 | Dashboard in fixture mode (start it without `VITE_DEMO_DATA`) → `/d/d-2001` and `/d/d-2003` | The **"Demonstration data"** banner; a cited explanation marked `(experimental)`; a **deferral shown as an operational state, never a result**. Say: *this is fixture data, not a live result* | 2 min |
+| 4 | `& $py -m pytest tests/integration/wave4/test_payload_store_lifecycle.py tests/integration/g3a/test_restore_drill.py -q` | The sweep refuses while anything could be writing, never deletes a referenced or young blob across all five sources, and the restore drill re-hashes every reference, naming a missing object and a corrupt one separately | 2 min |
+
+## Live demonstration — approval-gated runbook (do NOT run without explicit approval)
+
+Fixed for this run, by the owner's decision of 13 Oct 2026:
+
+- a **personal network** only — never NTU campus Wi-Fi; TLS verification stays on;
+- the detector threshold stays the approved **0.01** of `config/wave4/live-policy-v2.json` (owner
+  decision, revision 2.13 row 9; v1's 0.05 is history); it is
+  **never lowered** to manufacture a discrepancy;
+- **exactly one** explanation worker, `EDGEWISE_LLM_MAX_CONCURRENCY = 1`;
+- **`EDGEWISE_EXPLAIN_MAX_CALLS = 2`**. The cap is a hard ceiling on requests that reach Groq. Once two
+  calls are spent: a job **already in progress** is stopped before its next call and deferred as
+  `local_call_cap` — no further attempt, reservation, settlement or charge; a **different queued job
+  never started** stays `queued`, untouched, for a future approved worker run. So
+  no automatic retry can make a third Groq request;
+- **first-party market-data evidence only**; no news, web or tool call exists;
+- evidence written up as **figures only** — no response body, evidence text, key or payload.
+
+Every step runs from `src\backend` in **one** PowerShell window.
+
+**L0 — Preflight (offline, read-only).** Prints the database target as host, port and name only, then
+PASS or FAIL for: development environment, one job at a time, the approved v2 threshold 0.01 (its reference hashing its body) and freshness 70 s
+unchanged, tokenizer, payload store, provider key present (value never shown), a recorded
+non-placeholder price, both operator-configured ledgers, and the system analyst. **Stop on any FAIL.**
+The ledgers must exist before L2: the detector queues jobs in the same transaction as the episode.
+
+**`EDGEWISE_DATABASE_URL` is set by the operator only** — in the ignored `src\backend\.env` or in this
+PowerShell session — because it holds credentials. This runbook never writes, prints or inspects it.
+
+The two references below are typed in, never copied from this document. They must **exactly** match:
+`EDGEWISE_LLM_PRICE_REF` the seeded `llm_prices.price_ref` row recorded under D5 for this provider and
+model, and `EDGEWISE_LLM_TOKENIZER_REF` the approved upper-bound tokenizer reference. If they are
+already in `.env`, type the same values. A mismatch fails the preflight's price or tokenizer check.
+
+```powershell
+Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\backend
+$py = ".\.venv\Scripts\python.exe"
+$priceRef = Read-Host "EDGEWISE_LLM_PRICE_REF (exactly the seeded llm_prices.price_ref)"
+$tokenizerRef = Read-Host "EDGEWISE_LLM_TOKENIZER_REF (exactly the approved tokenizer reference)"
+$env:EDGEWISE_LLM_PRICE_REF = "$priceRef"
+$env:EDGEWISE_LLM_TOKENIZER_REF = "$tokenizerRef"
+& $py -m alembic current
+& $py -m app.explain.live_preflight
+& $py -m app.explain.live_preflight --status
+```
+
+Both commands are read-only. They report only safe fields — the database host, port and name, the
+migration revision, the configured reference **names**, PASS/FAIL, and figures — never a user,
+password, URL or key. The shape of a passing run (values elided here on purpose; yours come from your
+own seeded rows and `.env`):
+
+```text
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+0019_local_call_cap (head)
+database target: 127.0.0.1:5432/<your demo database> (credentials not shown)
+PASS  environment is development: development
+PASS  one explanation job at a time: EDGEWISE_LLM_MAX_CONCURRENCY=1
+PASS  detector threshold is the approved policy's: 0.01 in live-policy-v2.json
+PASS  freshness reference unchanged: 70 s
+PASS  tokenizer reference set: <your approved tokenizer reference>
+PASS  payload store configured: EDGEWISE_BLOB_URI
+PASS  provider key configured: value never shown
+PASS  a recorded, non-placeholder price: <your seeded price_ref>
+PASS  ledger system configured by the operator: cap … cents, … calls/day
+PASS  ledger account:system configured by the operator: cap … cents, … calls/day
+PASS  the system analyst exists: 1 row(s)
+```
+
+The revision must read `(head)` at `0019_local_call_cap` or later; anything earlier, run
+`& $py -m alembic upgrade head` first. **Any FAIL: stop.**
+
+**L1 — Connectivity (public venue calls).**
+
+```powershell
+$stamp = Get-Date -Format "yyyyMMddTHHmmss"
+& $py -m app.workers.connectivity_diagnostic --execute --report "C:\Users\HP\Desktop\sc3040\wave4-live-connectivity-$stamp.json"
+```
+
+**L2 — One bounded 5-minute session with queueing on (public venue calls).**
+
+```powershell
+$env:EDGEWISE_DETECT_QUEUE_EXPLANATIONS = "1"
+& $py -m app.workers.ingest --wave2-live-session --execute --policy ..\..\config\wave4\live-policy-v2.json --mapping ..\..\config\wave2\fomc-2026-10-mapping-v1.json --minutes 5 --report "C:\Users\HP\Desktop\sc3040\wave4-live-session-$stamp.json"
+Remove-Item Env:EDGEWISE_DETECT_QUEUE_EXPLANATIONS
+```
+
+**L3 — Capture → detector → episode → job (offline).** Compare `live_jobs.queued` with L0's status:
+one new queued job per **new** live episode revision. **If none was added, nothing qualified at 0.01:
+skip L4 and go to L5.**
+
+```powershell
+& $py -m app.explain.live_preflight --status
+```
+
+**L4 — Exactly one worker, at most two Groq calls.** Stop it with Ctrl+C once it logs `explain.pass`.
+
+```powershell
+$env:EDGEWISE_EXPLAIN_MODE = "live"
+$env:EDGEWISE_LLM_ENABLED = "true"
+$env:EDGEWISE_LLM_MAX_CONCURRENCY = "1"
+$env:EDGEWISE_EXPLAIN_MAX_CALLS = "2"
+& $py -m app.workers.explain
+Remove-Item Env:EDGEWISE_EXPLAIN_MODE
+Remove-Item Env:EDGEWISE_LLM_ENABLED
+Remove-Item Env:EDGEWISE_LLM_MAX_CONCURRENCY
+Remove-Item Env:EDGEWISE_EXPLAIN_MAX_CALLS
+& $py -m app.explain.live_preflight --status
+```
+
+Expected: `live_provider_attempts` up by **at most 2**; each job `done`, `failed`, or `deferred`
+(`budget_exhausted` / `daily_call_limit`, or `local_call_cap` when the cap stopped a retry with no
+charge) — a budget stop is never `unresolved`; jobs left `queued` once the cap is spent are correct,
+not a fault. A timeout after hand-off is charged its full reservation: it may have run. Then open the report of a discrepancy in an explained
+episode: the classification (`stale_pricing`, `liquidity_driven` or `unresolved`), `(experimental)`,
+the first-party note and the cited quote-age and order-book items.
+
+**L5 — Labelled replay fallback, only if nothing qualified live (offline).**
+
+```powershell
+& $py -m pytest tests/integration/wave4/test_integration_exit.py -q
+```
+
+Then the fixture dashboard (started without `VITE_DEMO_DATA`), whose **"Demonstration data"** banner
+is shown. Say explicitly: *no live discrepancy qualified at the approved 0.01 threshold; this is
+replay/fixture data, not a live result.*
+
+**After.** Clear the session references, then record the session id, the call count, job outcomes and
+ledger totals from `--status` in a dated evidence note — figures only, as `WAVE-04-G5A-EVIDENCE.md` did.
+
+```powershell
+Remove-Item Env:EDGEWISE_LLM_PRICE_REF
+Remove-Item Env:EDGEWISE_LLM_TOKENIZER_REF
+```
+
+## Dry runs
+
+| Date | Machine | From a clean clone | Outcome |
+| --- | --- | --- | --- |
+| — | **not yet performed** | — | **OUTSTANDING** — the offline steps pass in the suite; the live runbook awaits approval |

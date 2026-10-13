@@ -79,6 +79,11 @@ const CATEGORY: Record<ExplanationAttribution["classification"], string> = {
   unresolved: "Unresolved — the evidence does not support a cause",
 };
 
+// Revision 2.13: MR-D's only evidence source. Its liquidity items are observed facts, not a cause.
+export const FIRST_PARTY_SOURCE = "edgewise-first-party-market-data";
+export const FIRST_PARTY_NOTE =
+  "First-party market data only: quote ages and order-book facts are context, not proof of a cause.";
+
 /** B19: the committed result. The evidence list is the persisted citations, in cited order. */
 function Explanation({ a }: { a: ExplanationAttribution }) {
   return (
@@ -89,6 +94,11 @@ function Explanation({ a }: { a: ExplanationAttribution }) {
         {a.confidence !== null && ` · confidence ${(a.confidence * 100).toFixed(0)}% (experimental)`}
       </p>
       <p>{a.narrative}</p>
+      {a.evidence.length > 0 && a.evidence.every((e) => e.source_id === FIRST_PARTY_SOURCE) && (
+        <p className="muted" data-testid="first-party-note">
+          {FIRST_PARTY_NOTE}
+        </p>
+      )}
       {a.evidence.length > 0 && (
         <ol aria-label="Evidence">
           {a.evidence.map((e) => (

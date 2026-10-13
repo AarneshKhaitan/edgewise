@@ -5,6 +5,7 @@ import explained from "@fixtures/discrepancy.explained.json";
 import unresolved from "@fixtures/discrepancy.explained-unresolved.json";
 import deferred from "@fixtures/discrepancy.explanation-deferred.json";
 import { fail, mockApi, ok, renderAt } from "../test/harness";
+import { FIRST_PARTY_NOTE, FIRST_PARTY_SOURCE } from "./ReportView";
 
 const at = (id: string) => `/api/discrepancies/${id}`;
 
@@ -70,6 +71,36 @@ describe("report (UC2)", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Explanation" })).toBeNull();
     expect(screen.queryByTestId("classification")).toBeNull();
+  });
+
+  it.each([
+    ["queued", /Explanation queued/],
+    ["running", /Explanation in progress/],
+    ["failed", /Explanation failed — no result was recorded/],
+  ] as const)("renders %s as its own operational state, never a result (D-2)", async (state, copy) => {
+    mockApi({ [at("d-1006")]: ok({ ...detail, explanation_state: state }) });
+    renderAt("/d/d-1006");
+    expect(await screen.findByText(copy)).toBeInTheDocument();
+    expect(screen.queryByTestId("classification")).toBeNull();
+  });
+
+  it("labels first-party market evidence as context, not proof (revision 2.13)", async () => {
+    const attribution = {
+      ...explained.attribution,
+      classification: "liquidity_driven",
+      evidence: explained.attribution.evidence.map((e) => ({ ...e, source_id: FIRST_PARTY_SOURCE })),
+    };
+    mockApi({ [at("d-2001")]: ok({ ...explained, attribution }) });
+    renderAt("/d/d-2001");
+    expect(await screen.findByTestId("first-party-note")).toHaveTextContent(FIRST_PARTY_NOTE);
+    expect(screen.getByTestId("classification")).toHaveTextContent("(experimental)");
+  });
+
+  it("does not label news or mixed evidence as first-party", async () => {
+    mockApi({ [at("d-2001")]: ok(explained) });
+    renderAt("/d/d-2001");
+    await screen.findByTestId("classification");
+    expect(screen.queryByTestId("first-party-note")).toBeNull();
   });
 
   it("renders not found as a state with a way back", async () => {

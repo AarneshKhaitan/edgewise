@@ -144,8 +144,116 @@ JOBS = MachineDriver(
     violation_refused=TRANSITION_REFUSED,
 )
 
+_EVALUATION: dict[str, tuple[int, int, list[int]]] = {}
+
+
+def _evaluation(conn: psycopg.Connection) -> tuple[int, int, list[int]]:
+    """(privileged analyst, frozen dataset, discrepancies), built once per database: real
+    detector output is slow to make, and every run and dataset row may share it."""
+    from tests.support import evaluation as ev
+    from tests.support import explain as x
+
+    name = conn.info.dbname
+    if name not in _EVALUATION:
+        url = conn.info.dsn
+        if "password" not in url and conn.info.password:
+            url += f" password={conn.info.password}"
+        ids = ev.discrepancies(url)
+        analyst = x.human(conn, privileged=True)
+        _EVALUATION[name] = (analyst, ev.dataset(conn, analyst, [ev.case(i) for i in ids]), ids)
+    return _EVALUATION[name]
+
+
+RUN_TERMINAL = ("completed", "partial", "failed", "aborted")
+
+
+def _advance_run(conn: psycopg.Connection, run: int, to_state: str) -> None:
+    """Set the state with every CHECK-bound column consistent, so only the lifecycle can refuse."""
+    conn.execute(
+        "UPDATE backtest_runs SET state = %(s)s, "
+        "settled_at = CASE WHEN %(s)s = ANY(%(t)s) THEN now() END, "
+        "failure_reason = CASE WHEN %(s)s IN ('failed', 'aborted') THEN 'driver' END "
+        "WHERE id = %(r)s",
+        {"s": to_state, "t": list(RUN_TERMINAL), "r": run},
+    )
+
+
+def _new_run(conn: psycopg.Connection, state: str) -> int:
+    """A run created through create_backtest_run (final manifest), then moved along the matrix."""
+    from tests.support import evaluation as ev
+
+    analyst, dataset, _ = _evaluation(conn)
+    run = ev.run(conn, analyst, dataset)
+    if state == "aborted":
+        _advance_run(conn, run, "aborted")
+    elif state != "queued":
+        _advance_run(conn, run, "running")
+        if state != "running":
+            _advance_run(conn, run, state)
+    return run
+
+
+def _violate_final_manifest(conn: psycopg.Connection) -> None:
+    """A queued run whose manifest is still open, moved to running."""
+    analyst, dataset, _ = _evaluation(conn)
+    run = conn.execute(
+        "INSERT INTO backtest_runs (requested_by, dataset_id, state, requested_at, cutoff_at, "
+        "detector_method, threshold_ref, metric_method) "
+        "VALUES (%s, %s, 'queued', now(), now(), 'd', 't', 'm') RETURNING id",
+        (analyst, dataset),
+    ).fetchone()[0]
+    conn.execute("INSERT INTO run_input_manifests (run_id) VALUES (%s)", (run,))
+    _advance_run(conn, run, "running")
+
+
+RUNS = MachineDriver(
+    new=_new_run,
+    advance=_advance_run,
+    touch_column="note",
+    refused=TRANSITION_REFUSED,
+    violators={"running_requires_a_final_manifest": _violate_final_manifest},
+    violation_refused=TRANSITION_REFUSED,
+)
+
+
+def _advance_dataset(conn: psycopg.Connection, dataset: int, to_state: str) -> None:
+    conn.execute(
+        "UPDATE eval_datasets SET state = %(s)s, "
+        "frozen_at = CASE WHEN %(s)s = 'frozen' THEN now() END, "
+        "manifest_sha256 = CASE WHEN %(s)s = 'frozen' THEN sha256('driver'::bytea) END "
+        "WHERE id = %(d)s",
+        {"s": to_state, "d": dataset},
+    )
+
+
+def _new_dataset(conn: psycopg.Connection, state: str) -> int:
+    from tests.support import evaluation as ev
+
+    analyst, _, ids = _evaluation(conn)
+    return ev.dataset(conn, analyst, [ev.case(ids[0])], freeze=state == "frozen")
+
+
+def _violate_frozen_digest(conn: psycopg.Connection) -> None:
+    """A draft frozen with no manifest digest."""
+    dataset = _new_dataset(conn, "draft")
+    conn.execute(
+        "UPDATE eval_datasets SET state = 'frozen', frozen_at = now() WHERE id = %s", (dataset,)
+    )
+
+
+DATASETS = MachineDriver(
+    new=_new_dataset,
+    advance=_advance_dataset,
+    touch_column="case_method",
+    refused=TRANSITION_REFUSED,
+    violators={"frozen_requires_its_digest": _violate_frozen_digest},
+    violation_refused=(psycopg.errors.CheckViolation,),
+)
+
 DRIVERS: dict[tuple[str, str], MachineDriver] = {
     ("collection_sessions", "state"): SESSIONS,
     ("episodes", "state"): EPISODES,
     ("explanation_jobs", "state"): JOBS,
+    ("backtest_runs", "state"): RUNS,
+    ("eval_datasets", "state"): DATASETS,
 }

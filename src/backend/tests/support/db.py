@@ -54,7 +54,14 @@ def create_disposable(configured: str) -> tuple[str, str]:
     name = f"{DISPOSABLE_PREFIX}{uuid.uuid4().hex[:12]}"
     with psycopg.connect(admin_url(configured), connect_timeout=5, autocommit=True) as conn:
         conn.execute(f'CREATE DATABASE "{name}"')
+        _unsynchronised(conn, name)
     return name, with_database(configured, name)
+
+
+def _unsynchronised(conn: psycopg.Connection, name: str) -> None:
+    """A disposable database's commits need not wait for the WAL flush. Per database, so the
+    server's own durability -- and every non-test database on it -- is unchanged."""
+    conn.execute(f'ALTER DATABASE "{name}" SET synchronous_commit = off')
 
 
 def clone_disposable(configured: str, template: str) -> tuple[str, str]:
@@ -62,7 +69,11 @@ def clone_disposable(configured: str, template: str) -> tuple[str, str]:
     assert_disposable(with_database(configured, template))
     name = f"{DISPOSABLE_PREFIX}{uuid.uuid4().hex[:12]}"
     with psycopg.connect(admin_url(configured), connect_timeout=5, autocommit=True) as conn:
-        conn.execute(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
+        # FILE_COPY: PostgreSQL 15+ defaults to WAL_LOG, which writes the whole copy through
+        # the WAL. A disposable clone needs no crash-safe copy, and the WAL and page-cache churn
+        # of ~100 clones per run is what grew the Docker VM's memory during the suite.
+        conn.execute(f'CREATE DATABASE "{name}" TEMPLATE "{template}" STRATEGY = FILE_COPY')
+        _unsynchronised(conn, name)
     return name, with_database(configured, name)
 
 

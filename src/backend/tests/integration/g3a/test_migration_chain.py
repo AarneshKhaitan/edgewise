@@ -26,6 +26,7 @@ CHAIN = [
     "0016_feed_health",
     "0017_explanation_layer",
     "0018_evaluation_layer",
+    "0019_local_call_cap",
 ]
 APP_TABLES = {
     "collection_sessions",

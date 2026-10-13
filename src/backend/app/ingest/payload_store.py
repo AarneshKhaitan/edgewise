@@ -178,6 +178,76 @@ def _is_operator(conn: psycopg.Connection) -> bool:
     ).fetchone()[0]
 
 
+# Every column that references a blob (record §8.2, A-43). A meta-test reconciles this against the
+# catalog in both directions, so a new `*payload_ref` column fails the build until it is registered
+# here and a removed one fails too. The sweep and the restore drill both read this one list.
+PAYLOAD_REF_SOURCES: tuple[tuple[str, str], ...] = (
+    ("poll_responses", "payload_ref"),
+    ("poll_attempt_results", "response_payload_ref"),  # the Wave 2 defect: never swept-protected
+    ("evidence_items", "payload_ref"),
+    ("explanation_request_packets", "payload_ref"),
+    ("llm_response_artifacts", "payload_ref"),
+)
+
+# Anything that could be between `put()` and its referencing commit (A-44, path 193; revision 2.13
+# row 6). Poll attempts count only in a session that is not sealed or failed: a sealed session's
+# no_result_at_seal attempts are permanent and must not block the sweep forever. A current lease
+# counts while its run is running; terminalize_run supersedes it first, so a terminal run has none.
+LIVENESS_CHECKS: tuple[tuple[str, str], ...] = (
+    (
+        "a capture session is active, closing or draining",
+        "SELECT count(*) FROM collection_sessions WHERE state IN ('active', 'closing', 'draining')",
+    ),
+    (
+        "an explanation job is running",
+        "SELECT count(*) FROM explanation_jobs WHERE state = 'running'",
+    ),
+    (
+        "an attempt has no result",
+        (
+            "SELECT (SELECT count(*) FROM explanation_attempts a WHERE NOT EXISTS ("
+            "SELECT 1 FROM explanation_attempt_results r "
+            "WHERE r.job_id = a.job_id AND r.attempt_no = a.attempt_no)) "
+            "+ (SELECT count(*) FROM poll_attempts a JOIN collection_sessions s ON s.id = a.session_id "
+            "WHERE s.state NOT IN ('sealed', 'failed') AND NOT EXISTS ("
+            "SELECT 1 FROM poll_attempt_results r WHERE r.attempt_id = a.id))"
+        ),
+    ),
+    (
+        "a budget reservation has no settlement",
+        (
+            "SELECT count(*) FROM budget_reservations b WHERE NOT EXISTS ("
+            "SELECT 1 FROM budget_reservation_settlements s WHERE s.reservation_id = b.id)"
+        ),
+    ),
+    (
+        "a running backtest holds a current lease",
+        (
+            "SELECT count(*) FROM run_leases l JOIN backtest_runs r ON r.id = l.run_id "
+            "WHERE l.superseded_at IS NULL AND r.state = 'running'"
+        ),
+    ),
+)
+
+
+def _union(sources=PAYLOAD_REF_SOURCES) -> str:
+    return " UNION ALL ".join(
+        f"SELECT {column} AS ref, '{table}.{column}' AS source FROM {table} "
+        f"WHERE {column} IS NOT NULL"
+        for table, column in sources
+    )
+
+
+def live_writers(conn: psycopg.Connection) -> list[str]:
+    """Each liveness condition that currently holds, with its count."""
+    found = []
+    for name, sql in LIVENESS_CHECKS:
+        n = conn.execute(sql).fetchone()[0]
+        if n:
+            found.append(f"{name} ({n})")
+    return found
+
+
 def sweep_orphans(
     conn: psycopg.Connection,
     store: PayloadStore,
@@ -185,31 +255,26 @@ def sweep_orphans(
     min_age: timedelta,
     now: float | None = None,
 ) -> list[str]:
-    """Delete blobs no response references and that are at least `min_age` old.
+    """Delete blobs no registered column references and that are at least `min_age` old.
 
-    Privileged: refused for the application role. Refused while any session could still be
-    writing (active, closing or draining), because a blob written before its row commits is
-    briefly unreferenced and must not be swept. A referenced blob is never deleted, however old.
+    Privileged: refused for the application role (path 198). Refused while anything could still be
+    mid-write (path 193). A blob referenced from any of the five sources is never deleted, however
+    old (path 194).
+
+    `min_age` is what actually covers the window between `put()` and the commit that references the
+    blob: a worker that has written bytes and committed nothing is invisible to every liveness query.
+    It must exceed the longest such window — the slowest provider call plus settlement for an
+    explanation, a whole poll for capture — so operators pass hours, never seconds; a blob younger
+    than it is kept whether referenced or not (path 195).
     """
     if not _is_operator(conn):
         raise SweepRefused("the orphan sweep is a privileged operator task")
-    live = conn.execute(
-        "SELECT count(*) FROM collection_sessions WHERE state IN ('active', 'closing', 'draining')"
-    ).fetchone()[0]
+    live = live_writers(conn)
     if live:
         raise SweepRefused(
-            f"{live} session(s) could still be writing; sweep only a quiescent store"
+            "something could still be writing; sweep only a quiescent store: " + "; ".join(live)
         )
-
-    referenced = {
-        r[0]
-        for r in conn.execute(
-            "SELECT payload_ref FROM poll_responses "
-            "UNION ALL SELECT payload_ref FROM evidence_items "
-            "UNION ALL SELECT payload_ref FROM explanation_request_packets "
-            "UNION ALL SELECT payload_ref FROM llm_response_artifacts"
-        ).fetchall()
-    }
+    referenced = {r[0] for r in conn.execute(f"SELECT ref FROM ({_union()}) refs").fetchall()}
     cutoff = (time.time() if now is None else now) - min_age.total_seconds()
     deleted: list[str] = []
     for ref, path, mtime in list(store.iter_blobs()):
@@ -219,3 +284,34 @@ def sweep_orphans(
         path.unlink()
         deleted.append(ref)
     return deleted
+
+
+@dataclass(frozen=True)
+class ReferenceReport:
+    """The restore drill's result (A-46): per-source counts, and each failure by its own name."""
+
+    counts: dict[str, int]
+    missing: list[tuple[str, str]]  # (source, ref): referenced, but no object in the store
+    corrupt: list[tuple[str, str]]  # (source, ref): an object whose bytes do not hash to the ref
+
+    @property
+    def ok(self) -> bool:
+        return not self.missing and not self.corrupt
+
+
+def verify_references(conn: psycopg.Connection, store: PayloadStore) -> ReferenceReport:
+    """Re-read and re-hash every referenced artifact across all five sources."""
+    counts = {f"{table}.{column}": 0 for table, column in PAYLOAD_REF_SOURCES}
+    missing: list[tuple[str, str]] = []
+    corrupt: list[tuple[str, str]] = []
+    for ref, source in conn.execute(
+        f"SELECT ref, source FROM ({_union()}) refs ORDER BY source, ref"
+    ):
+        counts[source] += 1
+        try:
+            store.read(ref)
+        except PayloadMissing:
+            missing.append((source, ref))
+        except PayloadCorrupt:
+            corrupt.append((source, ref))
+    return ReferenceReport(counts, missing, corrupt)

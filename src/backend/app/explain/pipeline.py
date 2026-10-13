@@ -27,6 +27,7 @@ import psycopg
 from app.explain import canonical
 from app.explain.client import ExplanationClient, ProviderResponse
 from app.explain.evidence import EvidenceSource, record_snapshot
+from app.explain.first_party import FIRST_PARTY_SOURCES
 from app.explain.schema import SCHEMA_REF
 from app.explain.validator import Attribution, Rejected, Usage, parse_envelope, validate
 from app.ingest.payload_store import PayloadStore
@@ -203,27 +204,32 @@ class ExplanationPipeline:
                     (job, snapshot, blob.digest, self._cap),
                 )
 
-    def _bound(self, job: int) -> tuple[bytes, dict[int, datetime], datetime]:
+    def _bound(self, job: int) -> tuple[bytes, dict[int, datetime], datetime, bool]:
         payload_ref, snapshot, cutoff = self.conn.execute(
             "SELECT p.payload_ref, b.evidence_snapshot_id, b.cutoff_at FROM explanation_job_evidence b "
             "JOIN explanation_request_packets p ON p.packet_sha256 = b.packet_sha256 "
             "WHERE b.job_id = %s",
             (job,),
         ).fetchone()
-        members = dict(
-            self.conn.execute(
-                "SELECT evidence_item_id, available_at FROM evidence_snapshot_items "
-                "WHERE snapshot_id = %s",
-                (snapshot,),
-            ).fetchall()
-        )
-        return self.store.read(payload_ref), members, cutoff
+        rows = self.conn.execute(
+            "SELECT s.evidence_item_id, s.available_at, i.source_id FROM evidence_snapshot_items s "
+            "JOIN evidence_items i ON i.id = s.evidence_item_id WHERE s.snapshot_id = %s",
+            (snapshot,),
+        ).fetchall()
+        members = {item: available for item, available, _ in rows}
+        first_party_only = all(source in FIRST_PARTY_SOURCES for _, _, source in rows)
+        return self.store.read(payload_ref), members, cutoff, first_party_only
 
     # --- steps 2–4: reserve, call, settle --------------------------------------------------------------
 
     def _attempt(self, job: int, retries: int) -> bool:
         """One attempt. True when the job is terminal afterwards, False when it was requeued."""
-        packet, members, cutoff = self._bound(job)
+        packet, members, cutoff, first_party_only = self._bound(job)
+        if not getattr(self.client, "has_capacity", lambda: True)():
+            # The process-level call cap is spent: nothing has been or will be sent, so nothing is
+            # reserved, settled or charged; the stop is a visible deferral, never a result.
+            self.defer(job, "local_call_cap")
+            return True
         c = self.config
         try:
             with self.conn.transaction():  # COMMITS before the call (A-24)
@@ -254,7 +260,7 @@ class ExplanationPipeline:
         blob = (
             self.store.put(response.body) if response.body is not None else None
         )  # before parsing
-        result = self._classify(response, members, cutoff)
+        result = self._classify(response, members, cutoff, first_party_only)
         with self.conn.transaction():
             if blob is not None:
                 self.conn.execute(
@@ -309,7 +315,11 @@ class ExplanationPipeline:
             return True
 
     def _classify(
-        self, response: ProviderResponse, members: dict[int, datetime], cutoff: datetime
+        self,
+        response: ProviderResponse,
+        members: dict[int, datetime],
+        cutoff: datetime,
+        first_party_only: bool = False,
     ) -> AttemptOutcome:
         if response.failure == "timeout":
             return AttemptOutcome("timeout", None, None, None)
@@ -322,7 +332,11 @@ class ExplanationPipeline:
         stop = _stop_reason(response.body)
         try:
             attribution = validate(
-                content, snapshot=members, cutoff=cutoff, min_citations=self.config.min_citations
+                content,
+                snapshot=members,
+                cutoff=cutoff,
+                min_citations=self.config.min_citations,
+                first_party_only=first_party_only,
             )
         except Rejected as exc:
             return AttemptOutcome(exc.outcome, usage, None, stop)
