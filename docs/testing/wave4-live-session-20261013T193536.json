@@ -27,6 +27,8 @@
   },
   "venues": {
     "kalshi": {
+      "attempts": 28,
+      "attempts_without_result": 0,
       "attempt_outcomes": {
         "ok": 28
       },
@@ -36,6 +38,8 @@
       "snapshots": 18
     },
     "polymarket": {
+      "attempts": 10,
+      "attempts_without_result": 0,
       "attempt_outcomes": {
         "ok": 10
       },
@@ -43,20 +47,6 @@
       "max_gap_between_responses_seconds": 30.808353,
       "health": "healthy",
       "snapshots": 30
-    },
-    "test-venue-prov-3ac879be14": {
-      "attempt_outcomes": {},
-      "responses": 0,
-      "max_gap_between_responses_seconds": null,
-      "health": "degraded",
-      "snapshots": 0
-    },
-    "test-venue-prov-7295ba8530": {
-      "attempt_outcomes": {},
-      "responses": 0,
-      "max_gap_between_responses_seconds": null,
-      "health": "degraded",
-      "snapshots": 0
     }
   },
   "derivation": {
@@ -143,5 +133,8 @@
   "notes": [
     "Raw provider bodies are retained only in the local content-addressed store, not in Git.",
     "Detector output is an experimental screening flag; no statistical validation is claimed."
+  ],
+  "corrections": [
+    "13 Oct 2026, offline from stored facts: policy.path now names the file the session read (matched by its recorded sha256); venues now lists only this session's venues."
   ]
 }

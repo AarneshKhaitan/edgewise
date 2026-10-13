@@ -4,6 +4,8 @@ Follows [`WAVE-04-LIVE-RUN-20261013.md`](WAVE-04-LIVE-RUN-20261013.md). Run with
 approval, on a personal network, against `127.0.0.1:5432/edgewise_g5a_dev` (`0019_local_call_cap`).
 No key, provider body, evidence text or model narrative is recorded here.
 
+**Corrected offline, 13 Oct 2026, from stored facts only (no new request).** Each session report's `policy.path` was hard-coded and its venue section listed every venue in the database. The report now records the file the session actually read (matched by its recorded SHA-256) and only the session's own venues, with attempt counts; `corrections` in each JSON says so. The demo session's report now names `config/wave4/demo-policy-0.01.json`, the experimental 0.01 policy it ran under.
+
 ## Under the approved policy: still nothing
 
 | Session | Policy | Responses (Kalshi / Polymarket) | Decisions | Discrepancies |

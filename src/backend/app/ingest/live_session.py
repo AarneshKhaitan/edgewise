@@ -44,6 +44,7 @@ from app.ingest.providers import KalshiAdapter, PolymarketAdapter
 MAX_SESSION_MINUTES = 5
 PARSER_VERSION = 1
 SCOPE_KEY = "wave2-live-fomc"
+REPO_ROOT = Path(__file__).resolve().parents[4]
 GATE_REFERENCES = {
     "G1": "docs/testing/G1-EVIDENCE-FOMC-2026-10.md",
     "B1": "docs/quality/DECISIONS.md#wave-2-live-decisions",
@@ -195,6 +196,70 @@ def run_detector(database_url: str, config: DetectorConfig) -> dict[str, Any]:
             return {"scope_id": last["scope_id"], "claimed": total, "last_seq": last["last_seq"]}
 
 
+def policy_provenance(path: Path, raw: bytes, policy: dict, *, root: Path = REPO_ROOT) -> dict:
+    """The report's record of the policy the session actually ran under: its repository-relative
+    path, the SHA-256 of the exact bytes read, and that file's threshold reference and values.
+    A policy outside the repository is not a versioned artefact and is refused."""
+    try:
+        relative = path.resolve().relative_to(root.resolve())
+    except ValueError:
+        raise ValueError("the policy must be a versioned file inside the repository") from None
+    return {
+        "path": relative.as_posix(),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "threshold_ref": policy["threshold_ref"],
+        "values": policy["values"],
+    }
+
+
+def session_venues(
+    conn: psycopg.Connection, *, session_id: int, derivation_id: int, deadline
+) -> dict[str, Any]:
+    """Every venue that took part in THIS session -- any attempt, answered or not -- and no other.
+    A participating venue whose attempts failed or never got a result is reported, honestly."""
+
+    def grouped(sql: str, *params) -> dict[str, Any]:
+        return {str(k): v for k, v in conn.execute(sql, params).fetchall()}
+
+    venues = {}
+    for venue_id, slug in conn.execute(
+        "SELECT v.id, v.slug FROM venues v WHERE EXISTS (SELECT 1 FROM poll_attempts a "
+        "WHERE a.session_id = %s AND a.venue_id = v.id) ORDER BY v.slug",
+        (session_id,),
+    ).fetchall():
+        received = [
+            r[0]
+            for r in conn.execute(
+                "SELECT received_at FROM poll_responses WHERE session_id=%s AND venue_id=%s ORDER BY received_at",
+                (session_id, venue_id),
+            ).fetchall()
+        ]
+        gaps = [(b - a).total_seconds() for a, b in pairwise(received)]
+        attempts, unanswered = conn.execute(
+            "SELECT count(*), count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM poll_attempt_results r "
+            "WHERE r.attempt_id = a.id)) FROM poll_attempts a WHERE a.session_id=%s AND a.venue_id=%s",
+            (session_id, venue_id),
+        ).fetchone()
+        venues[slug] = {
+            "attempts": attempts,
+            "attempts_without_result": unanswered,
+            "attempt_outcomes": grouped(
+                "SELECT r.outcome, count(*) FROM poll_attempts a JOIN poll_attempt_results r "
+                "ON r.attempt_id=a.id WHERE a.session_id=%s AND a.venue_id=%s GROUP BY 1",
+                session_id,
+                venue_id,
+            ),
+            "responses": len(received),
+            "max_gap_between_responses_seconds": max(gaps, default=None),
+            "health": "healthy" if received and max(gaps, default=0) <= deadline else "degraded",
+            "snapshots": conn.execute(
+                "SELECT count(*) FROM market_snapshots WHERE derivation_id=%s AND venue_id=%s",
+                (derivation_id, venue_id),
+            ).fetchone()[0],
+        }
+    return venues
+
+
 def summarise(
     database_url: str, *, session_id: int, derivation_id: int, scope_id: int, policy
 ) -> dict:
@@ -209,33 +274,9 @@ def summarise(
         def grouped(sql: str, *params) -> dict[str, Any]:
             return {str(k): v for k, v in conn.execute(sql, params).fetchall()}
 
-        venues = {}
-        for venue_id, slug in conn.execute("SELECT id, slug FROM venues ORDER BY slug").fetchall():
-            received = [
-                r[0]
-                for r in conn.execute(
-                    "SELECT received_at FROM poll_responses WHERE session_id=%s AND venue_id=%s ORDER BY received_at",
-                    (session_id, venue_id),
-                ).fetchall()
-            ]
-            gaps = [(b - a).total_seconds() for a, b in pairwise(received)]
-            venues[slug] = {
-                "attempt_outcomes": grouped(
-                    "SELECT r.outcome, count(*) FROM poll_attempts a JOIN poll_attempt_results r "
-                    "ON r.attempt_id=a.id WHERE a.session_id=%s AND a.venue_id=%s GROUP BY 1",
-                    session_id,
-                    venue_id,
-                ),
-                "responses": len(received),
-                "max_gap_between_responses_seconds": max(gaps, default=None),
-                "health": "healthy"
-                if received and max(gaps, default=0) <= deadline
-                else "degraded",
-                "snapshots": conn.execute(
-                    "SELECT count(*) FROM market_snapshots WHERE derivation_id=%s AND venue_id=%s",
-                    (derivation_id, venue_id),
-                ).fetchone()[0],
-            }
+        venues = session_venues(
+            conn, session_id=session_id, derivation_id=derivation_id, deadline=deadline
+        )
         report = {
             "session": {
                 "id": session_id,
@@ -393,6 +434,10 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("live session needs development, a database URL and a blob URI")
     policy_raw = args.policy.read_bytes()
     policy = json.loads(policy_raw)
+    try:
+        provenance = policy_provenance(args.policy, policy_raw, policy)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from None  # refused before any session or public call
     mapping = load_controlled_mapping(args.mapping)
     if policy["provenance"]["mapping_canonical_sha256"] != canonical_sha256(mapping.document):
         raise SystemExit("policy was derived for a different mapping artefact")
@@ -424,12 +469,7 @@ def main(argv: list[str] | None = None) -> int:
         "report_type": "Wave 2 bounded real session (development)",
         "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "screening_label": "experimental",
-        "policy": {
-            "path": "config/wave2/live-policy-v1.json",
-            "sha256": hashlib.sha256(policy_raw).hexdigest(),
-            "threshold_ref": policy["threshold_ref"],
-            "values": policy["values"],
-        },
+        "policy": provenance,
         "mapping_version": mapping.mapping_version,
         "minutes": args.minutes,
         **summarise(

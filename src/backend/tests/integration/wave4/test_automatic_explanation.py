@@ -484,3 +484,31 @@ def test_the_pacer_reports_its_capacity():
     assert paced.has_capacity()
     paced.complete(b"x")
     assert not paced.has_capacity()
+
+
+def test_a_spent_cap_defers_the_job_in_progress_and_leaves_an_unstarted_job_queued(world):
+    """Both outcomes of a spent cap in one drain (revision 2.13, row 8): the job in progress is
+    deferred `local_call_cap` with nothing further reserved or charged; the next queued job is
+    never started and stays queued for a future approved run."""
+    conn, store, settings = world
+    _detect(settings.database_url, refs=live_job_refs(settings), scope="cap-first")
+    _detect(settings.database_url, refs=live_job_refs(settings), scope="cap-second")
+    first, second = queued_live_jobs(conn)  # oldest first
+    fake = FakeClient([BUSY, BUSY])  # the first job's two attempts reach the provider and fail
+    cap = _WatchedCap(fake, max_calls=2, url=settings.database_url)
+    assert run_pass(conn, store, cap, settings) == {first: "deferred", second: "queued"}
+    assert len(fake.calls) == 2  # no third request, for either job
+    assert conn.execute(
+        "SELECT state, defer_reason FROM explanation_jobs WHERE id = %s", (first,)
+    ).fetchone() == ("deferred", "local_call_cap")
+    assert _money(conn, first)[:2] == (2, 2)  # two handed-off attempts, nothing for the stop
+    assert conn.execute(
+        "SELECT state, defer_reason, retry_count FROM explanation_jobs WHERE id = %s", (second,)
+    ).fetchone() == ("queued", None, 0)
+    untouched = {
+        table: x.count(conn, table, "job_id = %s", (second,))
+        for table in ("explanation_attempts", "budget_reservations", "explanation_job_evidence")
+    }
+    assert untouched == dict.fromkeys(untouched, 0)  # never bound, reserved or attempted
+    assert _ledgers(settings.database_url) == cap.at_block  # the cap stop moved no money
+    assert queued_live_jobs(conn) == [second]  # a later approved run will find it

@@ -11,6 +11,8 @@ the local content-addressed store, outside Git.
 made. The labelled replay fallback was used. Wave 4's live explanation path is therefore NOT proven
 by this run** (revision 2.13, decision 2).
 
+**Corrected offline, 13 Oct 2026, from stored facts only (no new request).** The session report's `policy.path` was hard-coded and its venue section listed every venue in the database. The report now records the file the session actually read (matched by its recorded SHA-256) and only the session's own venues, with attempt counts; `corrections` in each JSON says so.
+
 | Step | Command | Exit | Result |
 | --- | --- | --- | --- |
 | L0 | `live_preflight` (+ `--status`), `alembic current` | 0 | 11/11 PASS; `0019_local_call_cap (head)` |
@@ -33,7 +35,7 @@ Derivation: 38 responses derived; 48 markets derived, 10 with an incomplete outc
 quotes. Detector: 48 inputs claimed, processing contiguous to seq 48 — **31 `insufficient_coverage`**
 (28 with fewer than two venue observations inside the 70 s freshness / 15 s alignment policy, 3 with
 fewer than two venue observations at all) and **17 `no_discrepancy`**. **0 discrepancies, 0 episodes,
-0 explanation jobs.** Two leftover development fixture venues in this database recorded no responses.
+0 explanation jobs.**
 
 ## Provider calls and money
 

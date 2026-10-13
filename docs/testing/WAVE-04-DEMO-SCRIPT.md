@@ -63,10 +63,11 @@ Fixed for this run, by the owner's decision of 13 Oct 2026:
 - the detector threshold stays the versioned **0.05** of `config/wave2/live-policy-v1.json`; it is
   **never lowered** to manufacture a discrepancy;
 - **exactly one** explanation worker, `EDGEWISE_LLM_MAX_CONCURRENCY = 1`;
-- **`EDGEWISE_EXPLAIN_MAX_CALLS = 2`**. The cap is a hard ceiling on requests that reach Groq: once two
-  calls are spent the worker starts no further job, and a retry inside a job in flight is stopped
-  before any reservation and deferred as `local_call_cap` — nothing reserved, settled or charged —
-  so no automatic retry can make a third Groq request;
+- **`EDGEWISE_EXPLAIN_MAX_CALLS = 2`**. The cap is a hard ceiling on requests that reach Groq. Once two
+  calls are spent: a job **already in progress** is stopped before its next call and deferred as
+  `local_call_cap` — no further attempt, reservation, settlement or charge; a **different queued job
+  never started** stays `queued`, untouched, for a future approved worker run. So
+  no automatic retry can make a third Groq request;
 - **first-party market-data evidence only**; no news, web or tool call exists;
 - evidence written up as **figures only** — no response body, evidence text, key or payload.
 

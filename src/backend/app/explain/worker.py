@@ -6,6 +6,11 @@ set a hard per-process call cap. With the model path disabled it sends nothing a
 job queued, so enabling it later recovers them. Each pass reclaims expired reservations, then
 drains the queued live jobs, oldest first; a budget or daily-limit stop defers a job, never
 resolves it. Evidence is first-party market data only.
+
+The call cap (EDGEWISE_EXPLAIN_MAX_CALLS) has exactly two outcomes once spent (revision 2.13, row 8):
+a job already in progress is stopped before its next provider call and deferred `local_call_cap`,
+with no further attempt, reservation, settlement or charge; a different queued job that was never
+started stays `queued`, untouched, for a future approved worker run.
 """
 
 from __future__ import annotations
@@ -101,7 +106,7 @@ def run_pass(
 
     def run(job: int) -> str:
         if client.calls >= client.max_calls:
-            return "queued"  # the cap is spent: leave it for an approved later run
+            return "queued"  # never started: stays queued for a future approved worker run
         return pipeline.run(job)
 
     return drain(conn, run)
