@@ -50,8 +50,9 @@ $env:EDGEWISE_EVALUATION_READER = "postgres"
 
 Window 2 — the controlled worker, which executes backtests started on screen. It runs with the model
 **on** under a hard call cap: each run of the 2-case dataset sends 2 requests to Groq, so a cap of 4
-allows the live run plus one retry and nothing more. The worker paces requests 65 s apart, so a run takes
-about 80 s. The administrator's ledger allows 10 calls a day within its cent cap. If the network or the
+allows the live run plus one retry and nothing more. `EDGEWISE_EXPLAIN_PACE_SECONDS = 15` shortens the
+gap between requests from the default 65 s (the worker refuses anything under 10 s), so a run takes
+about 25 s. The administrator's ledger allows 10 calls a day within its cent cap. If the network or the
 budget is not available, start it with `EDGEWISE_LLM_ENABLED = "false"` instead: a run then completes
 with every case deferred and the run page says so.
 
@@ -61,6 +62,7 @@ $env:EDGEWISE_EXPLAIN_MODE = "live"
 $env:EDGEWISE_LLM_ENABLED = "true"
 $env:EDGEWISE_LLM_MAX_CONCURRENCY = "1"
 $env:EDGEWISE_EXPLAIN_MAX_CALLS = "4"
+$env:EDGEWISE_EXPLAIN_PACE_SECONDS = "15"
 & .\.venv\Scripts\python.exe -m app.workers.explain
 ```
 
@@ -88,7 +90,7 @@ worker's capped calls for a backtest started on screen.
 | 4 | **Feed health** | Each venue's feed is judged against a 70 s freshness policy; outside a session there is no data, and that is said, not hidden | Both venues, last success, transition history |
 | 5 | **Sessions** → the latest | Capture happens only inside planned, bounded sessions; every request is accounted for | Sealed sessions with attempted / recorded / stored counts; a venue timeout is counted, not hidden |
 | 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | The frozen *FOMC hike holdout* (2 cases, one per episode) and its manifest digest. To show the form, create a draft and leave it unfrozen |
-| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker, which binds evidence and asks the model case by case under the call cap | Choose *FOMC hike holdout* from the dropdown and start: the run page shows Queued → Running → Completed in about 80 s (talk through the pinned inputs meanwhile). Each case then shows the model's explanation with its cited evidence; the reference label is never shown |
+| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker, which binds evidence and asks the model case by case under the call cap | Choose *FOMC hike holdout* from the dropdown and start: the run page shows Queued → Running → Completed in about 25 s (talk through the pinned inputs meanwhile). Each case then shows the model's explanation with its cited evidence; the reference label is never shown |
 | 8 | **Analytics** | Each figure carries its numerator and denominator; a figure that cannot be computed says why instead of showing zero | The new run's figures (coverage and accuracy from its two explained cases); closing-line value *Unavailable* with its reason |
 | 9 | Close | Every write is one granted database procedure; the only spend is the worker's capped model calls; flags are experimental, uncalibrated, and never a trading recommendation | The footer and the rail note |
 

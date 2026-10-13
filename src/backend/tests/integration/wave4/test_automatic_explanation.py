@@ -27,7 +27,7 @@ from app.explain.first_party import (
     FirstPartyEvidenceSource,
     live_policy,
 )
-from app.explain.g5a import PacedClient
+from app.explain.g5a import DEFAULT_PACE_SECONDS, PacedClient
 from app.explain.orchestration import queued_live_jobs
 from app.explain.pipeline import ExplanationPipeline
 from app.explain.validator import Rejected, validate
@@ -35,6 +35,7 @@ from app.explain.worker import (
     WorkerRefused,
     check_startup,
     live_job_refs,
+    pace_seconds_from,
     pipeline_config,
     run_explain_worker,
     run_pass,
@@ -314,6 +315,19 @@ def test_the_worker_refuses_to_start_outside_its_process_local_limits(tmp_path, 
     settings = _settings("postgresql://u:p@db/x", base.pop("blob_uri"), **base)
     with pytest.raises(WorkerRefused, match=message):
         check_startup(settings, cap)
+
+
+@pytest.mark.parametrize(
+    ("raw", "pace"), [(None, DEFAULT_PACE_SECONDS), ("", DEFAULT_PACE_SECONDS), ("15", 15.0)]
+)
+def test_the_operator_may_shorten_the_pace_down_to_its_floor(raw, pace):
+    assert pace_seconds_from(raw) == pace
+
+
+@pytest.mark.parametrize("raw", ["9.9", "0", "-5", "fast", "nan"])
+def test_a_pace_below_the_floor_refuses_to_start(raw):
+    with pytest.raises(WorkerRefused, match="EDGEWISE_EXPLAIN_PACE_SECONDS"):
+        pace_seconds_from(raw)
 
 
 class _Log:

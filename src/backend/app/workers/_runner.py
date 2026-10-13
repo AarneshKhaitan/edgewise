@@ -117,13 +117,14 @@ async def _run(component: str) -> int:
     elif component == "explain" and mode == "live":
         if settings.environment != "development":
             raise RuntimeError("the explanation worker is restricted to development")
-        from app.explain.worker import run_explain_worker
+        from app.explain.worker import pace_seconds_from, run_explain_worker
 
         cap = os.environ.get("EDGEWISE_EXPLAIN_MAX_CALLS", "").strip()
         await asyncio.to_thread(
             run_explain_worker,
             settings,
             max_calls=int(cap) if cap.isdecimal() else None,
+            pace_seconds=pace_seconds_from(os.environ.get("EDGEWISE_EXPLAIN_PACE_SECONDS")),
             stop_requested=lambda: shutdown.requested,
             log=log,
         )

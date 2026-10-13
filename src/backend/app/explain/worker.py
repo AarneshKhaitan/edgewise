@@ -77,6 +77,23 @@ def check_startup(settings: Settings, max_calls: int | None) -> None:
         )
 
 
+MIN_PACE_SECONDS = 10.0  # below this two requests can land in one rate-limit minute window
+
+
+def pace_seconds_from(raw: str | None) -> float:
+    """EDGEWISE_EXPLAIN_PACE_SECONDS: the gap between provider calls. Unset keeps the G5a default;
+    a value below the floor or not a number refuses to start rather than risk a 429 burst."""
+    if raw is None or not raw.strip():
+        return DEFAULT_PACE_SECONDS
+    try:
+        pace = float(raw)
+    except ValueError:
+        pace = -1.0
+    if not pace >= MIN_PACE_SECONDS:
+        raise WorkerRefused(f"EDGEWISE_EXPLAIN_PACE_SECONDS must be at least {MIN_PACE_SECONDS:g}")
+    return pace
+
+
 def check_spend_preconditions(conn: psycopg.Connection, settings: Settings) -> None:
     """As G5a: a recorded, non-placeholder D5 price, and both ledgers already configured by the
     operator — the worker never creates a spend cap for itself."""
