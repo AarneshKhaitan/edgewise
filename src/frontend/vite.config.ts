@@ -49,5 +49,6 @@ export default defineConfig(({ mode }) => ({
     globals: true,
     setupFiles: ["./src/setupTests.ts"],
     maxWorkers: 2,
+    testTimeout: 15000, // above the 5 s findBy wait in setupTests, so a slow wait fails with its message
   },
 }));
