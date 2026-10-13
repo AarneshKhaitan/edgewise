@@ -10,6 +10,7 @@ import psycopg
 
 from app.detector.episodes import apply_episode_decision, take_detector_lock
 from app.detector.statistic import evaluate_batch, evaluate_live
+from app.explain.orchestration import LiveJobRefs, queue_live_job
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,19 @@ class DetectorConfig:
     # Versioned B2 policy (seconds). None keeps the pre-policy behaviour for existing scopes.
     freshness_seconds: Decimal | None = None
     alignment_seconds: Decimal | None = None
+    # Automatic explanation (revision 2.13): set only by the live detector. None queues nothing.
+    explain: LiveJobRefs | None = None
+
+
+def _queue_if_new(conn, episode_id: int, revision: int, seq: int, refs: LiveJobRefs) -> None:
+    """Queue a job only for a revision THIS input produced: never for an older episode."""
+    created = conn.execute(
+        "SELECT created_at FROM episode_revisions WHERE episode_id = %s AND revision = %s "
+        "AND created_seq = %s",
+        (episode_id, revision, seq),
+    ).fetchone()
+    if created is not None:
+        queue_live_job(conn, episode_id, revision, created[0], refs)
 
 
 POLICY_EXCLUDED_REASON = "fewer than two venue observations within the freshness/alignment policy"
@@ -203,6 +217,8 @@ def consume_batch(database_url: str, config: DetectorConfig, *, now=None) -> dic
             if decision == "qualifying":
                 statistic, outcome_id, event_id, compared = best
                 episode_id, revision = binding
+                if config.explain is not None and scope_is_live and config.run_id is None:
+                    _queue_if_new(conn, episode_id, revision, seq, config.explain)
                 cur = conn.execute(
                     "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,episode_revision) "
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,'experimental',%s,%s,%s,%s) RETURNING id",

@@ -1,0 +1,318 @@
+"""Automatic explanation: the live detector queues, one worker drains (record revision 2.13).
+
+Decisions 1, 3, 4 and 5: a job is queued in the transaction that produces a new live episode
+revision and never for an older one; the worker drains queued jobs serially, recovering any queued
+while it was down; evidence is first-party market data only, against the versioned 70 s freshness
+reference; `information_driven` is refused on first-party-only evidence; a budget stop defers; a
+disabled model path sends nothing and leaves jobs queued. Every provider is a FakeClient.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import timedelta
+from decimal import Decimal
+
+import psycopg
+import pytest
+
+from app.core.config import Settings
+from app.detector.worker import DetectorConfig, _queue_if_new, consume_batch
+from app.explain.budget import configure_budgets, record_price
+from app.explain.first_party import (
+    FIRST_PARTY_SOURCES,
+    LIQUIDITY_NOTE,
+    FirstPartyEvidenceSource,
+    live_policy,
+)
+from app.explain.g5a import PacedClient
+from app.explain.orchestration import queued_live_jobs
+from app.explain.pipeline import ExplanationPipeline
+from app.explain.validator import Rejected, validate
+from app.explain.worker import (
+    WorkerRefused,
+    check_startup,
+    live_job_refs,
+    pipeline_config,
+    run_explain_worker,
+    run_pass,
+)
+from app.ingest.payload_store import PayloadStore
+from tests.integration.g3a.test_0010_detector import _backlog_history
+from tests.support import evaluation as ev
+from tests.support import explain as x
+from tests.support.explain_fakes import FakeClient, attribution, completion, ok
+
+pytestmark = [
+    pytest.mark.requires_services,
+    pytest.mark.req("FR-16", "VAL-03", "VAL-05", "RES-01", level="foundation"),
+]
+
+
+def _settings(url: str, blob: str, **over) -> Settings:
+    return Settings(
+        _env_file=None,
+        environment="development",
+        database_url=url,
+        redis_url="redis://unused:6379/0",
+        blob_uri=blob,
+        llm_price_ref="groq-test-p1",
+        **over,
+    )
+
+
+@pytest.fixture
+def world(fresh_db, tmp_path):
+    settings = _settings(fresh_db, (tmp_path / "payloads").as_uri())
+    with psycopg.connect(fresh_db, autocommit=True) as conn:
+        configure_budgets(conn, cap_cents=1000, daily_calls=25)
+        record_price(
+            conn,
+            price_ref="groq-test-p1",
+            provider="groq",
+            model_id="openai/gpt-oss-120b",
+            input_cents_per_mtok=15,
+            output_cents_per_mtok=75,
+            source="placeholder rates from the acceptance record, not a quoted price",
+        )
+        yield conn, PayloadStore(tmp_path / "payloads"), settings
+
+
+def _detect(url: str, *, refs, scope: str, repeats: int = 2) -> int:
+    """A live scope whose same gap qualifies `repeats` times: one episode, one revision."""
+    quotes = []
+    for i in range(repeats):
+        at = ev.T_EARLY + timedelta(seconds=30 * i)
+        quotes += [(0, Decimal(".70"), None, at), (1, Decimal(".50"), None, at)]
+    derivation, _ = _backlog_history(url, quotes)
+    return consume_batch(url, DetectorConfig(scope, derivation, batch_size=20, explain=refs))[
+        "scope_id"
+    ]
+
+
+def _jobs(conn, scope: int) -> list[tuple]:
+    return conn.execute(
+        "SELECT j.episode_id, j.episode_revision, j.state, j.run_id, j.cutoff_at = r.created_at, "
+        "j.requested_by FROM explanation_jobs j JOIN episodes e ON e.id = j.episode_id "
+        "JOIN episode_revisions r ON r.episode_id = j.episode_id AND r.revision = j.episode_revision "
+        "WHERE e.scope_id = %s ORDER BY j.id",
+        (scope,),
+    ).fetchall()
+
+
+# --- the detector queues (decision 5) ----------------------------------------------------------------
+
+
+def test_the_live_detector_queues_one_job_per_new_episode_revision(world):
+    conn, _, settings = world
+    url = settings.database_url
+    scope = _detect(url, refs=live_job_refs(settings), scope="auto-live")
+    revisions = conn.execute(
+        "SELECT DISTINCT d.episode_id, d.episode_revision FROM discrepancies d WHERE d.scope_id = %s",
+        (scope,),
+    ).fetchall()
+    assert x.count(conn, "discrepancies", "scope_id = %s", (scope,)) >= 2  # qualified repeatedly
+    jobs = _jobs(conn, scope)
+    system = x.system_analyst(conn)
+    assert [(e, r) for e, r, *_ in jobs] == sorted(revisions)  # exactly one per revision
+    assert all(j[2:] == ("queued", None, True, system) for j in jobs)  # cutoff = the revision's
+    assert queued_live_jobs(conn) == [
+        r[0] for r in conn.execute("SELECT id FROM explanation_jobs ORDER BY id").fetchall()
+    ]
+
+
+def test_without_orchestration_the_detector_queues_nothing(world):
+    conn, _, settings = world
+    scope = _detect(settings.database_url, refs=None, scope="auto-off")
+    assert x.count(conn, "discrepancies", "scope_id = %s", (scope,)) >= 1
+    assert _jobs(conn, scope) == []
+
+
+def test_an_existing_revision_is_never_backfilled(world):
+    conn, _, settings = world
+    scope = _detect(settings.database_url, refs=None, scope="auto-old")
+    episode, revision, created_seq = conn.execute(
+        "SELECT r.episode_id, r.revision, r.created_seq FROM episode_revisions r "
+        "JOIN episodes e ON e.id = r.episode_id WHERE e.scope_id = %s",
+        (scope,),
+    ).fetchone()
+    with conn.transaction():  # a later input of the same revision: not the one that produced it
+        _queue_if_new(conn, episode, revision, created_seq + 1, live_job_refs(settings))
+    assert _jobs(conn, scope) == []
+    with conn.transaction():
+        _queue_if_new(conn, episode, revision, created_seq, live_job_refs(settings))
+        _queue_if_new(conn, episode, revision, created_seq, live_job_refs(settings))
+    assert len(_jobs(conn, scope)) == 1  # the one-job-per-live-revision key: idempotent
+
+
+# --- first-party evidence (decisions 3 and 4) -----------------------------------------------------------
+
+
+def test_first_party_evidence_is_deterministic_market_data_with_the_policy_reference(world):
+    conn, _, settings = world
+    scope = _detect(settings.database_url, refs=live_job_refs(settings), scope="auto-evidence")
+    episode, cutoff = conn.execute(
+        "SELECT j.episode_id, j.cutoff_at FROM explanation_jobs j JOIN episodes e "
+        "ON e.id = j.episode_id WHERE e.scope_id = %s",
+        (scope,),
+    ).fetchone()
+    source = FirstPartyEvidenceSource(conn)
+    items = source.candidates(episode_id=episode, cutoff=cutoff)
+    assert items == source.candidates(episode_id=episode, cutoff=cutoff)  # deterministic
+    assert {i.source_id for i in items} == FIRST_PARTY_SOURCES
+    assert all(i.available_at <= cutoff for i in items)
+    facts = [json.loads(i.body) for i in items]
+    ref, freshness = live_policy()
+    assert (ref, freshness) == ("wave2-live-policy-v1", Decimal(70))
+    ages = [f for f in facts if f["kind"] == "quote_age"]
+    books = [f for f in facts if f["kind"] == "liquidity_context"]
+    assert len(ages) == len(books) == 2  # one of each per compared venue
+    assert {f["policy_ref"] for f in ages} == {ref}
+    assert {f["freshness_seconds"] for f in ages} == {"70"}
+    assert all(f["beyond_freshness"] == (Decimal(f["age_seconds"]) > 70) for f in ages)
+    assert {f["note"] for f in books} == {LIQUIDITY_NOTE}  # context, never a cause
+    assert all(f["book_state"] in ("two_sided", "one_sided", "empty") for f in books)
+    assert source.candidates(episode_id=episode, cutoff=cutoff - timedelta(days=1)) == []
+
+
+def test_information_driven_is_refused_on_first_party_only_evidence():
+    snapshot = {1: ev.T_EARLY}
+    content = json.dumps(attribution([1], classification="information_driven"))
+    with pytest.raises(Rejected) as refused:
+        validate(content, snapshot=snapshot, cutoff=ev.T_LATE, first_party_only=True)
+    assert refused.value.outcome == "citation_invalid" and "news evidence" in refused.value.reason
+    # the contract keeps the category: with news-capable evidence it still validates
+    assert validate(content, snapshot=snapshot, cutoff=ev.T_LATE).classification == (
+        "information_driven"
+    )
+    for allowed in ("stale_pricing", "liquidity_driven"):
+        body = json.dumps(attribution([1], classification=allowed))
+        assert validate(body, snapshot=snapshot, cutoff=ev.T_LATE, first_party_only=True)
+
+
+def test_the_pipeline_refuses_information_driven_on_first_party_evidence(world):
+    conn, store, settings = world
+    scope = _detect(settings.database_url, refs=live_job_refs(settings), scope="auto-info")
+    (job,) = [
+        r[0]
+        for r in conn.execute(
+            "SELECT j.id FROM explanation_jobs j JOIN episodes e ON e.id = j.episode_id "
+            "WHERE e.scope_id = %s",
+            (scope,),
+        ).fetchall()
+    ]
+    client = FakeClient()
+    pipeline = ExplanationPipeline(
+        conn=conn,
+        payload_store=store,
+        evidence_source=FirstPartyEvidenceSource(conn),
+        client=client,
+        config=pipeline_config(settings),
+    )
+    pipeline.bind(job)
+    cited = [
+        r[0]
+        for r in conn.execute(
+            "SELECT s.evidence_item_id FROM explanation_job_evidence b JOIN evidence_snapshot_items s "
+            "ON s.snapshot_id = b.evidence_snapshot_id WHERE b.job_id = %s ORDER BY 1 LIMIT 1",
+            (job,),
+        ).fetchall()
+    ]
+    client.responses += [
+        ok(completion(attribution(cited, classification="information_driven")))
+    ] * 4
+    assert pipeline.run(job) == "failed"
+    outcomes = [
+        r[0]
+        for r in conn.execute(
+            "SELECT outcome FROM explanation_attempt_results WHERE job_id = %s ORDER BY attempt_no",
+            (job,),
+        ).fetchall()
+    ]
+    assert outcomes == ["citation_invalid"] * 4  # every retry re-sent the same bound packet
+    assert len(set(client.calls)) == 1
+    assert x.count(conn, "explanations", "job_id = %s", (job,)) == 0
+
+
+# --- the worker drains (decisions 1 and 5) ----------------------------------------------------------------
+
+
+def test_the_worker_drains_queued_jobs_serially_with_first_party_evidence(world):
+    conn, store, settings = world
+    scope = _detect(settings.database_url, refs=live_job_refs(settings), scope="auto-drain")
+    (job,) = queued_live_jobs(conn)
+    fake = FakeClient([ok(completion(attribution([], classification="unresolved")))])
+    states = run_pass(conn, store, PacedClient(fake, pace=0, max_calls=4), settings)
+    assert states == {job: "done"}
+    assert conn.execute(
+        "SELECT classification FROM explanations WHERE job_id = %s", (job,)
+    ).fetchone() == ("unresolved",)
+    sources = {
+        r[0]
+        for r in conn.execute(
+            "SELECT i.source_id FROM explanation_job_evidence b JOIN evidence_snapshot_items s "
+            "ON s.snapshot_id = b.evidence_snapshot_id JOIN evidence_items i ON i.id = s.evidence_item_id "
+            "WHERE b.job_id = %s",
+            (job,),
+        ).fetchall()
+    }
+    assert sources == FIRST_PARTY_SOURCES  # bound before inference, first-party only
+    assert len(fake.calls) == 1
+    assert run_pass(conn, store, PacedClient(fake, pace=0, max_calls=4), settings) == {}
+    assert _jobs(conn, scope)[0][2] == "done"
+
+
+def test_a_spent_call_cap_leaves_jobs_queued_for_a_later_approved_run(world):
+    conn, store, settings = world
+    _detect(settings.database_url, refs=live_job_refs(settings), scope="auto-cap")
+    (job,) = queued_live_jobs(conn)
+    fake = FakeClient()
+    assert run_pass(conn, store, PacedClient(fake, pace=0, max_calls=0), settings) == {
+        job: "queued"
+    }
+    assert fake.calls == [] and queued_live_jobs(conn) == [job]
+
+
+def test_a_budget_stop_defers_never_resolves(world):
+    conn, store, settings = world
+    conn.execute("UPDATE budget_ledger SET cap_cents = 0")
+    _detect(settings.database_url, refs=live_job_refs(settings), scope="auto-budget")
+    (job,) = queued_live_jobs(conn)
+    fake = FakeClient()
+    assert run_pass(conn, store, PacedClient(fake, pace=0, max_calls=4), settings) == {
+        job: "deferred"
+    }
+    assert conn.execute(
+        "SELECT defer_reason FROM explanation_jobs WHERE id = %s", (job,)
+    ).fetchone() == ("budget_exhausted",)
+    assert fake.calls == [] and x.count(conn, "explanations") == 0
+
+
+def test_with_the_model_disabled_the_worker_sends_nothing_and_jobs_stay_queued(world):
+    conn, _, settings = world
+    _detect(settings.database_url, refs=live_job_refs(settings), scope="auto-disabled")
+    queued = queued_live_jobs(conn)
+    fake = FakeClient()
+    run_explain_worker(settings, max_calls=4, stop_requested=lambda: True, log=_Log(), client=fake)
+    assert fake.calls == [] and queued_live_jobs(conn) == queued
+
+
+@pytest.mark.parametrize(
+    ("over", "cap", "message"),
+    [
+        ({"llm_max_concurrency": 2}, 4, "one job at a time"),
+        ({}, None, "EDGEWISE_EXPLAIN_MAX_CALLS"),
+        ({}, 0, "EDGEWISE_EXPLAIN_MAX_CALLS"),
+        ({"blob_uri": None}, 4, "EDGEWISE_BLOB_URI"),
+    ],
+)
+def test_the_worker_refuses_to_start_outside_its_process_local_limits(tmp_path, over, cap, message):
+    base = {"blob_uri": (tmp_path / "p").as_uri()} | over
+    settings = _settings("postgresql://u:p@db/x", base.pop("blob_uri"), **base)
+    with pytest.raises(WorkerRefused, match=message):
+        check_startup(settings, cap)
+
+
+class _Log:
+    def info(self, *_args, **_kw) -> None:
+        pass

@@ -3,7 +3,8 @@
 A schema guarantees shape; this module checks truth against the job's own state: every cited
 evidence id is in the bound snapshot, every cited item was available at or before the cutoff, the
 classification carries the evidence the configuration requires, and an unresolved answer carries
-no confidence. A failure names the attempt outcome it settles as.
+no confidence. `information_driven` needs news evidence: a snapshot holding only first-party market
+data cannot support it (revision 2.13, decision 4). A failure names the attempt outcome it settles as.
 """
 
 from __future__ import annotations
@@ -73,8 +74,10 @@ def validate(
     snapshot: dict[int, datetime],
     cutoff: datetime,
     min_citations: int = 1,
+    first_party_only: bool = False,
 ) -> Attribution:
-    """`snapshot` maps each evidence id bound to the job to its available_at."""
+    """`snapshot` maps each evidence id bound to the job to its available_at;
+    `first_party_only` is true when every bound item is first-party market data."""
     try:
         payload = json.loads(content) if isinstance(content, str) else None
     except ValueError as exc:
@@ -102,6 +105,11 @@ def validate(
         if snapshot[evidence_id] > cutoff:
             raise Rejected("citation_invalid", f"evidence {evidence_id} post-dates the cutoff")
 
+    if classification == "information_driven" and first_party_only:
+        raise Rejected(
+            "citation_invalid",
+            "information_driven needs news evidence; the snapshot holds only first-party market data",
+        )
     if classification == "unresolved":
         if raw_confidence is not None:
             raise Rejected("schema_violation", "unresolved carries no confidence")

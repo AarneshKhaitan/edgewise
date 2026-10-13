@@ -96,6 +96,7 @@ async def _run(component: str) -> int:
                 threshold=threshold,
                 threshold_ref=threshold_ref,
                 expected_derivation_mode="live",
+                explain=_explain_refs(settings),
             ),
         )
         log.info("worker.detector_batch_complete", **result)
@@ -112,12 +113,34 @@ async def _run(component: str) -> int:
             stop_requested=lambda: shutdown.requested,
         )
         log.info("worker.live_capture_session_finished")
+    elif component == "explain" and mode == "live":
+        if settings.environment != "development":
+            raise RuntimeError("the explanation worker is restricted to development")
+        from app.explain.worker import run_explain_worker
+
+        cap = os.environ.get("EDGEWISE_EXPLAIN_MAX_CALLS", "").strip()
+        await asyncio.to_thread(
+            run_explain_worker,
+            settings,
+            max_calls=int(cap) if cap.isdecimal() else None,
+            stop_requested=lambda: shutdown.requested,
+            log=log,
+        )
     elif mode != "disabled":
         raise RuntimeError(f"unsupported {component} worker mode {mode!r}; live mode is not wired")
     else:
         await shutdown.wait()
     log.info("worker.stop")
     return 0
+
+
+def _explain_refs(settings):
+    """The live detector queues explanation jobs only when the operator asks it to."""
+    if os.environ.get("EDGEWISE_DETECT_QUEUE_EXPLANATIONS", "").strip() != "1":
+        return None
+    from app.explain.worker import live_job_refs
+
+    return live_job_refs(settings)
 
 
 def run_worker(component: str) -> int:
