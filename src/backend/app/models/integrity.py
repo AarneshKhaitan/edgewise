@@ -1563,4 +1563,23 @@ STATE_MACHINES: dict[tuple[str, str], dict[str, StateRule]] = {
         "failed": StateRule(frozenset({"running"}), terminal=True),
         "deferred": StateRule(frozenset({"queued", "running"}), terminal=True),
     },
+    # Wave 4 MR-C (record §18.3, run_lifecycle): runs enter queued with their manifest; running and
+    # every terminal state but aborted need a final manifest; only a queued run may be aborted.
+    ("backtest_runs", "state"): {
+        "queued": StateRule(frozenset()),
+        "running": StateRule(
+            frozenset({"queued"}), entry_predicate="running_requires_a_final_manifest"
+        ),
+        "completed": StateRule(frozenset({"running"}), terminal=True),
+        "partial": StateRule(frozenset({"running"}), terminal=True),
+        "failed": StateRule(frozenset({"running"}), terminal=True),
+        "aborted": StateRule(frozenset({"queued"}), terminal=True),
+    },
+    # Wave 4 MR-C (record §18.2, eval_dataset_lifecycle): draft -> frozen, one-way, with its digest.
+    ("eval_datasets", "state"): {
+        "draft": StateRule(frozenset()),
+        "frozen": StateRule(
+            frozenset({"draft"}), terminal=True, entry_predicate="frozen_requires_its_digest"
+        ),
+    },
 }

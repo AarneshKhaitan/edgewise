@@ -242,11 +242,15 @@ DB_STATES = {
     },
     ("episodes", "state"): {"open", "closed"},
     ("explanation_jobs", "state"): {"queued", "running", "done", "failed", "deferred"},
+    ("backtest_runs", "state"): {"queued", "running", "completed", "partial", "failed", "aborted"},
+    ("eval_datasets", "state"): {"draft", "frozen"},
 }
 VIOLATORS = {
     "sealed_requires_every_ok_response": object(),
     "closed_requires_close_fields": object(),
     "done_requires_ok_result": object(),
+    "running_requires_a_final_manifest": object(),
+    "frozen_requires_its_digest": object(),
 }
 
 
@@ -315,10 +319,19 @@ def test_a_machine_registered_without_a_driver_is_reported():
     """E-13: the driver extension is observed to fail, not only to pass."""
     from tests.support.state_drivers import DRIVERS
 
-    machines = {**STATE_MACHINES, ("backtest_runs", "state"): {"queued": StateRule(frozenset())}}
+    machines = {**STATE_MACHINES, ("future_runs", "state"): {"queued": StateRule(frozenset())}}
     assert driver_problems(machines, DRIVERS) == [
-        "backtest_runs.state: no driver registered; add a driver for this machine"
+        "future_runs.state: no driver registered; add a driver for this machine"
     ]
+    for key in (
+        ("explanation_jobs", "state"),
+        ("backtest_runs", "state"),
+        ("eval_datasets", "state"),
+    ):
+        without = {k: v for k, v in DRIVERS.items() if k != key}  # D-5: each Wave 4 driver counts
+        assert driver_problems(STATE_MACHINES, without) == [
+            f"{key[0]}.state: no driver registered; add a driver for this machine"
+        ]
     without_episodes = {k: v for k, v in DRIVERS.items() if k != ("episodes", "state")}
     assert driver_problems(STATE_MACHINES, without_episodes) == [
         "episodes.state: no driver registered; add a driver for this machine"
