@@ -48,16 +48,19 @@ $env:EDGEWISE_EVALUATION_READER = "postgres"
 & $py -m uvicorn app.api.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Window 2 — the controlled worker, which executes backtests started on screen. With the model
-**off** (the default for the demo) it sends nothing: every case is deferred and the run page says so.
-Switching the model on is a separate, approved decision with the call cap of the live runbook.
+Window 2 — the controlled worker, which executes backtests started on screen. It runs with the model
+**on** under a hard call cap: each run of the 2-case dataset sends 2 requests to Groq, so a cap of 4
+allows the live run plus one retry and nothing more. The worker paces requests 65 s apart, so a run takes
+about 80 s. The administrator's ledger allows 10 calls a day within its cent cap. If the network or the
+budget is not available, start it with `EDGEWISE_LLM_ENABLED = "false"` instead: a run then completes
+with every case deferred and the run page says so.
 
 ```powershell
 Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\backend
 $env:EDGEWISE_EXPLAIN_MODE = "live"
-$env:EDGEWISE_LLM_ENABLED = "false"
+$env:EDGEWISE_LLM_ENABLED = "true"
 $env:EDGEWISE_LLM_MAX_CONCURRENCY = "1"
-$env:EDGEWISE_EXPLAIN_MAX_CALLS = "1"
+$env:EDGEWISE_EXPLAIN_MAX_CALLS = "4"
 & .\.venv\Scripts\python.exe -m app.workers.explain
 ```
 
@@ -71,30 +74,31 @@ npm run dev
 ```
 
 Check before starting: the feed shows the two FOMC Hike episodes; each report shows its explanation;
-Backtests lists the prepared model-on run as *Completed*; the sidebar reads "Development Admin
-(administrator)"; no demonstration banner is shown. The worker in window 2 runs with the model off, so
-nothing during the demo can spend.
+Backtests lists the earlier model-on runs as *Completed*; the sidebar reads "Development Admin
+(administrator)"; no demonstration banner is shown. The only spend possible during the demo is the
+worker's capped calls for a backtest started on screen.
 
 ### The storyline (about 12 minutes)
 
 | # | Page | Say | On screen |
 | --- | --- | --- | --- |
-| 1 | **Feed** (`/`) | EDGEWISE watches the same market on Polymarket and Kalshi, de-vigs both, and flags when they disagree — grouped into episodes so one disagreement is one card | The FOMC episode, 18 observations, the probability ruler, `Experimental screening`, the threshold reference with its `Demo threshold` tag (session 5 ran under the demo policy) |
+| 1 | **Feed** (`/`) | EDGEWISE watches the same market on Polymarket and Kalshi, de-vigs both, and flags when they disagree — grouped into episodes so one disagreement is one card | Two FOMC Hike episodes from two live sessions, each card with its earlier observations, the probability ruler, `Experimental screening`, the threshold reference with its `Demo threshold` tag (the sessions ran under the demo policy) |
 | 2 | **Report** (open the newest episode's card) | The market was observed at one time and the detector decided a few minutes later; both are kept, and quote ages are measured from the market time | Divergence, compared prices with ages, "market observed … · detector decided …" |
 | 3 | Report → **Explanation** | The explanation was produced automatically: the detector queued it, one worker bound first-party evidence *before* calling the model, the model's answer was validated against that evidence | `Liquidity-driven · confidence 90% (experimental)`, the narrative, the first-party note, two cited order-book items by name |
 | 4 | **Feed health** | Each venue's feed is judged against a 70 s freshness policy; outside a session there is no data, and that is said, not hidden | Both venues, last success, transition history |
-| 5 | **Sessions** → `#5` | Capture happens only inside planned, bounded sessions; every request is accounted for | Sealed sessions; 39 attempted / recorded / stored, 0 failed |
+| 5 | **Sessions** → the latest | Capture happens only inside planned, bounded sessions; every request is accounted for | Sealed sessions with attempted / recorded / stored counts; a venue timeout is counted, not hidden |
 | 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | The frozen *FOMC hike holdout* (2 cases, one per episode) and its manifest digest. To show the form, create a draft and leave it unfrozen |
-| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker. **Show the run prepared before the demo** (model on, 2 cases explained) — do not start a new one: with the model off a new run completes with every case deferred and, as the latest completed run, replaces the figures on Analytics | The run list with the dataset's name; open the prepared run: Completed, 2 cases sent to the model, its figures. Optionally show the start form and its frozen-dataset dropdown without submitting |
-| 8 | **Analytics** | Each figure carries its numerator and denominator; a figure that cannot be computed says why instead of showing zero | The prepared run's figures (coverage and accuracy from two explained cases); closing-line value *Unavailable* with its reason |
-| 9 | Close | Every write is one granted database procedure; nothing on screen spends money; flags are experimental, uncalibrated, and never a trading recommendation | The footer and the rail note |
+| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker, which binds evidence and asks the model case by case under the call cap | Choose *FOMC hike holdout* from the dropdown and start: the run page shows Queued → Running → Completed in about 80 s (talk through the pinned inputs meanwhile). Each case then shows the model's explanation with its cited evidence; the reference label is never shown |
+| 8 | **Analytics** | Each figure carries its numerator and denominator; a figure that cannot be computed says why instead of showing zero | The new run's figures (coverage and accuracy from its two explained cases); closing-line value *Unavailable* with its reason |
+| 9 | Close | Every write is one granted database procedure; the only spend is the worker's capped model calls; flags are experimental, uncalibrated, and never a trading recommendation | The footer and the rail note |
 
 ### If something goes wrong
 
 | Problem | Do this | Say |
 | --- | --- | --- |
 | The venues are unreachable | Nothing: the demo never needs a live call | "This is the stored real session from 13 Oct." |
-| A backtest stays *Queued* | Check window 2 is running; it picks runs up every few seconds | "Runs are executed by a separate controlled worker." |
+| A backtest stays *Queued* | The run page warns after 30 s that no worker has picked it up. Check window 2 is running | "Runs are executed by a separate controlled worker." |
+| A run completes with cases deferred | The model was unreachable or the cap was spent. Open the earlier completed model-on run instead | "The worker never retries past its cap; here is the run from before." |
 | The API will not start or the database is down | Stop window 3 and start fixture mode: `npm run dev:fixtures` | "This is the labelled fixture fallback" — the yellow *Demonstration data* banner says so on every page |
 
 ## Offline demonstration (no external call)
