@@ -70,21 +70,23 @@ $env:VITE_FEED_HEALTH_SOURCE = "postgres"
 npm run dev
 ```
 
-Check before starting: the feed shows the FOMC episode; `/d/1` shows the explanation; the sidebar
-reads "Development Admin (administrator)"; no demonstration banner is shown.
+Check before starting: the feed shows the two FOMC Hike episodes; each report shows its explanation;
+Backtests lists the prepared model-on run as *Completed*; the sidebar reads "Development Admin
+(administrator)"; no demonstration banner is shown. The worker in window 2 runs with the model off, so
+nothing during the demo can spend.
 
 ### The storyline (about 12 minutes)
 
 | # | Page | Say | On screen |
 | --- | --- | --- | --- |
 | 1 | **Feed** (`/`) | EDGEWISE watches the same market on Polymarket and Kalshi, de-vigs both, and flags when they disagree — grouped into episodes so one disagreement is one card | The FOMC episode, 18 observations, the probability ruler, `Experimental screening`, the threshold reference with its `Demo threshold` tag (session 5 ran under the demo policy) |
-| 2 | **Report** (`/d/1`) | The market was observed at one time and the detector decided a few minutes later; both are kept, and quote ages are measured from the market time | Divergence, compared prices with ages, "market observed … · detector decided …" |
+| 2 | **Report** (open the newest episode's card) | The market was observed at one time and the detector decided a few minutes later; both are kept, and quote ages are measured from the market time | Divergence, compared prices with ages, "market observed … · detector decided …" |
 | 3 | Report → **Explanation** | The explanation was produced automatically: the detector queued it, one worker bound first-party evidence *before* calling the model, the model's answer was validated against that evidence | `Liquidity-driven · confidence 90% (experimental)`, the narrative, the first-party note, two cited order-book items by name |
 | 4 | **Feed health** | Each venue's feed is judged against a 70 s freshness policy; outside a session there is no data, and that is said, not hidden | Both venues, last success, transition history |
 | 5 | **Sessions** → `#5` | Capture happens only inside planned, bounded sessions; every request is accounted for | Sealed sessions; 39 attempted / recorded / stored, 0 failed |
-| 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | Create a one-case draft on discrepancy `1` (reference *Liquidity-driven*), tick the confirmation, freeze — the manifest digest appears |
-| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker | Start a backtest from the dataset page → the run page moves Queued → Completed within seconds; the note explains that with the model off every case was deferred |
-| 8 | **Analytics** | Each figure carries its numerator and denominator; a figure that cannot be computed says why instead of showing zero | Five figure cards from the latest completed run; closing-line value *Unavailable* with its reason |
+| 6 | **Datasets** | An administrator labels reference cases; freezing makes them immutable and digests them | The frozen *FOMC hike holdout* (2 cases, one per episode) and its manifest digest. To show the form, create a draft and leave it unfrozen |
+| 7 | **Backtests** | Any analyst can replay a frozen dataset; the run is pinned to its inputs and executed by the controlled worker. **Show the run prepared before the demo** (model on, 2 cases explained) — do not start a new one: with the model off a new run completes with every case deferred and, as the latest completed run, replaces the figures on Analytics | The run list with the dataset's name; open the prepared run: Completed, 2 cases sent to the model, its figures. Optionally show the start form and its frozen-dataset dropdown without submitting |
+| 8 | **Analytics** | Each figure carries its numerator and denominator; a figure that cannot be computed says why instead of showing zero | The prepared run's figures (coverage and accuracy from two explained cases); closing-line value *Unavailable* with its reason |
 | 9 | Close | Every write is one granted database procedure; nothing on screen spends money; flags are experimental, uncalibrated, and never a trading recommendation | The footer and the rail note |
 
 ### If something goes wrong
