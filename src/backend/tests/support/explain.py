@@ -317,8 +317,49 @@ def direct_job(conn, **over) -> int:
     ).fetchone()[0]
 
 
-def replay_job(conn, *, run_id: int = 901, **over) -> int:
-    return direct_job(conn, run_id=run_id, run_cutoff_at=CUTOFF, epoch=1, **over)
+def run_fixture(conn, *, cutoff: str = CUTOFF, requested_by: int | None = None) -> dict:
+    """A running backtest run with a current lease, written by the owner for constraint tests.
+
+    The dataset is frozen with no cases (owner INSERT, so the lifecycle trigger does not apply);
+    the run is inserted directly in `running`; the lease comes from acquire_run_lease, so the
+    capability is real. Tests about run creation itself go through create_backtest_run instead.
+    """
+    actor = requested_by or human(conn)
+    dataset = conn.execute(
+        "INSERT INTO eval_datasets (slug, state, created_by, created_at, frozen_at, manifest_sha256, "
+        "case_method) VALUES (%s, 'frozen', %s, now(), now(), %s, 'fixture') RETURNING id",
+        (f"fixture-{next(_n)}", actor, sha(b"empty")),
+    ).fetchone()[0]
+    run = conn.execute(
+        "INSERT INTO backtest_runs (requested_by, dataset_id, state, requested_at, cutoff_at, "
+        "detector_method, threshold_ref, metric_method) "
+        "VALUES (%s, %s, 'running', now(), %s, 'd', 't', 'm') RETURNING id",
+        (actor, dataset, cutoff),
+    ).fetchone()[0]
+    conn.execute(
+        "INSERT INTO run_input_manifests (run_id, is_final, frozen_at, manifest_sha256) "
+        "VALUES (%s, true, now(), %s)",
+        (run, sha(b"no members")),
+    )
+    capability = conn.execute(
+        "SELECT acquire_run_lease(%s, 'fixture', '1 hour'::interval)", (run,)
+    ).fetchone()[0]
+    return {
+        "run": run,
+        "cutoff": cutoff,
+        "capability": capability,
+        "epoch": 1,
+        "dataset": dataset,
+        "requested_by": actor,
+    }
+
+
+def replay_job(conn, *, run: dict | None = None, **over) -> int:
+    run = run or run_fixture(conn)
+    over.setdefault("cutoff_at", run["cutoff"])
+    return direct_job(
+        conn, run_id=run["run"], run_cutoff_at=run["cutoff"], epoch=run["epoch"], **over
+    )
 
 
 def running_job(conn, *, items: int = 2, tokens: int = 2000) -> dict:

@@ -278,7 +278,7 @@ def test_the_records_ddl_applied_to_an_empty_database_equals_the_migration(datab
     with connect(from_record) as c, c.transaction():
         for statement in split_statements(record_ddl.mr_a_script()):
             c.execute(statement)
-    migrated = database_at("head")
+    migrated = database_at("0017_explanation_layer")
     record_catalog, migration_catalog = _catalog(from_record), _catalog(migrated)
     for part, rows in migration_catalog.items():
         assert record_catalog[part] == rows, f"{part} differs between the record and 0017"

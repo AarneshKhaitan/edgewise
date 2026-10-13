@@ -1,7 +1,7 @@
 """Shared database fixtures, loaded as a pytest plugin from tests/conftest.py.
 
 `database_at(revision)` hands a module its own disposable database migrated to the
-requested revision; everything is dropped at teardown. Tests create their own rows and
+requested revision (head is cloned from one migrated template); everything is dropped at teardown. Tests create their own rows and
 never depend on counts, so a module's tests may share one database.
 """
 
@@ -20,10 +20,16 @@ def server_url() -> str:
 
 
 @pytest.fixture(scope="module")
-def database_at(server_url):
+def database_at(server_url, _head_template):
     created: list[str] = []
 
     def make(revision: str = "head") -> str:
+        if revision == "head":
+            # A clone of the migrated template is the same database (alembic_version included)
+            # in a fraction of the time; migrating every head database cost ~9 s each.
+            name, url = db.clone_disposable(server_url, _head_template)
+            created.append(name)
+            return url
         name, url = db.create_disposable(server_url)
         created.append(name)
         if revision != "base":

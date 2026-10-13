@@ -40,12 +40,19 @@
       "denominator": 90,
       "reason": null
     },
-    "clv": {
+    "model_unresolved": {
       "state": "available",
-      "value": 0.012,
-      "numerator": null,
+      "value": 0.2,
+      "numerator": 18,
       "denominator": 90,
       "reason": null
+    },
+    "clv": {
+      "state": "unavailable",
+      "value": null,
+      "numerator": null,
+      "denominator": 0,
+      "reason": "closing-line value is not computed in Wave 4"
     }
   }
 }

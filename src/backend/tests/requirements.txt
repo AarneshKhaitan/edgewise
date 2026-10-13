@@ -46,3 +46,10 @@ BR-07 foundation
 RES-01 foundation
 REP-03 foundation
 OUT-05 foundation
+# Wave 4 MR-C (record section 11, revision 2.12): registered before any marker uses them.
+PROC-02 foundation
+PROC-06 foundation
+IN-04 foundation
+BR-09 foundation
+OUT-03 foundation
+EVAL-04 foundation

@@ -24,20 +24,11 @@ router = APIRouter()
 
 # (method, path, privileged, wave that implements it)
 CONTRACT_ONLY: tuple[tuple[str, str, bool, str], ...] = (
-    ("GET", "/api/backtests", False, "Wave 4"),
-    ("POST", "/api/backtests", False, "Wave 4"),
-    ("GET", "/api/backtests/{id}", False, "Wave 4"),
-    ("GET", "/api/analytics", False, "Wave 4"),
     ("GET", "/api/exports/{run_id}.csv", False, "Wave 5"),
     ("GET", "/api/config", True, "Wave 5"),
     ("PUT", "/api/config", True, "Wave 5"),
     ("GET", "/api/prefs", False, "Wave 5"),
     ("PUT", "/api/prefs", False, "Wave 5"),
-    ("GET", "/api/eval-datasets", True, "Wave 4"),
-    ("POST", "/api/eval-datasets", True, "Wave 4"),
-    ("GET", "/api/eval-datasets/{id}", True, "Wave 4"),
-    ("POST", "/api/eval-datasets/{id}/freeze", True, "Wave 4"),
-    ("GET", "/api/eval-datasets/{id}/packet", True, "Wave 4"),
 )
 
 

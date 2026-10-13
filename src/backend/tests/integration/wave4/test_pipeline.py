@@ -102,7 +102,7 @@ def test_the_live_path_commits_a_cited_explanation_and_retains_both_artifacts(wo
     client = FakeClient()
     pipeline, _ = _pipeline(conn, store, client, [_candidate(1), _candidate(2)])
     job = _job(pipeline, conn)
-    pipeline._bind_if_needed(job)  # bind first, so the scripted response can cite real ids
+    pipeline.bind(job)  # bind first, so the scripted response can cite real ids
     ids = _evidence_ids(conn)
     client.responses.append(ok(completion(attribution(ids[:1]))))
     assert pipeline.run(job) == "done"
@@ -147,7 +147,7 @@ def test_a24_the_reservation_is_committed_before_the_provider_is_called(world):
     client = FakeClient(on_call=inspect)
     pipeline, _ = _pipeline(conn, store, client, [_candidate(1)])
     job = _job(pipeline, conn)
-    pipeline._bind_if_needed(job)
+    pipeline.bind(job)
     client.responses.append(ok(completion(attribution(_evidence_ids(conn)))))
     assert pipeline.run(job) == "done"
     assert seen == {"attempts": 1, "reservations": 1}
@@ -179,7 +179,7 @@ def test_a6_a_retry_sends_the_same_bound_packet_without_querying_evidence(world)
     client = FakeClient()
     pipeline, source = _pipeline(conn, store, client, [_candidate(1)])
     job = _job(pipeline, conn)
-    pipeline._bind_if_needed(job)
+    pipeline.bind(job)
     ids = _evidence_ids(conn)
     client.responses += [
         ProviderResponse(None, None, 30000, "timeout"),
@@ -201,7 +201,7 @@ def test_a13_evidence_first_available_after_the_cutoff_never_enters_the_snapshot
     client = FakeClient()
     pipeline, _ = _pipeline(conn, store, client, [_candidate(1), late, published_late])
     job = _job(pipeline, conn)
-    pipeline._bind_if_needed(job)
+    pipeline.bind(job)
     assert conn.execute(
         "SELECT i.source_ref FROM explanation_job_evidence b JOIN evidence_snapshot_items s "
         "ON s.snapshot_id = b.evidence_snapshot_id JOIN evidence_items i ON i.id = s.evidence_item_id "
@@ -244,7 +244,7 @@ def test_an_over_bound_response_is_recorded_and_the_faulted_budget_defers_the_re
     client = FakeClient()
     pipeline, _ = _pipeline(conn, store, client, [_candidate(1)])
     job = _job(pipeline, conn)
-    pipeline._bind_if_needed(job)
+    pipeline.bind(job)
     client.responses.append(ok(completion(attribution(_evidence_ids(conn)), usage=huge)))
     assert pipeline.run(job) == "deferred"
     assert conn.execute(
@@ -297,7 +297,7 @@ def test_the_reclaimer_charges_an_abandoned_call_in_full_and_requeues_its_job(wo
     conn, store, _ = world
     pipeline, _ = _pipeline(conn, store, FakeClient(), [_candidate(1)])
     job = _job(pipeline, conn)
-    pipeline._bind_if_needed(job)
+    pipeline.bind(job)
     pipeline._transition(job, "running")
     conn.execute(
         "SELECT begin_attempt(%s, NULL, 'attribution', 'd', %s, 'groq-test-p1', 4096, 256, "

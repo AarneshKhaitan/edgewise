@@ -30,6 +30,13 @@
       "denominator": 0,
       "reason": "no completed runs"
     },
+    "model_unresolved": {
+      "state": "unavailable",
+      "value": null,
+      "numerator": null,
+      "denominator": 0,
+      "reason": "no completed runs"
+    },
     "clv": {
       "state": "unavailable",
       "value": null,

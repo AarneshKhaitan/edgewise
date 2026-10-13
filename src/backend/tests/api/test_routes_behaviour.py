@@ -300,13 +300,11 @@ def test_a_forged_or_absent_token_is_401_and_a_valid_one_is_served():
     [
         ("get", "/api/config"),
         ("put", "/api/config"),
-        ("get", "/api/eval-datasets"),
-        ("post", "/api/eval-datasets"),
-        ("post", "/api/eval-datasets/ds-1/freeze"),
-        ("get", "/api/eval-datasets/ds-1/packet"),
     ],
 )
 def test_privileged_operations_are_forbidden_to_a_plain_analyst_and_501_to_an_admin(method, url):
+    """Wave 4 implements the dataset operations (tests/api/test_evaluation_routes.py); the two
+    privileged configuration operations remain contract-only."""
     client = make_client(auth="required", verifier=TokenVerifier())
     plain = getattr(client, method)(url, headers=bearer("analyst"))
     assert plain.status_code == 403 and plain.json()["error"]["code"] == "forbidden"
@@ -326,9 +324,8 @@ def test_a_write_to_a_contract_only_route_changes_nothing_and_says_so():
     client = make_client(auth="disabled", identity="privileged")
     before = client.get("/api/sessions").json()
     for method, url in (
-        ("post", "/api/backtests"),
         ("put", "/api/prefs"),
-        ("post", "/api/eval-datasets"),
+        ("put", "/api/config"),
     ):
         response = getattr(client, method)(url, json={"anything": 1})
         assert response.status_code == 501 and response.json()["error"]["code"] == "not_implemented"

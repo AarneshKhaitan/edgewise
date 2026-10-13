@@ -25,14 +25,28 @@ def record_text() -> str:
     return RECORD.read_text(encoding="utf-8")
 
 
-def appendix(text: str | None = None) -> str:
+APPENDICES = {17: "## 17 MR-A — the executable DDL", 18: "## 18 MR-C — the executable DDL"}
+
+
+def appendix(text: str | None = None, number: int = 17) -> str:
+    """One MR's executable appendix, up to the next top-level section (or the end)."""
     text = record_text() if text is None else text
-    return text[text.index("## 17 MR-A — the executable DDL") :]
+    start = text.index(APPENDICES[number])
+    following = re.search(r"^## \d+ ", text[start + 3 :], re.MULTILINE)
+    return text[start : start + 3 + following.start()] if following else text[start:]
+
+
+def script(number: int, text: str | None = None) -> str:
+    """An appendix's sql blocks, concatenated exactly as its migration embeds them."""
+    return "\n".join(b.rstrip() + "\n" for b in _SQL.findall(appendix(text, number)))
 
 
 def mr_a_script(text: str | None = None) -> str:
-    """§17's sql blocks, concatenated exactly as the migration embeds them."""
-    return "\n".join(b.rstrip() + "\n" for b in _SQL.findall(appendix(text)))
+    return script(17, text)
+
+
+def mr_c_script(text: str | None = None) -> str:
+    return script(18, text)
 
 
 def created_objects(script: str) -> dict[str, str]:

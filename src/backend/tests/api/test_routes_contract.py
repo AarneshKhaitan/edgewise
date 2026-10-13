@@ -33,6 +33,18 @@ LIVE_READ = [
     ("get", "/api/me", "/api/me"),
 ]
 HEALTH = [("get", "/health"), ("get", "/ready")]
+# Wave 4 MR-C (record §8.1): the nine evaluation operations, tested in test_evaluation_routes.py.
+EVALUATION_OPERATIONS = {
+    ("get", "/api/backtests"),
+    ("post", "/api/backtests"),
+    ("get", "/api/backtests/{id}"),
+    ("get", "/api/analytics"),
+    ("get", "/api/eval-datasets"),
+    ("post", "/api/eval-datasets"),
+    ("get", "/api/eval-datasets/{id}"),
+    ("post", "/api/eval-datasets/{id}/freeze"),
+    ("get", "/api/eval-datasets/{id}/packet"),
+}
 
 
 # --- the contract and the implementation cover the same 22 operations -----------------------------------
@@ -47,7 +59,7 @@ def test_implemented_routes_plus_contract_only_stubs_are_exactly_the_contract():
         for method in item
         if method in {"get", "post", "put"}
     }
-    implemented = {(m, p) for m, p, _ in LIVE_READ}
+    implemented = {(m, p) for m, p, _ in LIVE_READ} | EVALUATION_OPERATIONS
     stubs = {(m.lower(), p) for m, p, _, _ in CONTRACT_ONLY}
     assert implemented.isdisjoint(stubs)
     assert served == implemented | stubs

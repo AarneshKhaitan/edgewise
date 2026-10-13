@@ -98,7 +98,17 @@ def test_api_modules_do_not_open_files_for_writing():
     assert offenders == []
 
 
-def test_every_non_get_operation_is_a_contract_only_stub():
+# Wave 4 MR-C (record §8.1) serves three writes. Each is ONE granted procedure called from
+# app/evaluation/commands.py -- outside app/api, so every check above still holds for app/api.
+EVALUATION_WRITES = {
+    ("post", "/api/backtests"): "create_backtest_run",
+    ("post", "/api/eval-datasets"): "create_eval_dataset",
+    ("post", "/api/eval-datasets/{id}/freeze"): "freeze_eval_dataset",
+}
+COMMANDS = API.parent / "evaluation" / "commands.py"
+
+
+def test_every_non_get_operation_is_a_stub_or_a_granted_procedure():
     paths = make_client().app.openapi()["paths"]
     writes = {
         (method, path)
@@ -107,5 +117,21 @@ def test_every_non_get_operation_is_a_contract_only_stub():
         if method in {"post", "put", "patch", "delete"}
     }
     stub_writes = {(m.lower(), p) for m, p, _, _ in CONTRACT_ONLY if m != "GET"}
-    assert writes == stub_writes, "a write route exists that is not a 501 stub"
-    assert len(writes) == 5
+    assert stub_writes == {("put", "/api/config"), ("put", "/api/prefs")}
+    assert writes == stub_writes | set(EVALUATION_WRITES), "an unaccounted write route exists"
+
+
+def test_the_evaluation_writes_only_call_their_granted_procedures():
+    """No INSERT, UPDATE or DELETE: every statement is `SELECT <procedure>(` and the procedures
+    are exactly the three the API's role is granted (record §18 grants)."""
+    tree = ast.parse(COMMANDS.read_text(encoding="utf-8"))
+    sql = [
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant)
+        and isinstance(n.value, str)
+        and re.match(r"\s*SELECT\b", n.value)
+    ]
+    assert not WRITE_SQL.search(COMMANDS.read_text(encoding="utf-8"))
+    called = {m.group(1) for q in sql for m in [re.match(r"\s*SELECT (\w+)\(", q)] if m}
+    assert called == set(EVALUATION_WRITES.values())

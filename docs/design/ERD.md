@@ -27,6 +27,34 @@ erDiagram
         timestamptz created_at
         timestamptz activated_at
     }
+    backtest_results {
+        bigint run_id PK,FK
+        text metric PK
+        bigint epoch FK
+        numeric_18,6 numerator
+        numeric_18,6 denominator
+        numeric_18,6 value
+        text method_version
+        timestamptz computed_at
+    }
+    backtest_runs {
+        bigint id PK,UK
+        bigint requested_by FK
+        bigint dataset_id FK,UK
+        boolean dataset_frozen FK
+        text state
+        boolean is_completed UK "generated"
+        boolean is_terminal "generated"
+        boolean disposable
+        timestamptz requested_at
+        timestamptz cutoff_at UK
+        timestamptz settled_at
+        text detector_method
+        text threshold_ref
+        text metric_method
+        text note
+        text failure_reason
+    }
     budget_daily_usage {
         text budget_ref PK,FK
         date utc_date PK
@@ -137,7 +165,7 @@ erDiagram
         timestamptz created_at
     }
     discrepancies {
-        bigint id PK
+        bigint id PK,UK
         bigint scope_id FK,UK
         bigint seq FK,UK
         bigint event_id FK
@@ -148,8 +176,8 @@ erDiagram
         text screening_label
         timestamptz detected_at
         boolean is_live FK
-        bigint episode_id FK
-        integer episode_revision FK
+        bigint episode_id FK,UK
+        integer episode_revision FK,UK
     }
     discrepancy_quotes {
         bigint discrepancy_id PK,FK
@@ -184,6 +212,30 @@ erDiagram
         integer consecutive_below
         text threshold_ref
         text screening_label
+    }
+    eval_cases {
+        bigint dataset_id PK,FK,UK
+        text case_key PK
+        bigint discrepancy_id FK,UK
+        text reference
+        text rationale
+        text evidence_ref
+        timestamptz labelled_at
+        bigint labeller_id FK
+        text case_version
+        bigint episode_id FK,UK
+        integer episode_revision FK,UK
+    }
+    eval_datasets {
+        bigint id PK,UK
+        text slug UK
+        text state
+        boolean is_frozen UK "generated"
+        bigint created_by FK
+        timestamptz created_at
+        timestamptz frozen_at
+        bytea manifest_sha256
+        text case_method
     }
     events {
         bigint id PK
@@ -287,9 +339,9 @@ erDiagram
         bigint episode_id FK
         integer episode_revision FK
         bigint requested_by FK
-        bigint run_id UK
-        timestamptz run_cutoff_at
-        bigint epoch
+        bigint run_id FK,UK
+        timestamptz run_cutoff_at FK
+        bigint epoch FK
         boolean is_live "generated"
         text state
         boolean is_done UK "generated"
@@ -490,6 +542,49 @@ erDiagram
         timestamptz enumerated_at
         boolean is_resp_derived FK
     }
+    run_case_inputs {
+        bigint run_id PK,FK,UK
+        bigint dataset_id FK
+        text case_key PK,FK,UK
+        bigint evidence_snapshot_id FK,UK
+        timestamptz cutoff_at FK
+        timestamptz run_cutoff_at FK
+        bigint explanation_job_id FK,UK
+        bigint epoch FK
+        timestamptz bound_at
+    }
+    run_case_results {
+        bigint run_id PK,FK
+        text case_key PK,FK
+        bigint explanation_job_id FK
+        bigint evidence_snapshot_id FK
+        bigint epoch FK
+        text outcome_class
+        timestamptz computed_at
+    }
+    run_input_manifests {
+        bigint run_id PK,FK,UK
+        boolean is_final UK
+        timestamptz frozen_at
+        bytea manifest_sha256
+    }
+    run_input_sessions {
+        bigint run_id PK,FK
+        bigint session_id PK,FK
+        bigint derivation_id PK,FK
+        integer transform_version FK
+        boolean is_sealed FK
+        boolean is_complete FK
+    }
+    run_leases {
+        bigint run_id PK,FK
+        bigint epoch PK
+        text owner_label
+        bytea capability_sha256
+        timestamptz acquired_at
+        timestamptz expires_at
+        timestamptz superseded_at
+    }
     session_derivations {
         bigint id PK,UK
         bigint session_id FK,UK
@@ -502,6 +597,7 @@ erDiagram
         timestamptz started_at
         timestamptz settled_at
         text abandon_reason
+        boolean is_complete UK "generated"
     }
     venue_observations {
         bigint id PK,UK
@@ -541,6 +637,9 @@ erDiagram
         text b1_reference
         timestamptz created_at
     }
+    run_leases ||--o{ backtest_results : "run_id, epoch"
+    analysts ||--o{ backtest_runs : "requested_by"
+    eval_datasets ||--o{ backtest_runs : "dataset_id, dataset_frozen"
     budget_ledger ||--o{ budget_daily_usage : "budget_ref"
     analysts ||--o{ budget_ledger : "account_id"
     budget_ledger ||--o{ budget_reservations : "account_budget_ref, account_scope"
@@ -574,6 +673,11 @@ erDiagram
     detector_scopes ||--o{ episodes : "scope_id"
     detector_scopes ||--o{ episodes : "scope_id, is_live"
     events ||--o{ episodes : "event_id"
+    analysts ||--o{ eval_cases : "labeller_id"
+    discrepancies ||--o{ eval_cases : "discrepancy_id"
+    discrepancies ||--o{ eval_cases : "discrepancy_id, episode_id, episode_revision"
+    eval_datasets ||--o{ eval_cases : "dataset_id"
+    analysts ||--o{ eval_datasets : "created_by"
     evidence_items ||--o{ evidence_snapshot_items : "evidence_item_id, available_at"
     evidence_snapshots ||--o{ evidence_snapshot_items : "snapshot_id, cutoff_at"
     explanation_attempts ||--o{ explanation_attempt_results : "job_id, attempt_no"
@@ -595,9 +699,11 @@ erDiagram
     explanation_jobs ||--o{ explanation_job_evidence : "job_id, cutoff_at"
     explanation_request_packets ||--o{ explanation_job_evidence : "packet_sha256"
     analysts ||--o{ explanation_jobs : "requested_by"
+    backtest_runs ||--o{ explanation_jobs : "run_id, run_cutoff_at"
     budget_ledger ||--o{ explanation_jobs : "account_budget_ref, account_scope"
     budget_ledger ||--o{ explanation_jobs : "system_budget_ref, system_scope"
     episode_revisions ||--o{ explanation_jobs : "episode_id, episode_revision"
+    run_leases ||--o{ explanation_jobs : "run_id, epoch"
     explanation_attempt_results ||--o{ explanations : "job_id, attempt_no, is_ok"
     explanation_job_evidence ||--o{ explanations : "job_id, evidence_snapshot_id"
     explanation_jobs ||--o{ explanations : "job_id, is_done"
@@ -644,6 +750,22 @@ erDiagram
     session_derivations ||--o{ response_derivations : "derivation_id, session_id"
     poll_responses ||--o{ response_markets : "poll_response_id, venue_id"
     response_derivations ||--o{ response_markets : "derivation_id, poll_response_id, is_resp_derived"
+    backtest_runs ||--o{ run_case_inputs : "run_id, dataset_id"
+    backtest_runs ||--o{ run_case_inputs : "run_id, run_cutoff_at"
+    eval_cases ||--o{ run_case_inputs : "dataset_id, case_key"
+    evidence_snapshots ||--o{ run_case_inputs : "evidence_snapshot_id, cutoff_at"
+    explanation_job_evidence ||--o{ run_case_inputs : "explanation_job_id, evidence_snapshot_id"
+    explanation_jobs ||--o{ run_case_inputs : "explanation_job_id, run_id"
+    run_leases ||--o{ run_case_inputs : "run_id, epoch"
+    run_case_inputs ||--o{ run_case_results : "run_id, case_key, explanation_job_id, evidence_snapshot_id"
+    run_leases ||--o{ run_case_results : "run_id, epoch"
+    backtest_runs ||--o{ run_input_manifests : "run_id"
+    collection_sessions ||--o{ run_input_sessions : "session_id, is_sealed"
+    run_input_manifests ||--o{ run_input_sessions : "run_id"
+    session_derivations ||--o{ run_input_sessions : "derivation_id, is_complete"
+    session_derivations ||--o{ run_input_sessions : "derivation_id, session_id"
+    session_derivations ||--o{ run_input_sessions : "derivation_id, transform_version"
+    backtest_runs ||--o{ run_leases : "run_id"
     collection_sessions ||--o{ session_derivations : "session_id"
     canonical_outcomes ||--o{ venue_observations : "canonical_outcome_id"
     poll_responses ||--o{ venue_observations : "first_seen_response_id, first_seen_session_id, venue_id"

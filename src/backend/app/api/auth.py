@@ -39,10 +39,8 @@ class Verifier(Protocol):
 
 
 DEV_IDENTITIES = {
-    "analyst": Principal("user_dev_analyst", "Development Analyst", provisioned=True),
-    "privileged": Principal(
-        "user_dev_admin", "Development Admin", provisioned=True, privileged=True
-    ),
+    "analyst": Principal("dev:analyst", "Development Analyst", provisioned=True),
+    "privileged": Principal("dev:admin", "Development Admin", provisioned=True, privileged=True),
     "pending": Principal(None, None, provisioned=False),
 }
 

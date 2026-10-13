@@ -77,7 +77,7 @@ def test_the_report_serves_state_and_cited_evidence_from_the_database(fresh_db, 
         assert page.json()["items"][0]["explanation_state"] == "queued"
         assert_conforms("get", "/api/discrepancies", page)
 
-        pipeline._bind_if_needed(job)
+        pipeline.bind(job)
         ids = [r[0] for r in conn.execute("SELECT id FROM evidence_items ORDER BY id DESC")]
         fake.responses.append(ok(completion(attribution(ids))))  # cited in reverse id order
         assert pipeline.run(job) == "done"
