@@ -78,12 +78,50 @@ unchanged, tokenizer, payload store, provider key present (value never shown), a
 non-placeholder price, both operator-configured ledgers, and the system analyst. **Stop on any FAIL.**
 The ledgers must exist before L2: the detector queues jobs in the same transaction as the episode.
 
+**`EDGEWISE_DATABASE_URL` is set by the operator only** — in the ignored `src\backend\.env` or in this
+PowerShell session — because it holds credentials. This runbook never writes, prints or inspects it.
+
+The two references below are typed in, never copied from this document. They must **exactly** match:
+`EDGEWISE_LLM_PRICE_REF` the seeded `llm_prices.price_ref` row recorded under D5 for this provider and
+model, and `EDGEWISE_LLM_TOKENIZER_REF` the approved upper-bound tokenizer reference. If they are
+already in `.env`, type the same values. A mismatch fails the preflight's price or tokenizer check.
+
 ```powershell
 Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\backend
 $py = ".\.venv\Scripts\python.exe"
+$priceRef = Read-Host "EDGEWISE_LLM_PRICE_REF (exactly the seeded llm_prices.price_ref)"
+$tokenizerRef = Read-Host "EDGEWISE_LLM_TOKENIZER_REF (exactly the approved tokenizer reference)"
+$env:EDGEWISE_LLM_PRICE_REF = "$priceRef"
+$env:EDGEWISE_LLM_TOKENIZER_REF = "$tokenizerRef"
+& $py -m alembic current
 & $py -m app.explain.live_preflight
 & $py -m app.explain.live_preflight --status
 ```
+
+Both commands are read-only. They report only safe fields — the database host, port and name, the
+migration revision, the configured reference **names**, PASS/FAIL, and figures — never a user,
+password, URL or key. The shape of a passing run (values elided here on purpose; yours come from your
+own seeded rows and `.env`):
+
+```text
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+0019_local_call_cap (head)
+database target: 127.0.0.1:5432/<your demo database> (credentials not shown)
+PASS  environment is development: development
+PASS  one explanation job at a time: EDGEWISE_LLM_MAX_CONCURRENCY=1
+PASS  detector threshold unchanged: 0.05 in live-policy-v1.json
+PASS  freshness reference unchanged: 70 s
+PASS  tokenizer reference set: <your approved tokenizer reference>
+PASS  payload store configured: EDGEWISE_BLOB_URI
+PASS  provider key configured: value never shown
+PASS  a recorded, non-placeholder price: <your seeded price_ref>
+PASS  ledger system configured by the operator: cap … cents, … calls/day
+PASS  ledger account:system configured by the operator: cap … cents, … calls/day
+PASS  the system analyst exists: 1 row(s)
+```
+
+The revision must read `(head)` at `0019_local_call_cap` or later; anything earlier, run
+`& $py -m alembic upgrade head` first. **Any FAIL: stop.**
 
 **L1 — Connectivity (public venue calls).**
 
@@ -140,8 +178,13 @@ Then the fixture dashboard (started without `VITE_DEMO_DATA`), whose **"Demonstr
 is shown. Say explicitly: *no live discrepancy qualified at the versioned 0.05 threshold; this is
 replay/fixture data, not a live result.*
 
-**After.** Record the session id, the call count, job outcomes and ledger totals from `--status` in a
-dated evidence note — figures only, as `WAVE-04-G5A-EVIDENCE.md` did.
+**After.** Clear the session references, then record the session id, the call count, job outcomes and
+ledger totals from `--status` in a dated evidence note — figures only, as `WAVE-04-G5A-EVIDENCE.md` did.
+
+```powershell
+Remove-Item Env:EDGEWISE_LLM_PRICE_REF
+Remove-Item Env:EDGEWISE_LLM_TOKENIZER_REF
+```
 
 ## Dry runs
 
