@@ -131,6 +131,7 @@ def test_c22_freezing_digests_the_ordered_cases_once(world):
 
 @pytest.mark.path("86", "rejection")
 @pytest.mark.path("87", "rejection")
+@pytest.mark.req("BR-09", level="foundation")
 def test_c5_a_frozen_dataset_and_its_cases_are_immutable(world):
     url, w = world
     with connect(url, autocommit=True) as conn:

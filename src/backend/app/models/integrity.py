@@ -1432,7 +1432,9 @@ PATHS: dict[str, PathSpec] = {
             (Mechanism.PROCEDURE,),
             race=True,
         ),
-        PathSpec("149", "UPDATE explanation_jobs as the application role", (Mechanism.PRIVILEGE,)),
+        PathSpec(
+            "149", "UPDATE of explanation_jobs as the application role", (Mechanism.PRIVILEGE,)
+        ),
         PathSpec(
             "156",
             "acquiring a lease on a run that is not running",

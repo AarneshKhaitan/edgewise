@@ -274,7 +274,7 @@ def test_the_capability_is_never_formatted():
         pickle.dumps(capability)
 
 
-@pytest.mark.req("IN-04", level="foundation")
+@pytest.mark.req("IN-04", "BR-09", level="foundation")
 def test_c7_reference_labels_cannot_reach_explanation_input():
     """The modules that build the prompt never name the dataset tables or the label fields, the
     device of test_api_has_no_write_path applied to the pipeline (record §7.3)."""
