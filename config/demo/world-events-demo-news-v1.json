@@ -1,0 +1,15 @@
+{
+  "artefact": "EDGEWISE simulated demo news",
+  "version": 1,
+  "status": "DEMO ONLY (WAVE-04-ACCEPTANCE rev 2.14 row 8): simulated headlines, never real reporting. Bound only to episodes of sessions planned with origin 'demo'; a live episode never receives them.",
+  "items": {
+    "demo-uk-pm-change-2027": {
+      "headline": "SIMULATED DEMO HEADLINE: governing party formally opens a leadership contest",
+      "summary": "Simulated for the EDGEWISE demo. A party statement says nominations for a new leader open this week, with a result expected before the end of the year. One venue's price moved within minutes of the statement."
+    },
+    "demo-ceasefire-treaty-2026": {
+      "headline": "SIMULATED DEMO HEADLINE: negotiators agree a draft ceasefire text, pending signature",
+      "summary": "Simulated for the EDGEWISE demo. Mediators report that both delegations have agreed a draft text and that a signing date is being arranged. One venue's price moved within minutes of the report."
+    }
+  }
+}

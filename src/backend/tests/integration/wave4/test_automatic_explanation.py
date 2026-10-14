@@ -21,6 +21,7 @@ from app.core.config import Settings
 from app.detector.worker import DetectorConfig, _queue_if_new, consume_batch
 from app.explain.budget import configure_budgets, record_price
 from app.explain.client import ProviderResponse
+from app.explain.demo_news import DemoNewsEvidenceSource
 from app.explain.first_party import (
     FIRST_PARTY_SOURCES,
     LIQUIDITY_NOTE,
@@ -181,7 +182,15 @@ def test_first_party_evidence_is_deterministic_market_data_with_the_policy_refer
     assert min(gaps) == 0 and all(g >= 0 for g in gaps)
     assert all(f["ask_basis"] in ("direct", "implied_from_opposite_bid", None) for f in books)
     assert all((f["ask_basis"] is None) == (f["ask"] is None) for f in books)
-    assert all(i.source_ref.startswith("observed-age-v3:") for i in items)
+    assert all(i.source_ref.startswith("observed-age-v4:") for i in items)
+    assert all(f["alignment_seconds"] == "15" for f in ages)  # the live policy's own window
+    assert all(
+        f["lags_freshest_beyond_alignment"]
+        == (Decimal(f["older_than_freshest_quote_by_seconds"]) > 15)
+        for f in ages
+    )
+    # revision 2.14 row 8: a live episode never receives simulated news
+    assert DemoNewsEvidenceSource(conn).candidates(episode_id=episode, cutoff=cutoff) == []
     assert source.candidates(episode_id=episode, cutoff=cutoff - timedelta(days=1)) == []
 
 

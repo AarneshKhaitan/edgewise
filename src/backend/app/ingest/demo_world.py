@@ -30,13 +30,15 @@ GAP = (Decimal("0.042"), Decimal("0.058"))  # de-vigged, about 4.2-5.9 points
 AGREE = Decimal("0.002")
 SPREAD = Decimal("0.01")
 
-# Each market's starting YES probability and what the simulated books look like. `thin`: Kalshi
-# rests little size on its bids. `lagging`: Polymarket's book timestamp trails by ~50 s.
+# Each market's starting YES probability and its simulated story, two markets per explanation
+# class (rev 2.14 row 8). `thin`: Kalshi rests little size on its bids. `lagging`: Polymarket's book
+# timestamp trails by ~50 s, depth equal. `news`: both books fresh and deep, Kalshi repriced after a
+# simulated headline (config/demo/world-events-demo-news-v1.json) that Polymarket has not yet priced.
 PROFILES: dict[str, tuple[Decimal, str]] = {
     "demo-us-2028-president-dem": (Decimal("0.48"), "thin"),
     "demo-us-2026-house-dem": (Decimal("0.55"), "lagging"),
-    "demo-uk-pm-change-2027": (Decimal("0.22"), "thin"),
-    "demo-ceasefire-treaty-2026": (Decimal("0.18"), "lagging"),
+    "demo-uk-pm-change-2027": (Decimal("0.22"), "news"),
+    "demo-ceasefire-treaty-2026": (Decimal("0.18"), "news"),
     "demo-eu-ai-act-delay-2027": (Decimal("0.62"), "thin"),
     "demo-us-iran-deal-2027": (Decimal("0.12"), "lagging"),
 }
@@ -189,7 +191,7 @@ class DemoWorldTransport:
             ticker = request.url.split("/markets/")[1].split("/")[0]
             event = self._tickers[ticker]
             yes = self._yes[event] + self._gap.get(event, AGREE)
-            size = "15" if PROFILES[event][1] == "thin" else "2500"  # lagging: only the age differs
+            size = "15" if PROFILES[event][1] == "thin" else "2500"  # otherwise depth matches
             body = json.dumps(
                 {
                     "orderbook_fp": {

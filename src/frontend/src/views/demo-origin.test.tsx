@@ -6,6 +6,7 @@ import analyticsOk from "@fixtures/analytics.ok.json";
 import datasetsList from "@fixtures/evaldatasets.list.json";
 import datasetFrozen from "@fixtures/evaldataset.frozen.json";
 import detail from "@fixtures/discrepancy.detail.json";
+import explained from "@fixtures/discrepancy.explained.json";
 import feedPage from "@fixtures/discrepancies.page.json";
 import type {
   BacktestDetail,
@@ -16,6 +17,7 @@ import type {
   EvalDatasetPage,
 } from "../api/types";
 import { ME, mockApi, ok, renderAt } from "../test/harness";
+import { DEMO_NEWS_SOURCE } from "./ReportView";
 
 /** Revision 2.14 row 6: a record from a demo session is labelled Demo wherever it appears, from
  * the payload's own `origin` -- never inferred -- and a live record carries no such label. */
@@ -104,5 +106,27 @@ describe("demo origin", () => {
     mockApi({ "/api/analytics": ok(analyticsOk), [`/api/backtests/${runId}`]: ok(demoRun) });
     renderAt("/analytics");
     expect(await screen.findByTestId("demo-note")).toHaveTextContent("The cases behind these figures");
+  });
+});
+
+describe("simulated demo news (revision 2.14 row 8)", () => {
+  it("labels a simulated headline as simulated, never as reporting", async () => {
+    const base = explained as DiscrepancyDetail;
+    const cited = base.attribution!.evidence[0];
+    const demo: DiscrepancyDetail = {
+      ...asDemo(base),
+      attribution: {
+        ...base.attribution!,
+        classification: "information_driven",
+        evidence: [
+          { ...cited, source_id: DEMO_NEWS_SOURCE, source_ref: "demo-news-v1:event:x:session:1", title: "SIMULATED DEMO HEADLINE: x" },
+        ],
+      },
+    };
+    mockApi({ [`/api/discrepancies/${demo.id}`]: ok(demo) });
+    renderAt(`/d/${demo.id}`);
+    const evidence = await screen.findByRole("list", { name: "Evidence" });
+    expect(evidence).toHaveTextContent("Simulated demo news (not real reporting)");
+    expect(evidence).toHaveTextContent("SIMULATED DEMO HEADLINE");
   });
 });

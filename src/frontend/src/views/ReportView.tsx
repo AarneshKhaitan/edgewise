@@ -161,6 +161,12 @@ const CATEGORY: Record<ExplanationAttribution["classification"], string> = {
 export const FIRST_PARTY_SOURCE = "edgewise-first-party-market-data";
 export const FIRST_PARTY_NOTE =
   "First-party market data only: quote ages and order-book facts are context, not proof of a cause.";
+// Revision 2.14 row 8: demo episodes only. A simulated headline, never real reporting.
+export const DEMO_NEWS_SOURCE = "edgewise-demo-simulated-news";
+const SOURCE_LABEL: Record<string, string> = {
+  [FIRST_PARTY_SOURCE]: "First-party market data",
+  [DEMO_NEWS_SOURCE]: "Simulated demo news (not real reporting)",
+};
 
 /** B19: the committed result. The evidence list is the persisted citations, in cited order. */
 export function Explanation({ a }: { a: ExplanationAttribution }) {
@@ -198,7 +204,7 @@ export function Explanation({ a }: { a: ExplanationAttribution }) {
               <li key={`${e.source_id}:${e.source_ref}`} title={e.source_ref}>
                 <span className="evidence-title">{e.title ?? e.source_ref}</span>
                 <span className="evidence-source">
-                  {e.source_id === FIRST_PARTY_SOURCE ? "First-party market data" : e.source_id}
+                  {SOURCE_LABEL[e.source_id] ?? e.source_id}
                 </span>{" "}
                 · available{" "}
                 {formatTime(e.available_at)}

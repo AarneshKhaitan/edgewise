@@ -25,6 +25,7 @@ from app.core.config import Settings
 from app.evaluation.runner import BacktestRunner, RunnerConfig, queued_runs
 from app.explain.budget import SYSTEM_ACCOUNT_BUDGET_REF, SYSTEM_BUDGET_REF
 from app.explain.client import ExplanationClient, GroqClient
+from app.explain.demo_news import CombinedEvidenceSource, DemoNewsEvidenceSource
 from app.explain.first_party import FirstPartyEvidenceSource
 from app.explain.g5a import DEFAULT_PACE_SECONDS, PacedClient, check_price
 from app.explain.orchestration import LiveJobRefs, drain, queued_live_jobs
@@ -109,6 +110,11 @@ def check_spend_preconditions(conn: psycopg.Connection, settings: Settings) -> N
         raise WorkerRefused("configure the system and system-account ledgers before enabling spend")
 
 
+def evidence_source(conn: psycopg.Connection) -> CombinedEvidenceSource:
+    """First-party market data for every episode; simulated news only for demo episodes (row 8)."""
+    return CombinedEvidenceSource(FirstPartyEvidenceSource(conn), DemoNewsEvidenceSource(conn))
+
+
 def run_pass(
     conn: psycopg.Connection, store: PayloadStore, client: PacedClient, settings: Settings
 ) -> dict[int, str]:
@@ -117,7 +123,7 @@ def run_pass(
     pipeline = ExplanationPipeline(
         conn=conn,
         payload_store=store,
-        evidence_source=FirstPartyEvidenceSource(conn),
+        evidence_source=evidence_source(conn),
         client=client,
         config=pipeline_config(settings),
     )
@@ -146,7 +152,7 @@ def run_backtests(
     runner = BacktestRunner(
         conn=conn,
         payload_store=store,
-        evidence_source=FirstPartyEvidenceSource(conn),
+        evidence_source=evidence_source(conn),
         client=client,
         config=RunnerConfig(pipeline=pipeline_config(settings)),
     )

@@ -6,7 +6,9 @@ episode's latest discrepancy at or before the cutoff, each compared venue quote 
 * quote age — the quote's age at the market observation (`observed_at`, revision 2.14) against the
   versioned live-policy freshness reference
   (70 s, `config/wave4/live-policy-v2.json`), whose reference the item carries, and how much
-  older it is than the freshest compared quote (revision 2.14 row 7);
+  older it is than the freshest compared quote (revision 2.14 row 7), and whether that exceeds the
+  same policy's alignment window (15 s: quotes further apart are not from the same poll cycle), so a
+  lagging venue is stated against an approved reference (row 8);
 * liquidity context — bid/ask availability, spread, displayed depth, and a one-sided or empty
   book. These are observed facts, **not proof of a liquidity cause**; no numeric spread or depth
   threshold is applied (a future one needs its own approved policy and version). A venue that
@@ -33,7 +35,7 @@ from app.explain.evidence import EvidenceCandidate
 
 SOURCE_ID = "edgewise-first-party-market-data"
 # Part of every source_ref: an item built by an earlier method is never silently reused (2.14).
-EVIDENCE_METHOD = "observed-age-v3"  # rev 2.14 row 7
+EVIDENCE_METHOD = "observed-age-v4"  # rev 2.14 rows 7-8
 FIRST_PARTY_SOURCES = frozenset({SOURCE_ID})
 # The approved live policy (revision 2.13 row 9). v1 (threshold 0.05) is kept as history.
 POLICY_PATH = Path(__file__).resolve().parents[4] / "config" / "wave4" / "live-policy-v2.json"
@@ -45,6 +47,12 @@ def live_policy(path: Path = POLICY_PATH) -> tuple[str, Decimal]:
     policy = json.loads(path.read_text(encoding="utf-8"))
     ref = f"{policy['policy_id']}-v{policy['policy_version']}"
     return ref, Decimal(str(policy["values"]["freshness_seconds"]))
+
+
+def live_alignment(path: Path = POLICY_PATH) -> Decimal:
+    """The live policy's alignment window: quotes further apart are not the same poll cycle."""
+    policy = json.loads(path.read_text(encoding="utf-8"))
+    return Decimal(str(policy["values"]["alignment_seconds"]))
 
 
 def _text(value) -> str | None:
@@ -70,6 +78,7 @@ class FirstPartyEvidenceSource:
     def __init__(self, conn: psycopg.Connection, *, policy_path: Path = POLICY_PATH):
         self.conn = conn
         self.policy_ref, self.freshness_seconds = live_policy(policy_path)
+        self.alignment_seconds = live_alignment(policy_path)
 
     def candidates(self, *, episode_id: int, cutoff: datetime) -> Sequence[EvidenceCandidate]:
         row = self.conn.execute(
@@ -125,6 +134,9 @@ class FirstPartyEvidenceSource:
                             "freshness_seconds": _text(self.freshness_seconds),
                             "beyond_freshness": age > self.freshness_seconds,
                             "older_than_freshest_quote_by_seconds": _text(age - freshest),
+                            "alignment_seconds": _text(self.alignment_seconds),
+                            "lags_freshest_beyond_alignment": age - freshest
+                            > self.alignment_seconds,
                             "policy_ref": self.policy_ref,
                         }
                     ),
