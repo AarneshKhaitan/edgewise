@@ -32,6 +32,7 @@ from app.ingest.demo_world import (
     seed_demo_mapping,
 )
 from app.ingest.live_session import REPO_ROOT, PolicyRefused, run_bounded_session
+from app.ingest.venue_probe import PROBE_EVERY_SECONDS, probe_all
 
 POLICY = REPO_ROOT / "config" / "wave4" / "live-policy-v2.json"
 MAPPING = REPO_ROOT / "config" / "wave2" / "fomc-2026-10-mapping-v1.json"
@@ -127,16 +128,31 @@ def run_capture_requests(
     stop_requested: Callable[[], bool],
     log,
     poll_seconds: float = POLL_SECONDS,
+    probe_every: float = PROBE_EVERY_SECONDS,
 ) -> None:
     if not settings.database_url or not settings.blob_uri:
         raise RuntimeError("the capture worker needs EDGEWISE_DATABASE_URL and EDGEWISE_BLOB_URI")
     url = settings.database_url.replace("postgresql+psycopg://", "postgresql://", 1)
     log.info("capture.ready", live=allow_live)
+    last_probe = float("-inf")
     while not stop_requested():
         request = claim(url)
         if request is not None:
             handle(settings, request, allow_live=allow_live, log=log, stop_requested=stop_requested)
             continue
+        # Revision 2.14 row 9: between sessions, and only when the venues may be called at all.
+        if allow_live and time.monotonic() - last_probe >= probe_every:
+            last_probe = time.monotonic()
+            try:
+                for result in probe_all(url):
+                    log.info(
+                        "capture.venue_probe",
+                        venue=result.venue,
+                        reachable=result.reachable,
+                        failure=result.failure,
+                    )
+            except Exception as exc:  # noqa: BLE001 - a failed probe never stops the worker
+                log.info("capture.venue_probe_failed", error=type(exc).__name__)
         deadline = time.monotonic() + poll_seconds
         while not stop_requested() and time.monotonic() < deadline:
             time.sleep(0.2)

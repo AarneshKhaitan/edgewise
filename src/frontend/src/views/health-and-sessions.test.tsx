@@ -5,11 +5,63 @@ import sessionsList from "@fixtures/sessions.list.json";
 import sessionSealed from "@fixtures/sessions.sealed.json";
 import sessionFailed from "@fixtures/sessions.failed.json";
 import captureRequests from "@fixtures/capture-requests.list.json";
-import type { FeedsHealth, SessionDetail } from "../api/types";
+import type { FeedsHealth, SessionDetail, VenueHealth } from "../api/types";
 import { fireEvent } from "@testing-library/react";
 import { ME, fail, mockApi, ok, renderAt } from "../test/harness";
 
 describe("feed health (UC10)", () => {
+  it("between sessions shows Up or Down from the reachability check (revision 2.14 row 9)", async () => {
+    const now = new Date().toISOString();
+    const venue = (name: string, reachability: VenueHealth["reachability"]): VenueHealth => ({
+      venue: name,
+      state: "unknown",
+      last_success_at: null,
+      rejection_rate: null,
+      reachability,
+      recent_events: [],
+    });
+    mockApi({
+      "/api/feeds/health": ok({
+        ...(feeds as FeedsHealth),
+        venues: [
+          venue("kalshi", { reachable: true, checked_at: now, failure: null, latency_ms: 300 }),
+          venue("polymarket", { reachable: false, checked_at: now, failure: "timeout", latency_ms: 5000 }),
+          venue("third", null),
+        ],
+      }),
+    });
+    renderAt("/feed-health");
+    const rows = await screen.findAllByTestId("venue");
+    expect(rows.map((r) => r.getAttribute("data-state"))).toEqual(["up", "down", "unknown"]);
+    expect(rows[0]).toHaveTextContent("Up");
+    expect(within(rows[0]).getByTestId("state-detail")).toHaveTextContent("reachable");
+    expect(within(rows[0]).getByTestId("state-detail")).toHaveTextContent("not capturing");
+    expect(within(rows[1]).getByTestId("state-detail")).toHaveTextContent("unreachable (timed out)");
+    expect(within(rows[2]).getByText("No data")).toBeInTheDocument(); // never probed: nothing to say
+  });
+
+  it("during a session shows the captured-data state, never the probe", async () => {
+    mockApi({
+      "/api/feeds/health": ok({
+        ...(feeds as FeedsHealth),
+        venues: [
+          {
+            venue: "kalshi",
+            state: "degraded",
+            last_success_at: new Date().toISOString(),
+            rejection_rate: null,
+            reachability: { reachable: true, checked_at: new Date().toISOString(), failure: null, latency_ms: 200 },
+            recent_events: [],
+          },
+        ],
+      }),
+    });
+    renderAt("/feed-health");
+    const [row] = await screen.findAllByTestId("venue");
+    expect(row.getAttribute("data-state")).toBe("degraded");
+    expect(within(row).getByTestId("state-detail")).toHaveTextContent("from captured data");
+  });
+
   it("shows each venue's state, and a venue with no data as no data (BR-05)", async () => {
     mockApi({ "/api/feeds/health": ok(feeds) });
     renderAt("/feed-health");
@@ -143,6 +195,7 @@ describe("persisted feed health (Wave 3 H-14, R-2)", () => {
           state: "down",
           last_success_at: "2026-10-12T09:00:05.000000Z",
           rejection_rate: null,
+          reachability: null,
           recent_events: [
             { at: "2026-10-12T09:02:30.000000Z", event: "degraded → down (elapsed_time)" },
             { at: "2026-10-12T09:01:20.000000Z", event: "up → degraded (elapsed_time)" },

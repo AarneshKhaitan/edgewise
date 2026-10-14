@@ -221,6 +221,7 @@ def test_a_venue_with_no_data_is_reported_unknown_through_the_route():
         "state": "up",
         "last_success_at": None,
         "rejection_rate": None,
+        "reachability": None,
         "recent_events": [],
     }
     client = make_client(feed_health=FixtureFeedHealthReader([venue]))

@@ -330,6 +330,8 @@ class PostgresFeedHealthReader:
     dashboard opened long after a session re-evaluates rather than showing a stale projection."""
 
     RECENT_EVENTS = 10
+    # Revision 2.14 row 9: a probe older than this says nothing about now (worker stopped).
+    REACHABILITY_FRESH_SECONDS = 90
 
     def __init__(self, database_url: str, policy_path: str | None = None):
         from app.health.evaluator import DEFAULT_POLICY, load_health_policy
@@ -359,6 +361,12 @@ class PostgresFeedHealthReader:
                         "WHERE venue_id=%s",
                         (venue_id,),
                     ).fetchone()
+                    probe = conn.execute(
+                        "SELECT reachable, checked_at, failure, latency_ms FROM venue_probes "
+                        "WHERE venue_id = %s AND checked_at >= %s - make_interval(secs => %s) "
+                        "ORDER BY checked_at DESC, id DESC LIMIT 1",
+                        (venue_id, at, self.REACHABILITY_FRESH_SECONDS),
+                    ).fetchone()
                     events = conn.execute(
                         "SELECT occurred_at, from_state, to_state, reason FROM feed_health_events "
                         "WHERE venue_id=%s ORDER BY id DESC LIMIT %s",
@@ -370,6 +378,14 @@ class PostgresFeedHealthReader:
                             "state": state,
                             "last_success_at": _ts(last_success),
                             "rejection_rate": None if rate is None else float(rate),
+                            "reachability": None
+                            if probe is None
+                            else {
+                                "reachable": probe[0],
+                                "checked_at": _ts(probe[1]),
+                                "failure": probe[2],
+                                "latency_ms": probe[3],
+                            },
                             "recent_events": [
                                 {
                                     "at": _ts(occurred),

@@ -642,6 +642,15 @@ erDiagram
         bigint event_id FK
         integer mapping_version FK
     }
+    venue_probes {
+        bigint id PK
+        bigint venue_id FK
+        timestamptz checked_at
+        boolean reachable
+        integer http_status
+        text failure
+        integer latency_ms
+    }
     venues {
         bigint id PK,UK
         bigint provider_id FK,UK
@@ -789,6 +798,7 @@ erDiagram
     canonical_outcomes ||--o{ venue_outcome_map : "canonical_outcome_id, event_id"
     provider_markets ||--o{ venue_outcome_map : "provider_market_id, event_id"
     provider_markets ||--o{ venue_outcome_map : "provider_market_id, mapping_version"
+    venues ||--o{ venue_probes : "venue_id"
     providers ||--o{ venues : "provider_id"
 ```
 

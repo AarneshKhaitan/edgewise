@@ -801,10 +801,22 @@ components:
     VenueHealth:
       type: object
       additionalProperties: false
-      required: [venue, state, last_success_at, rejection_rate, recent_events]
+      required: [venue, state, last_success_at, rejection_rate, reachability, recent_events]
       properties:
         venue: { type: string }
-        state: { type: string, enum: [up, degraded, down, unknown] }
+        state: { type: string, enum: [up, degraded, down, unknown], description: "Captured-data health, bound to the latest live session (Wave 3 §4); unknown outside a session" }
+        reachability:
+          description: "Revision 2.14 row 9: the venue's latest status-endpoint probe, taken between sessions by the capture worker when live capture is enabled; null when none is under 90 s old. Reachability only: no market data"
+          oneOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [reachable, checked_at, failure, latency_ms]
+              properties:
+                reachable: { type: boolean }
+                checked_at: { type: string, format: date-time }
+                failure: { type: [string, "null"], enum: [timeout, connect_failure, tls_failure, http_error, transport_failure, null] }
+                latency_ms: { type: [integer, "null"], minimum: 0 }
         last_success_at: { type: [string, "null"], format: date-time }
         rejection_rate: { type: [number, "null"], minimum: 0, maximum: 1 }
         recent_events:

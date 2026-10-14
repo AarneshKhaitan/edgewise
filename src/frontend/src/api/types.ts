@@ -92,7 +92,18 @@ export interface VenueHealth {
   state: VenueState;
   last_success_at: string | null;
   rejection_rate: number | null;
+  /** Revision 2.14 row 9: the latest status-endpoint probe under 90 s old, between sessions. */
+  reachability: VenueReachability | null;
   recent_events: { at: string; event: string }[];
+}
+
+export type ProbeFailure = "timeout" | "connect_failure" | "tls_failure" | "http_error" | "transport_failure";
+
+export interface VenueReachability {
+  reachable: boolean;
+  checked_at: string;
+  failure: ProbeFailure | null;
+  latency_ms: number | null;
 }
 
 export interface FeedsHealth {

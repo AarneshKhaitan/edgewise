@@ -1,4 +1,4 @@
-import type { VenueHealth, VenueState } from "../api/types";
+import type { ProbeFailure, VenueHealth, VenueState } from "../api/types";
 import { useApiStatus, useFeedHealth } from "../api/queries";
 import { EmptyState, ErrorState, LoadingState, StaleNotice } from "../components/ErrorState";
 import { PageHeader, Provenance } from "../components/Provenance";
@@ -15,6 +15,27 @@ const STATE_LABEL: Record<VenueState, string> = {
 
 const STATE_ORDER: VenueState[] = ["up", "degraded", "down", "unknown"];
 
+const FAILURE_TEXT: Record<ProbeFailure, string> = {
+  timeout: "timed out",
+  connect_failure: "could not connect",
+  tls_failure: "TLS check failed",
+  http_error: "answered with an error",
+  transport_failure: "transport failure",
+};
+
+/** What a venue row shows (revision 2.14 row 9). In a session, captured-data health; between
+ * sessions, the latest reachability probe (Up if its status endpoint answered, Down if not);
+ * with neither, No data. A probe never stands in for a session's own state. */
+export function shownState(v: VenueHealth): { state: VenueState; detail: string | null } {
+  if (v.state !== "unknown") return { state: v.state, detail: "from captured data" };
+  const r = v.reachability;
+  if (!r) return { state: "unknown", detail: null };
+  const age = Math.max(0, Math.round((Date.now() - Date.parse(r.checked_at)) / 1000));
+  return r.reachable
+    ? { state: "up", detail: `reachable · checked ${age} s ago · not capturing` }
+    : { state: "down", detail: `unreachable (${FAILURE_TEXT[r.failure ?? "transport_failure"]}) · checked ${age} s ago` };
+}
+
 /** UC10: per-venue feed health. A venue with no data is unknown; unavailable is never shown as zero. */
 export function FeedHealthView() {
   const health = useFeedHealth();
@@ -23,7 +44,7 @@ export function FeedHealthView() {
     <section className="view view-health">
       <PageHeader
         title="Feed health"
-        intro="Whether each venue's feed is answering, from the most recent collection session."
+        intro="Whether each venue is answering. During a session, judged from the data captured; between sessions, from a reachability check of each venue's status endpoint."
         updatedAt={health.dataUpdatedAt}
         refreshing={health.isFetching}
       />
@@ -53,7 +74,7 @@ export function FeedHealthView() {
         <>
           <ul className="state-strip" aria-label="Venues by state">
             {STATE_ORDER.map((state) => {
-              const n = venues.filter((v) => v.state === state).length;
+              const n = venues.filter((v) => shownState(v).state === state).length;
               return n ? (
                 <li key={state} className={`venue-state is-${state}`}>
                   <strong>{n}</strong> {STATE_LABEL[state].toLowerCase()}
@@ -93,11 +114,17 @@ export function FeedHealthView() {
 }
 
 function VenueRow({ v }: { v: VenueHealth }) {
+  const shown = shownState(v);
   return (
-    <tr data-testid="venue" data-state={v.state}>
+    <tr data-testid="venue" data-state={shown.state} data-session-state={v.state}>
       <th scope="row">{v.venue}</th>
       <td>
-        <span className={`venue-state is-${v.state}`}>{STATE_LABEL[v.state]}</span>
+        <span className={`venue-state is-${shown.state}`}>{STATE_LABEL[shown.state]}</span>
+        {shown.detail && (
+          <span className="muted state-detail" data-testid="state-detail">
+            {shown.detail}
+          </span>
+        )}
       </td>
       <td className={v.last_success_at === null ? "is-unavailable" : undefined}>{formatTime(v.last_success_at)}</td>
       <td className={v.rejection_rate === null ? "is-unavailable num" : "num"}>{formatPercent(v.rejection_rate)}</td>
