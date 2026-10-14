@@ -15,6 +15,7 @@ A failure reason is one of a fixed set of sentences: exception text never reache
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -39,6 +40,13 @@ POLL_SECONDS = 2.0
 LIVE_DISABLED = "Live capture is not enabled on the capture worker."
 POLICY_REFUSED = "The approved policy and mapping do not match."
 SESSION_FAILED = "The session stopped with an error; see the capture worker's log."
+
+
+def chosen_demo_markets() -> set[str] | None:
+    """EDGEWISE_DEMO_DIVERGE: comma-separated demo market slugs that disagree in every demo session
+    this worker runs, instead of the rotation. An operator setting for regenerating one market."""
+    raw = os.environ.get("EDGEWISE_DEMO_DIVERGE", "").strip()
+    return {slug.strip() for slug in raw.split(",") if slug.strip()} if raw else None
 
 
 def _finish(url: str, request_id: int, reason: str | None) -> None:
@@ -80,7 +88,9 @@ def handle(
         mapping = load_demo_mapping()
         with psycopg.connect(url) as conn:
             seed_demo_mapping(conn, mapping)
-        transport = DemoWorldTransport(mapping, rotation=demo_rotation(url))
+        transport = DemoWorldTransport(
+            mapping, rotation=demo_rotation(url), diverging=chosen_demo_markets()
+        )
         policy_path, mapping_path = DEMO_POLICY, DEMO_MAPPING
     if reason is None:
         try:

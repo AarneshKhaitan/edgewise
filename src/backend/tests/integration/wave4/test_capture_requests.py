@@ -315,3 +315,16 @@ def test_a_demo_session_simulates_world_events_and_everything_from_it_is_served_
     detail = client.get(f"/api/discrepancies/{items[0]['id']}")
     assert_conforms("get", "/api/discrepancies/{id}", detail)
     assert detail.json()["origin"] == "demo"
+
+
+def test_the_operator_may_choose_which_demo_markets_disagree(monkeypatch):
+    mapping = load_demo_mapping()
+    chosen = DemoWorldTransport(mapping, rotation=0, diverging={"demo-us-iran-deal-2027"})
+    assert chosen.diverging == {"demo-us-iran-deal-2027"}
+    for bad in (set(), {"fomc-2026-10-hike-25bps"}):
+        with pytest.raises(ValueError, match="named demo markets"):
+            DemoWorldTransport(mapping, rotation=0, diverging=bad)
+    monkeypatch.setenv("EDGEWISE_DEMO_DIVERGE", " demo-us-iran-deal-2027 , ")
+    assert worker.chosen_demo_markets() == {"demo-us-iran-deal-2027"}
+    monkeypatch.delenv("EDGEWISE_DEMO_DIVERGE")
+    assert worker.chosen_demo_markets() is None

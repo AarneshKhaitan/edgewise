@@ -133,11 +133,16 @@ class DemoWorldTransport:
         *,
         rotation: int,
         seed: int | None = None,
+        diverging: set[str] | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ):
+        """`diverging` overrides the rotation with chosen demo markets (operator setting)."""
         self._now = now
         self._rng = random.Random(rotation if seed is None else seed)
-        self.diverging = diverging_events(mapping, rotation)
+        known = {event["slug"] for event in mapping.document["events"]}
+        if diverging is not None and (not diverging or not diverging <= known):
+            raise ValueError("diverging markets must be named demo markets")
+        self.diverging = diverging if diverging is not None else diverging_events(mapping, rotation)
         self._yes: dict[str, Decimal] = {slug: p for slug, (p, _) in PROFILES.items()}
         self._gap: dict[str, Decimal] = {}
         self._tokens: dict[str, tuple[str, str, str]] = {}  # token -> (event, condition, side)
