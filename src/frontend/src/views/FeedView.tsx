@@ -130,13 +130,13 @@ export function FeedView() {
       )}
 
       {feed.isSuccess && items.length === 0 && !filtered && (
-        <EmptyState title="No live discrepancies right now">
+        <EmptyState title="No discrepancies right now">
           Collection runs in scheduled sessions, so an empty feed is normal between them. It does not
           mean the venues agree.
         </EmptyState>
       )}
       {feed.isSuccess && items.length === 0 && filtered && (
-        <EmptyState title="No live discrepancies match these filters">
+        <EmptyState title="No discrepancies match these filters">
           The event filter needs the exact event name. Clear the filters to see the whole feed.
         </EmptyState>
       )}

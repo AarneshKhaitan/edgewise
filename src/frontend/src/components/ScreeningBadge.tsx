@@ -76,7 +76,7 @@ export function ThresholdRef({ value }: { value: string }) {
     <>
       Threshold: <span className="mono">{value}</span>
       {isDemoThreshold(value) && (
-        <span className="badge badge-aside" data-testid="demo-threshold">
+        <span className="badge badge-aside threshold-tag" data-testid="demo-threshold">
           Demo threshold
         </span>
       )}

@@ -59,7 +59,7 @@ describe("feed (UC1)", () => {
     mockApi({ "/api/discrepancies": ok(feedEmpty) });
     renderAt("/");
     const empty = await screen.findByTestId("empty");
-    expect(empty).toHaveTextContent("No live discrepancies right now");
+    expect(empty).toHaveTextContent("No discrepancies right now");
     expect(empty).toHaveTextContent("does not mean the venues agree");
     expect(screen.queryByRole("alert")).toBeNull();
   });

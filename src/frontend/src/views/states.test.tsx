@@ -77,7 +77,7 @@ describe("feed: the 422 codes are told apart (Record 2.1)", () => {
     });
     renderAt("/");
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByTestId("empty")).toHaveTextContent("No live discrepancies right now");
+    expect(await screen.findByTestId("empty")).toHaveTextContent("No discrepancies right now");
   });
 });
 
@@ -97,9 +97,9 @@ describe("feed filters", () => {
     mockApi({ "/api/discrepancies": ok(feedEmpty) });
     renderAt("/?event=Nothing%20Here");
     const empty = await screen.findByTestId("empty");
-    expect(empty).toHaveTextContent("No live discrepancies match these filters");
+    expect(empty).toHaveTextContent("No discrepancies match these filters");
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(await screen.findByTestId("empty")).toHaveTextContent("No live discrepancies right now");
+    expect(await screen.findByTestId("empty")).toHaveTextContent("No discrepancies right now");
   });
 
   it("counts the explanation states on screen without calling any of them a result", async () => {

@@ -526,3 +526,4 @@ footer { padding: 1rem 2rem 2rem; }
 .capture-state.is-failed { color: var(--down); }
 .capture-state.is-done { color: var(--up); }
 .state-detail { display: block; font-size: var(--step--1); margin-top: 0.2rem; }
+.threshold-tag { margin-left: 0.5rem; white-space: nowrap; }
