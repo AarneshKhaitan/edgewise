@@ -21,12 +21,14 @@ from app.api.postgres_readers import (
 )
 from app.core.config import Settings
 from app.evaluation import dev_analysts
+from app.explain.first_party import FirstPartyEvidenceSource
 from app.ingest import capture_requests as worker
 from app.ingest.capture_config import parse_capture_config
 from app.ingest.capture_queue import PostgresCaptureRequests
 from app.ingest.demo_world import (
     DEMO_MAPPING,
     DEMO_POLICY,
+    PROFILES,
     DemoWorldTransport,
     load_demo_mapping,
     seed_demo_mapping,
@@ -265,6 +267,32 @@ def test_a_demo_session_simulates_world_events_and_everything_from_it_is_served_
     assert found
     assert {slug for slug, _ in found} == transport.diverging  # agreeing markets never qualify
     assert all(Decimal("0.04") <= stat <= Decimal("0.06") for _, stat in found)
+
+    # revision 2.14 row 7: the evidence states Kalshi's implied ask, and the lagging book's age gap
+    with connect(url, autocommit=True) as conn:
+        episodes = dict(
+            conn.execute(
+                "SELECT e.slug, max(d.episode_id) FROM discrepancies d "
+                "JOIN events e ON e.id = d.event_id GROUP BY e.slug"
+            ).fetchall()
+        )
+        source = FirstPartyEvidenceSource(conn)
+        far = datetime.now(UTC) + timedelta(days=1)
+        facts = {
+            slug: [json.loads(i.body) for i in source.candidates(episode_id=ep, cutoff=far)]
+            for slug, ep in episodes.items()
+        }
+    for slug, items in facts.items():
+        books = {f["venue"]: f for f in items if f["kind"] == "liquidity_context"}
+        assert books["kalshi"]["book_state"] == "two_sided"
+        assert books["kalshi"]["ask_basis"] == "implied_from_opposite_bid"
+        assert books["polymarket"]["ask_basis"] == "direct"
+        ages = {f["venue"]: f for f in items if f["kind"] == "quote_age"}
+        gap = Decimal(ages["polymarket"]["older_than_freshest_quote_by_seconds"])
+        if PROFILES[slug][1] == "lagging":
+            assert gap >= 40 and books["kalshi"]["displayed_depth"].startswith("2500")
+        else:
+            assert gap < 10 and books["kalshi"]["displayed_depth"].startswith("15")
 
     client = make_client(
         discrepancies=PostgresDiscrepancyReader(url), sessions=PostgresSessionReader(url)

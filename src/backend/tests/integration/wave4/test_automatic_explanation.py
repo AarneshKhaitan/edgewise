@@ -176,6 +176,12 @@ def test_first_party_evidence_is_deterministic_market_data_with_the_policy_refer
     assert all(f["beyond_freshness"] == (Decimal(f["age_seconds"]) > 70) for f in ages)
     assert {f["note"] for f in books} == {LIQUIDITY_NOTE}  # context, never a cause
     assert all(f["book_state"] in ("two_sided", "one_sided", "empty") for f in books)
+    # revision 2.14 row 7: each age against the freshest compared quote, and the ask's basis
+    gaps = [Decimal(f["older_than_freshest_quote_by_seconds"]) for f in ages]
+    assert min(gaps) == 0 and all(g >= 0 for g in gaps)
+    assert all(f["ask_basis"] in ("direct", "implied_from_opposite_bid", None) for f in books)
+    assert all((f["ask_basis"] is None) == (f["ask"] is None) for f in books)
+    assert all(i.source_ref.startswith("observed-age-v3:") for i in items)
     assert source.candidates(episode_id=episode, cutoff=cutoff - timedelta(days=1)) == []
 
 

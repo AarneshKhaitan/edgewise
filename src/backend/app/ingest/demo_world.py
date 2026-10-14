@@ -189,7 +189,7 @@ class DemoWorldTransport:
             ticker = request.url.split("/markets/")[1].split("/")[0]
             event = self._tickers[ticker]
             yes = self._yes[event] + self._gap.get(event, AGREE)
-            size = "15" if PROFILES[event][1] == "thin" else "900"
+            size = "15" if PROFILES[event][1] == "thin" else "2500"  # lagging: only the age differs
             body = json.dumps(
                 {
                     "orderbook_fp": {
