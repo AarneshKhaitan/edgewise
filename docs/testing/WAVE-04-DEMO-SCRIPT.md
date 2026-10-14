@@ -107,7 +107,7 @@ npm run dev
 
 Check before starting: the feed shows the two live FOMC Hike episodes and six demo episodes tagged
 *Demo* (US presidency, House control, UK Prime Minister; ceasefire, EU AI Act, US–Iran), each with its
-explanation; Sessions shows the *Start a capture session* form and sessions 7–9 tagged *Demo*;
+explanation; Sessions shows the *Start a capture session* form and sessions 10–12 tagged *Demo*;
 Datasets lists *FOMC hike holdout* (live) and *Politics & elections demo set* and *Geopolitics & world
 events demo set* (tagged *Demo*), all frozen; Backtests lists the earlier model-on runs as *Completed*; the sidebar reads "Development Admin
 (administrator)"; no demonstration banner is shown. The only spend possible during the demo is the
