@@ -32,6 +32,10 @@ emergency fallback.**
 
 ### Preparation (operator, before the audience arrives; not timed)
 
+The one-page version is [WAVE-04-OPERATOR-CHECKLIST.md](WAVE-04-OPERATOR-CHECKLIST.md). Before each
+rehearsal, restore the prepared database with `.\scripts\demo_reset.ps1` (from the repository root,
+with windows 2 and 3 stopped).
+
 Four PowerShell windows, all left open. The database target comes from the ignored `src\backend\.env`.
 
 Window 1 — services, migrations, and the API as the development administrator (so datasets can be
