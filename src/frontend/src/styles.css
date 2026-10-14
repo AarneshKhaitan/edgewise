@@ -1,15 +1,3 @@
-/* EDGEWISE — a Liquid Glass pass.
- *
- * Three rules hold the look together:
- *  1. Glass is the control layer only: the rail, the tab bar, the filter bar, buttons, chips, the
- *     banner. Anything you have to read a number from sits on a solid sheet, never on blur.
- *  2. Shapes are concentric: sheet 26 -> group 18 -> field 12 -> capsule controls.
- *  3. The honesty materials keep their own look and stay visible: experimental is an amber hatch,
- *     a demo record is violet, an unavailable value is hatched. Never blank, never zero.
- * The one bold element is the probability track, where the gap between venues is a glass lens.
- */
-
-/* ---- tokens ------------------------------------------------------------------------------------ */
 :root {
   --field: #e9edf3;
   --field-a: rgba(94, 92, 230, 0.36);
@@ -171,8 +159,7 @@
 * { box-sizing: border-box; }
 html { background: var(--field); }
 body { margin: 0; min-height: 100vh; background: transparent; }
-/* The backdrop the glass refracts: two soft light sources in the first two venue colours, the two
- * feeds the product compares. Fixed, so it stays put behind the moving content. */
+/* The backdrop the glass refracts: two soft light sources in the first two venue colours, the two feeds the product compares. */
 body::before {
   content: "";
   position: fixed;
