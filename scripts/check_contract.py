@@ -45,6 +45,9 @@ EXPECTED_OPERATIONS = {
     ("get", "/api/eval-datasets/{id}"),
     ("post", "/api/eval-datasets"),
     ("post", "/api/eval-datasets/{id}/freeze"),
+    # revision 2.14 row 5: capture sessions requested from the dashboard
+    ("get", "/api/capture-requests"),
+    ("post", "/api/capture-requests"),
     ("get", "/api/eval-datasets/{id}/packet"),
 }
 # The record's prose says 17 paths; its own 22-operation table has 18 (13 new). The operation
@@ -297,9 +300,12 @@ def check_wave2_discrepancy_contract(spec, errors):
     if set(schemas.get("CitedEvidence", {}).get("required", [])) != {
         "source_id",
         "source_ref",
+        "title",
         "available_at",
     }:
-        errors.append("B19 CitedEvidence must require source_id, source_ref, available_at")
+        errors.append(
+            "B19 CitedEvidence must require source_id, source_ref, title (rev 2.14), available_at"
+        )
 
 
 B19_STATES = ["not_requested", "queued", "running", "done", "failed", "deferred"]

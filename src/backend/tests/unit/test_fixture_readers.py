@@ -229,6 +229,7 @@ def venue(**kw):
         "state": "down",
         "last_success_at": None,
         "rejection_rate": None,
+        "reachability": None,
         "recent_events": [],
     }
     return {**base, **kw}

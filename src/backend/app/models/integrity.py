@@ -103,6 +103,10 @@ APP_PRIVILEGES: dict[str, frozenset[str]] = {
     },
     # The lease is readable column by column only: capability_sha256 is never readable (A-28).
     "run_leases": frozenset(),
+    # Revision 2.14 row 5: the capture queue, written only through its four definer procedures
+    "capture_requests": frozenset({"SELECT"}),
+    # Revision 2.14 row 9: reachability probes, written only through record_venue_probe
+    "venue_probes": frozenset({"SELECT"}),
 }
 
 # What edgewise_worker may hold, on every relation it holds anything on (record §17.12). Absent
@@ -861,6 +865,31 @@ GUARDED: dict[str, dict[str, tuple[Guard, ...]]] = {
         ),
         "UPDATE": (Guard(Mechanism.TRIGGER, "results are append-only"),),
         "DELETE": (Guard(Mechanism.TRIGGER, "results are append-only"),),
+    },
+    # --- revision 2.14 row 5: capture sessions requested from the dashboard ---
+    "capture_requests": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "one open request; bounded length; state fields agree"),
+            Guard(Mechanism.PRIVILEGE, "created only through request_capture_session"),
+        ),
+        "UPDATE": (
+            Guard(Mechanism.CONSTRAINT, "state fields agree; done needs its session"),
+            Guard(
+                Mechanism.PRIVILEGE,
+                "moved only by claim_capture_request, attach_capture_session and "
+                "finish_capture_request",
+            ),
+        ),
+        "DELETE": (Guard(Mechanism.PRIVILEGE, "no application role deletes a request"),),
+    },
+    # --- revision 2.14 row 9: venue reachability probes ---
+    "venue_probes": {
+        "INSERT": (
+            Guard(Mechanism.CONSTRAINT, "reachable exactly when no failure; a known failure kind"),
+            Guard(Mechanism.PRIVILEGE, "recorded only through record_venue_probe"),
+        ),
+        "UPDATE": (Guard(Mechanism.TRIGGER, "probes are append-only"),),
+        "DELETE": (Guard(Mechanism.TRIGGER, "probes are append-only"),),
     },
 }
 

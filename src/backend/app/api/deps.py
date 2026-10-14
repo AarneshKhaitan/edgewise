@@ -20,6 +20,7 @@ from app.api.auth import (
     require_provisioned,
     resolve_principal,
 )
+from app.api.capture_requests import CaptureRequests, FixtureCaptureRequests
 from app.api.fixture_readers import (
     FixtureDiscrepancyReader,
     FixtureEvaluationReader,
@@ -39,6 +40,7 @@ from app.evaluation.commands import (
     FixtureEvaluationCommands,
     PostgresEvaluationCommands,
 )
+from app.ingest.capture_queue import PostgresCaptureRequests
 
 Clock = Callable[[], datetime]
 
@@ -56,6 +58,7 @@ class Dependencies:
     clock: Clock
     evaluation: EvaluationReader
     commands: EvaluationCommands
+    capture: CaptureRequests | None = None
 
 
 def build_dependencies(
@@ -68,6 +71,7 @@ def build_dependencies(
     clock: Clock | None = None,
     evaluation: EvaluationReader | None = None,
     commands: EvaluationCommands | None = None,
+    capture: CaptureRequests | None = None,
 ) -> Dependencies:
     """Explicit arguments win (tests and, later, composition roots); otherwise configuration."""
     directory = Path(settings.fixtures_dir) if settings.fixtures_dir else None
@@ -97,8 +101,21 @@ def build_dependencies(
         else:
             evaluation = evaluation or FixtureEvaluationReader(directory)
             commands = commands or FixtureEvaluationCommands()
+    # Revision 2.14 row 5: the capture queue follows the session reader it feeds.
+    if capture is None:
+        if settings.session_reader == "postgres":
+            capture = PostgresCaptureRequests(settings.database_url or "")
+        else:
+            capture = FixtureCaptureRequests(directory)
     return Dependencies(
-        discrepancies, feed_health, sessions, verifier, clock or utc_now, evaluation, commands
+        discrepancies,
+        feed_health,
+        sessions,
+        verifier,
+        clock or utc_now,
+        evaluation,
+        commands,
+        capture,
     )
 
 

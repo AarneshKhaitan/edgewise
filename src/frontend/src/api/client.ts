@@ -45,15 +45,28 @@ export async function apiGet<T>(path: string, params?: Record<string, string | u
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value !== undefined && value !== "") query.set(key, value);
   }
-  const url = `${base}${path}${query.size ? `?${query}` : ""}`;
+  return request<T>("GET", `${path}${query.size ? `?${query}` : ""}`);
+}
 
+/**
+ * The dashboard's only writes (revision 2.14): create and freeze a dataset, start a backtest --
+ * the three granted procedures behind POST /api/eval-datasets, .../freeze and /api/backtests.
+ * There is deliberately no write that captures from venues or calls the model.
+ */
+export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  return request<T>("POST", path, body);
+}
+
+async function request<T>(method: "GET" | "POST", pathAndQuery: string, body?: unknown): Promise<T> {
+  const url = `${base}${pathAndQuery}`;
   const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   const token = tokenProvider();
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let response: Response;
   try {
-    response = await fetch(url, { headers });
+    response = await fetch(url, body === undefined ? { headers } : { method, headers, body: JSON.stringify(body) });
   } catch {
     throw new ApiError(0, "network", "The API could not be reached.");
   }

@@ -31,6 +31,7 @@ def summary(i, *, observed="2026-10-08T14:20:00.000000Z", event="Alpha v Beta", 
         "episode_opened_at": observed,
         "revision_count": 1,
         "mode": mode,
+        "origin": "live",
     }
 
 
@@ -139,6 +140,7 @@ def test_session_pages_cover_every_session_once():
             "sealed_at": None,
             "drain_outcome": None,
             "failure_reason": None,
+            "origin": "live",
         }
         for i in range(25)
     ]
@@ -219,6 +221,7 @@ def test_a_venue_with_no_data_is_reported_unknown_through_the_route():
         "state": "up",
         "last_success_at": None,
         "rejection_rate": None,
+        "reachability": None,
         "recent_events": [],
     }
     client = make_client(feed_health=FixtureFeedHealthReader([venue]))

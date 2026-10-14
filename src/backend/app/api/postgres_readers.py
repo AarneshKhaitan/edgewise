@@ -24,8 +24,22 @@ ID_WIDTH = 20  # ids are bigints; zero-padding makes string order equal numeric 
 
 SESSION_COLUMNS = (
     "id, state, planned_start, planned_end, opened_at, closed_at, sealed_at, "
-    "drain_outcome, failure_reason"
+    "drain_outcome, failure_reason, origin"
 )
+# Revision 2.14 row 6: a row's origin is its capturing session's, never stored twice or inferred.
+SCOPE_ORIGIN = (
+    "(SELECT cs.origin FROM detector_scopes s JOIN session_derivations sd ON sd.id = s.derivation_id "
+    "JOIN collection_sessions cs ON cs.id = sd.session_id WHERE s.id = {scope})"
+)
+
+
+def dataset_origin(dataset: str) -> str:
+    """`demo` when any case of the dataset comes from a demo session."""
+    return (
+        "CASE WHEN EXISTS (SELECT 1 FROM eval_cases oc JOIN discrepancies od "
+        f"ON od.id = oc.discrepancy_id WHERE oc.dataset_id = {dataset} AND "
+        f"{SCOPE_ORIGIN.format(scope='od.scope_id')} = 'demo') THEN 'demo' ELSE 'live' END"
+    )
 
 
 def _ts(value: datetime | None) -> str | None:
@@ -33,7 +47,7 @@ def _ts(value: datetime | None) -> str | None:
 
 
 def _session(row: tuple) -> dict[str, Any]:
-    (sid, state, planned_start, planned_end, opened, closed, sealed, drain, reason) = row
+    (sid, state, planned_start, planned_end, opened, closed, sealed, drain, reason, origin) = row
     return {
         "id": str(sid),
         "state": state,
@@ -44,6 +58,7 @@ def _session(row: tuple) -> dict[str, Any]:
         "sealed_at": _ts(sealed),
         "drain_outcome": drain,
         "failure_reason": reason,
+        "origin": origin,
     }
 
 
@@ -151,7 +166,9 @@ class PostgresDiscrepancyReader:
         "(SELECT j.id FROM explanation_jobs j WHERE j.episode_id=ep.id "
         "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),"
         "coalesce((SELECT j.state FROM explanation_jobs j WHERE j.episode_id=ep.id "
-        "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),'not_requested')"
+        "AND j.episode_revision=d.episode_revision AND j.run_id IS NULL),'not_requested'),"
+        # revision 2.14: the market time, beside the decision time in column 1
+        "d.observed_at," + SCOPE_ORIGIN.format(scope="d.scope_id")
     )
     FROM = (
         "FROM discrepancies d JOIN events e ON e.id=d.event_id "
@@ -170,7 +187,8 @@ class PostgresDiscrepancyReader:
             "outcome": outcome,
             "venues": [],
             "divergence": float(statistic),
-            "observed_at": _ts(detected),
+            "observed_at": _ts(row[16]),  # market time: the qualifying snapshot (rev 2.14)
+            "detected_at": _ts(detected),  # decision time: audit, processing, evidence cutoff
             "screening_label": label,
             "threshold_ref": threshold,
             "explanation_state": explanation_state,
@@ -181,10 +199,12 @@ class PostgresDiscrepancyReader:
             "episode_opened_at": _ts(opened_at),
             "revision_count": revisions,
             "mode": "live" if is_live else "replay",
+            "origin": row[17],
         }
 
     @staticmethod
-    def _fill_venues(conn: psycopg.Connection, summary: dict[str, Any], detected: datetime) -> None:
+    def _fill_venues(conn: psycopg.Connection, summary: dict[str, Any], observed: datetime) -> None:
+        """Each venue's quote, aged at the market observation, not at the processing time."""
         rows = conn.execute(
             "SELECT v.slug, dq.implied_probability, dq.provider_ts, dq.received_ts "
             "FROM discrepancy_quotes dq JOIN venues v ON v.id=dq.venue_id "
@@ -197,7 +217,7 @@ class PostgresDiscrepancyReader:
                 "price": float(price),
                 "observed_at": _ts(provider_ts or received_ts),
                 "freshness_seconds": max(
-                    0, int((detected - (provider_ts or received_ts)).total_seconds())
+                    0, int((observed - (provider_ts or received_ts)).total_seconds())
                 ),
             }
             for slug, price, provider_ts, received_ts in rows
@@ -242,13 +262,13 @@ class PostgresDiscrepancyReader:
                 items = []
                 for row in rows:
                     item = self._summary_row(row)
-                    self._fill_venues(conn, item, row[1])
+                    self._fill_venues(conn, item, row[16])
                     items.append(item)
         except psycopg.Error as exc:
             raise ReaderUnavailable(type(exc).__name__) from None
         chunk = items[:limit]
         last = chunk[-1] if chunk else None
-        next_key = (last["observed_at"], last["id"].zfill(ID_WIDTH)) if len(items) > limit else None
+        next_key = (last["detected_at"], last["id"].zfill(ID_WIDTH)) if len(items) > limit else None
         return Page(chunk, next_key)
 
     def _get(self, discrepancy_id: str) -> dict[str, Any] | None:
@@ -263,7 +283,7 @@ class PostgresDiscrepancyReader:
                 if row is None:
                     return None
                 detail = self._summary_row(row)
-                self._fill_venues(conn, detail, row[1])
+                self._fill_venues(conn, detail, row[16])
         except psycopg.Error as exc:
             raise ReaderUnavailable(type(exc).__name__) from None
         detail["attribution"] = (
@@ -281,7 +301,7 @@ class PostgresDiscrepancyReader:
                     (job_id,),
                 ).fetchone()
                 evidence = conn.execute(
-                    "SELECT i.source_id, i.source_ref, i.available_at FROM explanation_evidence c "
+                    "SELECT i.source_id, i.source_ref, i.title, i.available_at FROM explanation_evidence c "
                     "JOIN evidence_items i ON i.id=c.evidence_item_id WHERE c.job_id=%s "
                     "ORDER BY c.cited_ordinal",
                     (job_id,),
@@ -293,7 +313,8 @@ class PostgresDiscrepancyReader:
             "confidence": None if confidence is None else float(confidence),
             "narrative": narrative,
             "evidence": [
-                {"source_id": s, "source_ref": r, "available_at": _ts(a)} for s, r, a in evidence
+                {"source_id": s, "source_ref": r, "title": t, "available_at": _ts(a)}
+                for s, r, t, a in evidence
             ],
         }
 
@@ -309,6 +330,8 @@ class PostgresFeedHealthReader:
     dashboard opened long after a session re-evaluates rather than showing a stale projection."""
 
     RECENT_EVENTS = 10
+    # Revision 2.14 row 9: a probe older than this says nothing about now (worker stopped).
+    REACHABILITY_FRESH_SECONDS = 90
 
     def __init__(self, database_url: str, policy_path: str | None = None):
         from app.health.evaluator import DEFAULT_POLICY, load_health_policy
@@ -338,6 +361,12 @@ class PostgresFeedHealthReader:
                         "WHERE venue_id=%s",
                         (venue_id,),
                     ).fetchone()
+                    probe = conn.execute(
+                        "SELECT reachable, checked_at, failure, latency_ms FROM venue_probes "
+                        "WHERE venue_id = %s AND checked_at >= %s - make_interval(secs => %s) "
+                        "ORDER BY checked_at DESC, id DESC LIMIT 1",
+                        (venue_id, at, self.REACHABILITY_FRESH_SECONDS),
+                    ).fetchone()
                     events = conn.execute(
                         "SELECT occurred_at, from_state, to_state, reason FROM feed_health_events "
                         "WHERE venue_id=%s ORDER BY id DESC LIMIT %s",
@@ -349,6 +378,14 @@ class PostgresFeedHealthReader:
                             "state": state,
                             "last_success_at": _ts(last_success),
                             "rejection_rate": None if rate is None else float(rate),
+                            "reachability": None
+                            if probe is None
+                            else {
+                                "reachable": probe[0],
+                                "checked_at": _ts(probe[1]),
+                                "failure": probe[2],
+                                "latency_ms": probe[3],
+                            },
                             "recent_events": [
                                 {
                                     "at": _ts(occurred),
@@ -391,11 +428,12 @@ RUN_COLUMNS = (
     "ON j.id = a.job_id WHERE j.run_id = r.id), "
     "(SELECT count(*) FROM eval_cases c WHERE c.dataset_id = r.dataset_id AND NOT EXISTS "
     "(SELECT 1 FROM run_case_results x WHERE x.run_id = r.id AND x.case_key = c.case_key)), "
-    "r.failure_reason, (SELECT m.manifest_sha256 FROM run_input_manifests m WHERE m.run_id = r.id)"
+    "r.failure_reason, (SELECT m.manifest_sha256 FROM run_input_manifests m WHERE m.run_id = r.id), "
+    + dataset_origin("r.dataset_id")
 )
 DATASET_COLUMNS = (
     "d.id, d.slug, d.state, (SELECT count(*) FROM eval_cases c WHERE c.dataset_id = d.id), "
-    "d.created_at, d.frozen_at, d.manifest_sha256"
+    "d.created_at, d.frozen_at, d.manifest_sha256, " + dataset_origin("d.id")
 )
 
 
@@ -413,11 +451,12 @@ def _run(row: tuple) -> dict[str, Any]:
         "bound_count": bound,
         "attempted_count": attempted,
         "unfinished_count": unfinished,
+        "origin": row[9],
     }
 
 
 def _dataset(row: tuple) -> dict[str, Any]:
-    did, slug, state, cases, created, frozen, digest = row
+    did, slug, state, cases, created, frozen, digest, origin = row
     return {
         "id": str(did),
         "name": slug,
@@ -426,6 +465,7 @@ def _dataset(row: tuple) -> dict[str, Any]:
         "created_at": _ts(created),
         "frozen_at": _ts(frozen),
         "manifest_digest": _digest_ref(digest),
+        "origin": origin,
     }
 
 
@@ -557,9 +597,57 @@ class PostgresEvaluationReader:
             "backtest": _run(row),
             "failure_reason": row[7],
             "analytics": self._figures(int(run_id)),
+            "cases": self._run_cases(int(run_id)),
             "run_id": int(run_id),
             "manifest_ref": _digest_ref(row[8]),
         }
+
+    def _run_cases(self, run_id: int) -> list[dict[str, Any]]:
+        """Every case of the run's dataset with the model's answer (revision 2.14). The reference
+        label is never selected: a run page shows what the model said, not what it was scored on."""
+        rows = self._rows(
+            "SELECT c.case_key, e.description, j.id, j.state, j.defer_reason, res.outcome_class "
+            "FROM backtest_runs r JOIN eval_cases c ON c.dataset_id = r.dataset_id "
+            "JOIN discrepancies d ON d.id = c.discrepancy_id JOIN events e ON e.id = d.event_id "
+            "LEFT JOIN run_case_inputs i ON i.run_id = r.id AND i.case_key = c.case_key "
+            "LEFT JOIN explanation_jobs j ON j.id = i.explanation_job_id "
+            "LEFT JOIN run_case_results res ON res.run_id = r.id AND res.case_key = c.case_key "
+            "WHERE r.id = %s ORDER BY c.discrepancy_id",
+            (run_id,),
+        )
+        cases = []
+        for key, event, job, state, defer_reason, outcome in rows:
+            attribution = None
+            if state == "done":
+                (classification, confidence, narrative), *_ = self._rows(
+                    "SELECT classification, confidence, narrative FROM explanations WHERE job_id = %s",
+                    (job,),
+                )
+                attribution = {
+                    "classification": classification,
+                    "confidence": None if confidence is None else float(confidence),
+                    "narrative": narrative,
+                    "evidence": [
+                        {"source_id": s, "source_ref": r, "title": t, "available_at": _ts(a)}
+                        for s, r, t, a in self._rows(
+                            "SELECT i.source_id, i.source_ref, i.title, i.available_at "
+                            "FROM explanation_evidence c JOIN evidence_items i "
+                            "ON i.id = c.evidence_item_id WHERE c.job_id = %s ORDER BY c.cited_ordinal",
+                            (job,),
+                        )
+                    ],
+                }
+            cases.append(
+                {
+                    "case_id": key,
+                    "event": event,
+                    "explanation_state": state or "queued",
+                    "outcome": outcome,
+                    "defer_reason": defer_reason,
+                    "attribution": attribution,
+                }
+            )
+        return cases
 
     def _analytics(self) -> dict[str, Any]:
         """The latest COMPLETED run's figures. A partial run never enters (C-3, PROC-02), and
@@ -636,8 +724,8 @@ class PostgresEvaluationReader:
                 if found is None:
                     return None
                 cases = []
-                for key, event, outcome, detected in conn.execute(
-                    "SELECT c.case_key, e.description, o.slug, d.detected_at FROM eval_cases c "
+                for key, event, outcome, observed in conn.execute(
+                    "SELECT c.case_key, e.description, o.slug, d.observed_at FROM eval_cases c "
                     "JOIN discrepancies d ON d.id = c.discrepancy_id "
                     "JOIN events e ON e.id = d.event_id "
                     "JOIN canonical_outcomes o ON o.id = d.canonical_outcome_id "
@@ -645,7 +733,7 @@ class PostgresEvaluationReader:
                     (did,),
                 ).fetchall():
                     case: dict[str, Any] = {"id": key}
-                    PostgresDiscrepancyReader._fill_venues(conn, case, detected)
+                    PostgresDiscrepancyReader._fill_venues(conn, case, observed)
                     cases.append(
                         {
                             "case_id": key,

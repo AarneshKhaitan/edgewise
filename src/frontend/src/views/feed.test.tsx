@@ -8,12 +8,17 @@ import { fail, mockApi, ok, renderAt } from "../test/harness";
 
 const page = feedPage as DiscrepancyPage;
 
+/** Every observation on screen: each episode's latest in full, the rest in its earlier table. */
+const observationCount = () =>
+  screen.queryAllByTestId("discrepancy").length + screen.queryAllByTestId("earlier-observation").length;
+
 describe("feed (UC1)", () => {
   it("renders every discrepancy with experimental screening and no explanation job", async () => {
     mockApi({ "/api/discrepancies": ok({ ...page, next_cursor: null }) });
     renderAt("/");
     const rows = await screen.findAllByTestId("discrepancy");
-    expect(rows).toHaveLength(6);
+    expect(rows).toHaveLength(2); // one full card per episode: its latest observation
+    expect(observationCount()).toBe(6); // and every observation still on screen
 
     expect(rows.every((r) => r.querySelector('[data-kind="not_requested"]'))).toBe(true);
     expect(rows[0]).toHaveTextContent("Experimental screening");
@@ -54,7 +59,7 @@ describe("feed (UC1)", () => {
     mockApi({ "/api/discrepancies": ok(feedEmpty) });
     renderAt("/");
     const empty = await screen.findByTestId("empty");
-    expect(empty).toHaveTextContent("No live discrepancies right now");
+    expect(empty).toHaveTextContent("No discrepancies right now");
     expect(empty).toHaveTextContent("does not mean the venues agree");
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -97,7 +102,7 @@ describe("feed (UC1)", () => {
     renderAt("/");
     await screen.findAllByTestId("discrepancy");
     fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
-    await waitFor(() => expect(screen.getAllByTestId("discrepancy")).toHaveLength(7));
+    await waitFor(() => expect(observationCount()).toBe(7));
     expect(calls.at(-1)!.searchParams.get("cursor")).toBe(page.next_cursor);
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull(); // no further page
   });
@@ -113,10 +118,10 @@ describe("episode binding (B18)", () => {
     expect(open).toHaveTextContent("Live");
     expect(open).toHaveTextContent("Episode e-11 open");
     expect(open).toHaveTextContent("revision 1 of 1");
-    const closed = within(rows[5]).getByTestId("episode");
+    const closed = within(rows[1]).getByTestId("episode");
     expect(closed).toHaveTextContent("closed: below threshold for three comparable cycles");
-    // Two discrepancies of one episode share its single revision.
-    expect(rows.filter((r) => r.textContent?.includes("Episode e-11"))).toHaveLength(2);
+    // Two discrepancies of one episode share its single revision: one card, shown once.
+    expect(screen.getAllByTestId("episode-card")[0]).toHaveTextContent("Episode e-11: 2 qualifying observations");
   });
 
   it("never presents a replay record as live, and never calls finalization a resolution", async () => {
@@ -142,8 +147,11 @@ describe("episode-level feed (Wave 3 §8.2)", () => {
     const cards = await screen.findAllByTestId("episode-card");
     expect(cards).toHaveLength(2); // six observations, two episodes
     expect(cards[0]).toHaveTextContent("Episode e-11: 2 qualifying observations");
-    expect(within(cards[0]).getAllByTestId("discrepancy")).toHaveLength(2);
-    expect(within(cards[1]).getAllByTestId("discrepancy")).toHaveLength(4);
+    expect(within(cards[0]).getAllByTestId("discrepancy")).toHaveLength(1); // the latest, in full
+    expect(within(cards[0]).getAllByTestId("earlier-observation")).toHaveLength(1);
+    expect(within(cards[1]).getAllByTestId("discrepancy")).toHaveLength(1);
+    expect(within(cards[1]).getAllByTestId("earlier-observation")).toHaveLength(3);
+    expect(within(cards[1]).getByTestId("earlier-observations")).toHaveTextContent("3 earlier observations");
     expect(within(cards[1]).getAllByTestId("episode")[0]).toHaveAttribute("data-state", "closed");
   });
 });

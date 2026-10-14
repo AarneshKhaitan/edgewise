@@ -14,6 +14,8 @@ export type Classification =
 export interface CitedEvidence {
   source_id: string;
   source_ref: string;
+  /** The stored item's human title (rev 2.14). */
+  title: string | null;
   available_at: string;
 }
 
@@ -27,6 +29,9 @@ export type ScreeningLabel = "experimental";
 export type EpisodeState = "open" | "closed";
 export type EpisodeCloseReason = "below_threshold_three_cycles" | "scope_finalized";
 export type Mode = "live" | "replay";
+/** Revision 2.14 row 6: where a session's venue bodies came from. A demo session replays bodies
+ * recorded in earlier live sessions; everything derived from it carries `demo`, from the API. */
+export type Origin = "live" | "demo";
 
 export interface ResponseMetadata {
   generated_at: string;
@@ -51,7 +56,10 @@ export interface DiscrepancySummary {
   outcome: string;
   venues: VenuePrice[];
   divergence: number;
+  /** Market time: the qualifying snapshot reached EDGEWISE (rev 2.14). Quote ages use it. */
   observed_at: string;
+  /** Decision time: when EDGEWISE made the detector decision (audit, feed order). */
+  detected_at: string;
   screening_label: ScreeningLabel;
   threshold_ref: string;
   explanation_state: ExplanationState;
@@ -63,6 +71,7 @@ export interface DiscrepancySummary {
   episode_opened_at: string;
   revision_count: number;
   mode: Mode;
+  origin: Origin;
 }
 
 export interface DiscrepancyPage {
@@ -83,7 +92,18 @@ export interface VenueHealth {
   state: VenueState;
   last_success_at: string | null;
   rejection_rate: number | null;
+  /** Revision 2.14 row 9: the latest status-endpoint probe under 90 s old, between sessions. */
+  reachability: VenueReachability | null;
   recent_events: { at: string; event: string }[];
+}
+
+export type ProbeFailure = "timeout" | "connect_failure" | "tls_failure" | "http_error" | "transport_failure";
+
+export interface VenueReachability {
+  reachable: boolean;
+  checked_at: string;
+  failure: ProbeFailure | null;
+  latency_ms: number | null;
 }
 
 export interface FeedsHealth {
@@ -103,6 +123,7 @@ export interface SessionSummary {
   sealed_at: string | null;
   drain_outcome: "complete" | "incomplete" | null;
   failure_reason: string | null;
+  origin: Origin;
 }
 
 export interface SessionCounts {
@@ -159,6 +180,7 @@ export interface BacktestSummary {
   bound_count: number;
   attempted_count: number;
   unfinished_count: number;
+  origin: Origin;
 }
 
 export interface BacktestPage {
@@ -190,6 +212,17 @@ export interface BacktestDetail {
   backtest: BacktestSummary;
   failure_reason: string | null;
   analytics: AnalyticsFigures | null;
+  /** Rev 2.14: every case with the model's answer. Never a reference label. */
+  cases: BacktestCase[];
+}
+
+export interface BacktestCase {
+  case_id: string;
+  event: string;
+  explanation_state: ExplanationState;
+  outcome: string | null;
+  defer_reason: string | null;
+  attribution: ExplanationAttribution | null;
 }
 
 export interface Analytics {
@@ -227,6 +260,7 @@ export interface EvalDataset {
   created_at: string;
   frozen_at: string | null;
   manifest_digest: string | null;
+  origin: Origin;
 }
 
 export interface EvalDatasetPage {
@@ -239,4 +273,39 @@ export interface EvalDatasetDetail {
   metadata: ResponseMetadata;
   dataset: EvalDataset;
   cases: EvalCase[];
+}
+
+// Revision 2.14: the dashboard's three writes, each one granted procedure.
+export interface BacktestRequest {
+  dataset_id: string;
+  note?: string | null;
+}
+
+export interface EvalDatasetFreeze {
+  confirm: true;
+  expected_case_count: number;
+}
+
+// Revision 2.14 row 5: capture sessions requested from the dashboard and run by the capture worker.
+export type CaptureRequestState = "requested" | "running" | "done" | "failed";
+
+export interface CaptureRequestCreate {
+  origin: Origin;
+  minutes: number;
+}
+
+export interface CaptureRequest {
+  id: string;
+  origin: Origin;
+  minutes: number;
+  state: CaptureRequestState;
+  session_id: string | null;
+  failure_reason: string | null;
+  requested_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface CaptureRequestList {
+  items: CaptureRequest[];
 }

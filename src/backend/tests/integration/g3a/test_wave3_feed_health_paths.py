@@ -147,6 +147,23 @@ def test_h10_a_stale_success_does_not_survive_a_session_boundary(database_at):
         assert event
 
 
+def test_a_demo_session_never_binds_feed_health(database_at):
+    """Revision 2.14 row 6: simulated responses never make a venue look up, degraded or down."""
+    with connect(database_at("head"), autocommit=True) as conn:
+        live = open_session(conn, T)
+        success(conn, live, "kalshi", T + timedelta(seconds=5))
+        assert evaluate(conn, T + timedelta(seconds=10)) == "up"
+        demo = open_session(conn, T + timedelta(seconds=20))
+        conn.execute("SET session_replication_role = replica")  # origin is fixed once planned
+        conn.execute("UPDATE collection_sessions SET origin = 'demo' WHERE id = %s", (demo,))
+        conn.execute("SET session_replication_role = origin")
+        success(conn, demo, "kalshi", T + timedelta(seconds=25))
+        # still bound to the live session, judged on its own success alone
+        assert evaluate(conn, T + timedelta(seconds=30)) == "up"
+        state, session, last_success, *_ = _state(conn)
+        assert (state, session, last_success) == ("up", live, T + timedelta(seconds=5))
+
+
 def test_h11_attempt_window_definitions(database_at):
     with connect(database_at("head"), autocommit=True) as conn:
         sid = open_session(conn, T)

@@ -1,0 +1,48 @@
+{
+  "items": [
+    {
+      "id": "4",
+      "origin": "demo",
+      "minutes": 1,
+      "state": "requested",
+      "session_id": null,
+      "failure_reason": null,
+      "requested_at": "2026-10-11T09:05:00.000000Z",
+      "started_at": null,
+      "finished_at": null
+    },
+    {
+      "id": "3",
+      "origin": "live",
+      "minutes": 2,
+      "state": "failed",
+      "session_id": null,
+      "failure_reason": "Live capture is not enabled on the capture worker.",
+      "requested_at": "2026-10-11T08:59:00.000000Z",
+      "started_at": "2026-10-11T08:59:01.000000Z",
+      "finished_at": "2026-10-11T08:59:01.200000Z"
+    },
+    {
+      "id": "2",
+      "origin": "demo",
+      "minutes": 1,
+      "state": "done",
+      "session_id": "6",
+      "failure_reason": null,
+      "requested_at": "2026-10-11T07:59:50.000000Z",
+      "started_at": "2026-10-11T07:59:52.000000Z",
+      "finished_at": "2026-10-11T08:01:30.000000Z"
+    },
+    {
+      "id": "1",
+      "origin": "live",
+      "minutes": 1,
+      "state": "running",
+      "session_id": "5",
+      "failure_reason": null,
+      "requested_at": "2026-10-10T07:59:50.000000Z",
+      "started_at": "2026-10-10T07:59:52.000000Z",
+      "finished_at": null
+    }
+  ]
+}

@@ -106,6 +106,9 @@ EVALUATION_WRITES = {
     ("post", "/api/eval-datasets/{id}/freeze"): "freeze_eval_dataset",
 }
 COMMANDS = API.parent / "evaluation" / "commands.py"
+# Revision 2.14 row 5: one more write, the same shape -- one granted procedure, outside app/api.
+CAPTURE_WRITES = {("post", "/api/capture-requests"): "request_capture_session"}
+CAPTURE_QUEUE = API.parent / "ingest" / "capture_queue.py"
 
 
 def test_every_non_get_operation_is_a_stub_or_a_granted_procedure():
@@ -118,7 +121,16 @@ def test_every_non_get_operation_is_a_stub_or_a_granted_procedure():
     }
     stub_writes = {(m.lower(), p) for m, p, _, _ in CONTRACT_ONLY if m != "GET"}
     assert stub_writes == {("put", "/api/config"), ("put", "/api/prefs")}
-    assert writes == stub_writes | set(EVALUATION_WRITES), "an unaccounted write route exists"
+    assert writes == stub_writes | set(EVALUATION_WRITES) | set(CAPTURE_WRITES), (
+        "an unaccounted write route exists"
+    )
+
+
+def test_the_capture_write_only_calls_its_granted_procedure():
+    text = CAPTURE_QUEUE.read_text(encoding="utf-8")
+    assert not WRITE_SQL.search(text)
+    called = set(re.findall(r"SELECT (\w+)\(", text))
+    assert called == set(CAPTURE_WRITES.values())
 
 
 def test_the_evaluation_writes_only_call_their_granted_procedures():

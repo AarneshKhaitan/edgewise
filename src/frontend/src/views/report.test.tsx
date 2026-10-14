@@ -20,7 +20,9 @@ describe("report (UC2)", () => {
     expect(screen.getByText("Divergence: 7.0 pts")).toBeInTheDocument();
 
     expect(screen.getByText("Experimental screening")).toBeInTheDocument();
-    expect(screen.getByText(/Threshold: synthetic-wave2-v1/)).toBeInTheDocument();
+    expect(screen.getByText("synthetic-wave2-v1")).toBeInTheDocument();
+    expect(screen.getByText("synthetic-wave2-v1").parentElement).toHaveTextContent("Threshold: synthetic-wave2-v1");
+    expect(screen.queryByTestId("demo-threshold")).toBeNull(); // an ordinary reference is not tagged
     expect(screen.getByText(/Explanation not requested/)).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Evidence" })).toBeNull();
   });
@@ -49,7 +51,8 @@ describe("report (UC2)", () => {
     );
     const evidence = screen.getByRole("list", { name: "Evidence" });
     const items = within(evidence).getAllByRole("listitem");
-    expect(items.map((i) => i.textContent?.split(" · ")[1])).toEqual(["item-1", "item-2"]);
+    expect(items.map((i) => i.getAttribute("title"))).toEqual(["item-1", "item-2"]); // cited order
+    expect(items[0]).toHaveTextContent("Fixture news item: rate-decision preview"); // the stored title
     expect(screen.getByText(/Explanation available/)).toBeInTheDocument();
   });
 
@@ -82,6 +85,31 @@ describe("report (UC2)", () => {
     renderAt("/d/d-1006");
     expect(await screen.findByText(copy)).toBeInTheDocument();
     expect(screen.queryByTestId("classification")).toBeNull();
+  });
+
+  it("says no explanation worker has picked up a job still queued after 30 seconds", async () => {
+    const old = new Date(Date.now() - 5 * 60_000).toISOString();
+    mockApi({ [at("d-1006")]: ok({ ...detail, explanation_state: "queued", detected_at: old }) });
+    renderAt("/d/d-1006");
+    expect(await screen.findByTestId("no-explain-worker")).toHaveTextContent(
+      "no explanation worker has picked this up yet",
+    );
+  });
+
+  it("shows no worker warning while a job is freshly queued or in any other state", async () => {
+    const now = new Date().toISOString();
+    mockApi({ [at("d-1006")]: ok({ ...detail, explanation_state: "queued", detected_at: now }) });
+    renderAt("/d/d-1006");
+    await screen.findByText(/Explanation queued/);
+    expect(screen.queryByTestId("no-explain-worker")).toBeNull();
+  });
+
+  it("never warns about the worker when the job is running, even late", async () => {
+    const old = new Date(Date.now() - 5 * 60_000).toISOString();
+    mockApi({ [at("d-1006")]: ok({ ...detail, explanation_state: "running", detected_at: old }) });
+    renderAt("/d/d-1006");
+    await screen.findByText(/Explanation in progress/);
+    expect(screen.queryByTestId("no-explain-worker")).toBeNull();
   });
 
   it("labels first-party market evidence as context, not proof (revision 2.13)", async () => {

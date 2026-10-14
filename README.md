@@ -56,7 +56,7 @@ Documents are named `EDGEWISE_<Document>_v<version>.<ext>`, for example `EDGEWIS
 ### What must never be committed
 
 - `graphify-out/` and any other Graphify-generated file. It holds full copies of submitted documents and is ignored in `.gitignore`; do not force-add it.
-- Secrets: `.env` files, API keys, tokens and credentials. Only `.env.example`, with empty values, is committed.
+- Secrets: `.env` files, API keys, tokens and credentials. Only `.env.example`, with empty credential values, is committed.
 - Provider data obtained under paid or restricted terms.
 - Build and environment output: `.venv/`, `node_modules/`, `dist/` and `__pycache__/`.
 
@@ -152,6 +152,15 @@ client used to call `http://127.0.0.1:8000` directly, which is a different origi
 server, and `EDGEWISE_CORS_ORIGINS` is empty in `.env.example` — so a fresh clone could not call
 the API at all, from any browser. Proxying removes the failure rather than documenting around it.
 
+**Without the API: `npm run dev:fixtures`.** One process, no Python, no database. The dev server
+answers `/api`, `/health` and `/ready` itself from `docs/api/fixtures` (`dev/fixtureApi.ts`), using the
+same relative requests, and the page shows the demonstration-data banner. A **Fixture scenarios**
+panel (bottom right, development only) switches what it answers, so every documented state can be put
+on screen on purpose: each explanation state, `unresolved`, an empty feed, `401`/`403`/`501`/`503`,
+a rejected cursor, a refresh that fails with data on screen, an unreachable API, a slow response.
+It never runs in a build or in the tests, and it is not evidence that the real API works: the
+two-process path above is.
+
 Set `EDGEWISE_CORS_ORIGINS` only for a **split-origin deployment**, where the dashboard is served
 from somewhere other than the API. `VITE_API_URL` overrides the client's base for that case.
 
@@ -197,4 +206,4 @@ The API is **fail-closed**: every `/api/*` route answers `501 not_implemented` u
 
 `/ready` reports Postgres as required and Redis as optional: with Redis stopped it answers `degraded` (200); with Postgres stopped it answers `unavailable` (503). `/health` never touches a dependency.
 
-Only `.env.example` is committed, and it lists **every** variable the project will require, grouped by the phase that first reads it — unread keys are ignored, so the file is a map rather than a minimum. The model and email credentials are named but **must stay empty** until D5 settles the provider-side spend cap; a test asserts the committed template carries no credential value.
+Only `.env.example` is committed. It lists the variables the code reads from `.env`, prefilled for the local demo; settings for later phases are in the Build Plan, section 06, and join the template when the code that reads them lands. The worker switches (`EDGEWISE_EXPLAIN_MODE`, the call cap, live capture and the rest) are read from the PowerShell window only and are listed there as comments. The Groq and Odds API credentials are named but **stay empty** in the template; a test asserts the committed template carries no credential value.

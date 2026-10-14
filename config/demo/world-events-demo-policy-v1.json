@@ -1,0 +1,22 @@
+{
+  "policy_id": "demo-world-policy",
+  "policy_version": 1,
+  "status": "DEMO ONLY (WAVE-04-ACCEPTANCE rev 2.14 row 6): the approved v2 threshold and freshness, with a 10 s cadence so a one-minute demo session has several cycles. Never used for a live capture.",
+  "screening_label": "experimental",
+  "values": {
+    "poll_cadence_seconds": 10,
+    "freshness_seconds": 70,
+    "alignment_seconds": 5,
+    "health_deadline_seconds": 140,
+    "detector_threshold": "0.01"
+  },
+  "provenance": {
+    "mapping_artefact": "config/demo/world-events-demo-mapping-v1.json",
+    "mapping_version": 1,
+    "mapping_canonical_sha256": "cc9886a87bd8093b99aa831a76d92591403dcacd71d42c972ab857363bda0bfd",
+    "transform_version": 2,
+    "transform": "decimal-odds-devig-v1+probability-own-bid-normalised-v1",
+    "detector_method": "cross-venue-range-v1"
+  },
+  "threshold_ref": "demo-world-policy-v1@df6fc760ade8"
+}

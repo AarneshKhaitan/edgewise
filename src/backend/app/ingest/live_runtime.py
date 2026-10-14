@@ -20,7 +20,7 @@ from app.ingest.capture_config import (
 from app.ingest.capture_worker import VenueRuntime
 from app.ingest.controlled_mapping import load_controlled_mapping
 from app.ingest.http_transport import AsyncHttpTransport
-from app.ingest.live_capture import run_concurrent_live_session
+from app.ingest.live_capture import SyncTransport, run_concurrent_live_session
 from app.ingest.payload_store import PayloadStore
 from app.ingest.protocol import AdapterContext, RawResponse, RequestSpec
 from app.ingest.providers import KalshiAdapter, OddsApiAdapter, PolymarketAdapter
@@ -110,14 +110,21 @@ def _provider_runtimes(database_url: str, config: CaptureConfig) -> tuple[VenueR
 
 
 def run_live_session(
-    settings: Settings, *, config_path: str | Path | None = None, stop_requested=None
+    settings: Settings,
+    *,
+    config_path: str | Path | None = None,
+    stop_requested=None,
+    transport: SyncTransport | None = None,
 ) -> None:
-    """Run exactly the configured existing planned session; no loop creates/restarts sessions."""
+    """Run exactly the configured existing planned session; no loop creates/restarts sessions.
+
+    `transport` replaces the venues' public APIs only for a demo session (revision 2.14 row 6)."""
     config = _live_config(settings, config_path)
     assert settings.database_url and settings.blob_uri and config.active_session_id
     runtimes = _provider_runtimes(settings.database_url, config)
-    odds_key = settings.odds_api_key.get_secret_value() if settings.odds_api_key else None
-    transport = _OneRequestTransport(odds_key)
+    if transport is None:
+        odds_key = settings.odds_api_key.get_secret_value() if settings.odds_api_key else None
+        transport = _OneRequestTransport(odds_key)
     health_hook = None
     if config.health_policy_artefact:
         policy = load_health_policy(config.health_policy_artefact)

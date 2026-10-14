@@ -10,6 +10,7 @@ from app.api.deps import Dependencies, build_dependencies
 from app.api.errors import register_error_handlers
 from app.api.probes import Probe, default_probes
 from app.api.routers import (
+    capture,
     contract_only,
     discrepancies,
     evaluation,
@@ -72,4 +73,5 @@ def create_app(
         app.include_router(router.router)
     app.include_router(evaluation.runs)
     app.include_router(evaluation.datasets)
+    app.include_router(capture.router)
     return app

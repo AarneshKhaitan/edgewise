@@ -21,13 +21,14 @@ from app.core.config import Settings
 from app.detector.worker import DetectorConfig, _queue_if_new, consume_batch
 from app.explain.budget import configure_budgets, record_price
 from app.explain.client import ProviderResponse
+from app.explain.demo_news import DemoNewsEvidenceSource
 from app.explain.first_party import (
     FIRST_PARTY_SOURCES,
     LIQUIDITY_NOTE,
     FirstPartyEvidenceSource,
     live_policy,
 )
-from app.explain.g5a import PacedClient
+from app.explain.g5a import DEFAULT_PACE_SECONDS, PacedClient
 from app.explain.orchestration import queued_live_jobs
 from app.explain.pipeline import ExplanationPipeline
 from app.explain.validator import Rejected, validate
@@ -35,6 +36,7 @@ from app.explain.worker import (
     WorkerRefused,
     check_startup,
     live_job_refs,
+    pace_seconds_from,
     pipeline_config,
     run_explain_worker,
     run_pass,
@@ -43,6 +45,7 @@ from app.ingest.payload_store import PayloadStore
 from tests.integration.g3a.test_0010_detector import _backlog_history
 from tests.support import evaluation as ev
 from tests.support import explain as x
+from tests.support.contract import assert_conforms
 from tests.support.explain_fakes import FakeClient, attribution, completion, ok
 
 pytestmark = [
@@ -174,6 +177,20 @@ def test_first_party_evidence_is_deterministic_market_data_with_the_policy_refer
     assert all(f["beyond_freshness"] == (Decimal(f["age_seconds"]) > 70) for f in ages)
     assert {f["note"] for f in books} == {LIQUIDITY_NOTE}  # context, never a cause
     assert all(f["book_state"] in ("two_sided", "one_sided", "empty") for f in books)
+    # revision 2.14 row 7: each age against the freshest compared quote, and the ask's basis
+    gaps = [Decimal(f["older_than_freshest_quote_by_seconds"]) for f in ages]
+    assert min(gaps) == 0 and all(g >= 0 for g in gaps)
+    assert all(f["ask_basis"] in ("direct", "implied_from_opposite_bid", None) for f in books)
+    assert all((f["ask_basis"] is None) == (f["ask"] is None) for f in books)
+    assert all(i.source_ref.startswith("observed-age-v4:") for i in items)
+    assert all(f["alignment_seconds"] == "15" for f in ages)  # the live policy's own window
+    assert all(
+        f["lags_freshest_beyond_alignment"]
+        == (Decimal(f["older_than_freshest_quote_by_seconds"]) > 15)
+        for f in ages
+    )
+    # revision 2.14 row 8: a live episode never receives simulated news
+    assert DemoNewsEvidenceSource(conn).candidates(episode_id=episode, cutoff=cutoff) == []
     assert source.candidates(episode_id=episode, cutoff=cutoff - timedelta(days=1)) == []
 
 
@@ -313,6 +330,19 @@ def test_the_worker_refuses_to_start_outside_its_process_local_limits(tmp_path, 
     settings = _settings("postgresql://u:p@db/x", base.pop("blob_uri"), **base)
     with pytest.raises(WorkerRefused, match=message):
         check_startup(settings, cap)
+
+
+@pytest.mark.parametrize(
+    ("raw", "pace"), [(None, DEFAULT_PACE_SECONDS), ("", DEFAULT_PACE_SECONDS), ("15", 15.0)]
+)
+def test_the_operator_may_shorten_the_pace_down_to_its_floor(raw, pace):
+    assert pace_seconds_from(raw) == pace
+
+
+@pytest.mark.parametrize("raw", ["9.9", "0", "-5", "fast", "nan"])
+def test_a_pace_below_the_floor_refuses_to_start(raw):
+    with pytest.raises(WorkerRefused, match="EDGEWISE_EXPLAIN_PACE_SECONDS"):
+        pace_seconds_from(raw)
 
 
 class _Log:
@@ -512,3 +542,122 @@ def test_a_spent_cap_defers_the_job_in_progress_and_leaves_an_unstarted_job_queu
     assert untouched == dict.fromkeys(untouched, 0)  # never bound, reserved or attempted
     assert _ledgers(settings.database_url) == cap.at_block  # the cap stop moved no money
     assert queued_live_jobs(conn) == [second]  # a later approved run will find it
+
+
+# --- backtests started from the dashboard, drained by the same worker (revision 2.14, row 2) ---------
+
+
+def _queued_backtest(conn, url: str) -> int:
+    """A frozen dataset over two real discrepancies and a run queued exactly as the API creates it."""
+    from app.evaluation.runner import account_budget_ref
+
+    ids = ev.discrepancies(url)
+    analyst = x.human(conn, privileged=True)
+    conn.execute(
+        "INSERT INTO budget_ledger (budget_ref, scope, account_id, cap_cents, daily_calls_cap, "
+        "updated_at) VALUES (%s, 'account', %s, 1000, 25, now())",
+        (account_budget_ref(analyst), analyst),
+    )
+    dataset = ev.dataset(
+        conn, analyst, [ev.case(ids[0], "stale_pricing"), ev.case(ids[1], "liquidity_driven")]
+    )
+    return ev.run(conn, analyst, dataset)
+
+
+def test_with_the_model_off_a_queued_backtest_runs_and_every_case_is_deferred(world):
+    from app.explain.worker import run_backtests
+
+    conn, store, settings = world
+    run = _queued_backtest(conn, settings.database_url)
+    assert run_backtests(conn, store, None, settings) == {run: "completed"}
+    outcomes = [
+        r[0]
+        for r in conn.execute(
+            "SELECT outcome_class FROM run_case_results WHERE run_id = %s", (run,)
+        ).fetchall()
+    ]
+    assert outcomes == ["deferred", "deferred"]  # settled as deferred, never classified
+    assert x.count(conn, "explanation_attempts") == 0  # nothing reserved, nothing sent
+    defer = {
+        r[0]
+        for r in conn.execute(
+            "SELECT defer_reason FROM explanation_jobs WHERE run_id = %s", (run,)
+        ).fetchall()
+    }
+    assert defer == {"provider_unavailable"}
+
+
+def test_a_spent_cap_leaves_a_queued_backtest_queued(world):
+    from app.explain.worker import run_backtests
+
+    conn, store, settings = world
+    run = _queued_backtest(conn, settings.database_url)
+    fake = FakeClient()
+    assert run_backtests(conn, store, PacedClient(fake, pace=0, max_calls=0), settings) == {
+        run: "queued"
+    }
+    assert fake.calls == []
+    assert conn.execute("SELECT state FROM backtest_runs WHERE id = %s", (run,)).fetchone() == (
+        "queued",
+    )
+
+
+def test_with_the_model_on_a_backtest_explains_its_cases_from_first_party_evidence(world):
+    from app.explain.worker import run_backtests
+    from tests.integration.wave4.test_integration_exit import CitingClient
+
+    conn, store, settings = world
+    run = _queued_backtest(conn, settings.database_url)
+    client = CitingClient("stale_pricing")
+    assert run_backtests(conn, store, PacedClient(client, pace=0, max_calls=4), settings) == {
+        run: "completed"
+    }
+    assert len(client.calls) == 2  # one call per case, within the cap
+    outcomes = sorted(
+        r[0]
+        for r in conn.execute(
+            "SELECT outcome_class FROM run_case_results WHERE run_id = %s", (run,)
+        ).fetchall()
+    )
+    assert outcomes == ["stale_pricing", "stale_pricing"]
+    figures = {
+        m: (n, d)
+        for m, n, d in conn.execute(
+            "SELECT metric, numerator, denominator FROM backtest_results WHERE run_id = %s", (run,)
+        ).fetchall()
+    }
+    assert figures["coverage"] == (2, 2) and figures["accuracy"] == (1, 2)
+
+
+def test_a_run_detail_serves_each_cases_explanation_and_never_its_label(world):
+    from app.api.postgres_readers import PostgresEvaluationReader
+    from app.explain.worker import run_backtests
+    from tests.api.conftest import make_client
+    from tests.integration.wave4.test_integration_exit import CitingClient
+
+    conn, store, settings = world
+    run = _queued_backtest(conn, settings.database_url)
+    run_backtests(
+        conn, store, PacedClient(CitingClient("stale_pricing"), pace=0, max_calls=4), settings
+    )
+    client = make_client(evaluation=PostgresEvaluationReader(settings.database_url))
+    response = client.get(f"/api/backtests/{run}")
+    assert_conforms("get", "/api/backtests/{id}", response)
+    cases = response.json()["cases"]
+    assert len(cases) == 2
+    for case in cases:
+        assert set(case) == {
+            "case_id",
+            "event",
+            "explanation_state",
+            "outcome",
+            "defer_reason",
+            "attribution",
+        }
+        assert case["explanation_state"] == "done" and case["outcome"] == "stale_pricing"
+        assert case["attribution"]["classification"] == "stale_pricing"
+        assert {e["source_id"] for e in case["attribution"]["evidence"]} == FIRST_PARTY_SOURCES
+        assert all(e["title"] for e in case["attribution"]["evidence"])
+    assert (
+        "liquidity_driven" not in response.text
+    )  # the second case's reference label never appears

@@ -92,6 +92,8 @@ TABLES = {
     "run_case_inputs",
     "run_case_results",
     "backtest_results",
+    "capture_requests",
+    "venue_probes",
     "alembic_version",
 }
 

@@ -27,6 +27,7 @@
   ],
   "divergence": 0.07,
   "observed_at": "2026-10-08T14:20:58.000000Z",
+  "detected_at": "2026-10-08T14:20:58.000000Z",
   "screening_label": "experimental",
   "threshold_ref": "synthetic-wave2-v1",
   "explanation_state": "done",
@@ -38,11 +39,13 @@
       {
         "source_id": "fixture-news",
         "source_ref": "item-1",
+        "title": "Fixture news item: rate-decision preview",
         "available_at": "2026-10-08T14:10:00.000000Z"
       },
       {
         "source_id": "fixture-news",
         "source_ref": "item-2",
+        "title": "Fixture news item: venue rule change notice",
         "available_at": "2026-10-08T14:15:00.000000Z"
       }
     ]
@@ -53,5 +56,6 @@
   "episode_close_reason": null,
   "episode_opened_at": "2026-10-08T14:20:28.000000Z",
   "revision_count": 1,
-  "mode": "live"
+  "mode": "live",
+  "origin": "live"
 }

@@ -14,6 +14,12 @@
       "state": "up",
       "last_success_at": "2026-10-08T14:20:58.000000Z",
       "rejection_rate": 0.01,
+      "reachability": {
+        "reachable": true,
+        "checked_at": "2026-10-09T08:59:48.000000Z",
+        "failure": null,
+        "latency_ms": 412
+      },
       "recent_events": [
         {
           "at": "2026-10-08T14:00:00.000000Z",
@@ -26,6 +32,12 @@
       "state": "down",
       "last_success_at": "2026-10-08T13:41:12.000000Z",
       "rejection_rate": 0.4,
+      "reachability": {
+        "reachable": false,
+        "checked_at": "2026-10-09T08:59:49.000000Z",
+        "failure": "timeout",
+        "latency_ms": 5000
+      },
       "recent_events": [
         {
           "at": "2026-10-08T13:42:00.000000Z",
@@ -38,6 +50,7 @@
       "state": "unknown",
       "last_success_at": null,
       "rejection_rate": null,
+      "reachability": null,
       "recent_events": []
     }
   ]

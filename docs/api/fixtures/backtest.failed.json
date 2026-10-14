@@ -15,8 +15,19 @@
     "dataset_id": "ds-2",
     "bound_count": 100,
     "attempted_count": 12,
-    "unfinished_count": 88
+    "unfinished_count": 88,
+    "origin": "live"
   },
   "failure_reason": "provider quota exhausted before binding",
-  "analytics": null
+  "analytics": null,
+  "cases": [
+    {
+      "case_id": "d-2003",
+      "event": "Synthetic FC v Example United",
+      "explanation_state": "deferred",
+      "outcome": "deferred",
+      "defer_reason": "provider_unavailable",
+      "attribution": null
+    }
+  ]
 }

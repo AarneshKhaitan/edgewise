@@ -267,7 +267,7 @@ def test_analytics_never_serves_clv_as_a_number():
     [
         ("post", "/api/eval-datasets", CREATE),
         ("post", "/api/eval-datasets/ds-1/freeze", FREEZE),
-        ("get", "/api/eval-datasets", None),
+        ("get", "/api/eval-datasets/ds-2", None),
         ("get", "/api/eval-datasets/ds-2/packet", None),
     ],
 )
@@ -353,3 +353,24 @@ def test_freeze_needs_explicit_confirmation_and_the_count_shown():
     assert commands.calls == []
     assert client.post("/api/eval-datasets/ds-1/freeze", json=FREEZE).status_code == 200
     assert commands.calls == [("freeze_dataset", "ds-1", 3)]
+
+
+def test_any_provisioned_analyst_may_list_datasets_but_never_see_a_label():
+    """Revision 2.14, row 4: the list is open so a backtest can be started by choosing a frozen
+    dataset; a pending principal is still refused, and the list carries no reference label."""
+    client = _secured()
+    listed = client.get("/api/eval-datasets", headers=bearer("analyst"))
+    assert listed.status_code == 200
+    assert_conforms("get", "/api/eval-datasets", listed)
+    for item in listed.json()["items"]:
+        assert set(item) == {
+            "id",
+            "name",
+            "state",
+            "case_count",
+            "created_at",
+            "frozen_at",
+            "manifest_digest",
+            "origin",
+        }
+    assert client.get("/api/eval-datasets", headers=bearer("pending")).status_code == 403

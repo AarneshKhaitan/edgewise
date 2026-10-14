@@ -40,6 +40,7 @@ def _blank(sid, state, day):
         "sealed_at": None,
         "drain_outcome": None,
         "failure_reason": None,
+        "origin": "live",
     }
 
 

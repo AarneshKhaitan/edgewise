@@ -339,7 +339,8 @@ def test_c23_a_case_without_a_complete_derivation_is_refused_before_any_work(fre
         conn.execute(
             "INSERT INTO discrepancies SELECT nextval('discrepancies_id_seq'), %s, seq, event_id, "
             "canonical_outcome_id, statistic, detector_method, threshold_ref, screening_label, "
-            "detected_at, is_live, episode_id, episode_revision FROM discrepancies WHERE id = %s",
+            "detected_at, is_live, episode_id, episode_revision, observed_at FROM discrepancies "
+            "WHERE id = %s",
             (scope, ids[0]),
         )
         conn.execute("SET session_replication_role = origin")

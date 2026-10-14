@@ -111,7 +111,8 @@ def _discrepancy(conn, scope, seq, event, outcome, episode, revision=1, is_live=
     return conn.execute(
         "INSERT INTO discrepancies(scope_id,seq,event_id,canonical_outcome_id,statistic,"
         "detector_method,threshold_ref,screening_label,detected_at,is_live,episode_id,"
-        "episode_revision) VALUES (%s,%s,%s,%s,.2,'test','test','experimental',now(),%s,%s,%s) "
+        "episode_revision,observed_at) VALUES (%s,%s,%s,%s,.2,'test','test','experimental',now(),"
+        "%s,%s,%s,now()) "
         "RETURNING id",
         (scope, seq, event, outcome, is_live, episode, revision),
     ).fetchone()[0]

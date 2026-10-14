@@ -17,7 +17,8 @@
     "closed_at": null,
     "sealed_at": null,
     "drain_outcome": null,
-    "failure_reason": "payload store unwritable during drain"
+    "failure_reason": "payload store unwritable during drain",
+    "origin": "live"
   },
   "counts": {
     "attempts": 412,

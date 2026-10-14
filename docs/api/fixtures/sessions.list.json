@@ -10,6 +10,18 @@
   },
   "items": [
     {
+      "id": "5",
+      "state": "sealed",
+      "planned_start": "2026-10-11T08:00:00.000000Z",
+      "planned_end": "2026-10-11T08:01:00.000000Z",
+      "opened_at": "2026-10-11T08:00:00.120000Z",
+      "closed_at": "2026-10-11T08:01:00.050000Z",
+      "sealed_at": "2026-10-11T08:01:02.300000Z",
+      "drain_outcome": "complete",
+      "failure_reason": null,
+      "origin": "demo"
+    },
+    {
       "id": "4",
       "state": "planned",
       "planned_start": "2026-10-10T08:00:00.000000Z",
@@ -18,7 +30,8 @@
       "closed_at": null,
       "sealed_at": null,
       "drain_outcome": null,
-      "failure_reason": null
+      "failure_reason": null,
+      "origin": "live"
     },
     {
       "id": "3",
@@ -29,7 +42,8 @@
       "closed_at": "2026-10-09T09:00:00.000000Z",
       "sealed_at": "2026-10-09T09:00:07.000000Z",
       "drain_outcome": "complete",
-      "failure_reason": null
+      "failure_reason": null,
+      "origin": "live"
     },
     {
       "id": "2",
@@ -40,7 +54,8 @@
       "closed_at": null,
       "sealed_at": null,
       "drain_outcome": null,
-      "failure_reason": "payload store unwritable during drain"
+      "failure_reason": "payload store unwritable during drain",
+      "origin": "live"
     }
   ],
   "next_cursor": null
