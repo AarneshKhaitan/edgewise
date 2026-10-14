@@ -8,6 +8,7 @@ import { PageHeader, Provenance } from "../components/Provenance";
 import { EXPLANATION_COPY, EXPLANATION_TONE, ScreeningBadge } from "../components/ScreeningBadge";
 import { IN_FLIGHT_POLL_SECONDS } from "../lib/dataSource";
 import { formatAge, formatClock, formatPercent, formatPoints, formatTime } from "../lib/format";
+import { download, exportFilename, reportCsv, reportJson, reportRecord } from "../lib/reportExport";
 
 /** UC2: the report. Screening provenance stays visible; an explanation appears only once committed. */
 export function ReportView() {
@@ -39,6 +40,7 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
     <article className="report">
       <PageHeader title={d.event} intro={d.outcome} updatedAt={updatedAt} refreshing={refreshing} polls={false} />
       {d.origin === "demo" && <DemoNote />}
+      <ExportReport d={d} />
 
       <div className="report-grid">
         <section className="report-main">
@@ -132,6 +134,31 @@ const STATE_DETAIL: Record<Exclude<ExplanationState, "done">, string> = {
   failed: "The job stopped without committing a result: a provider error, exhausted retries or unsupported citations. This is an operational failure; it says nothing about the cause of the gap.",
   deferred: "The budget guard or a provider limit held the job back. A deferral is not a finding: the cause of the gap is still unknown.",
 };
+
+/** Export the report as shown: JSON (complete, nested) or CSV (one row per venue quote). Built in
+ * the browser from the data on screen, with its origin and its experimental/simulated flags. */
+function ExportReport({ d }: { d: DiscrepancyDetail }) {
+  const save = (kind: "json" | "csv") => {
+    const record = reportRecord(d);
+    if (kind === "json") download(reportJson(record), exportFilename(record, "json"), "application/json");
+    else download(reportCsv(record), exportFilename(record, "csv"), "text/csv");
+  };
+  return (
+    <div className="report-export" role="group" aria-label="Export report">
+      <span className="muted">Export report</span>
+      <button type="button" className="button button-quiet" onClick={() => save("json")}>
+        JSON
+      </button>
+      <button type="button" className="button button-quiet" onClick={() => save("csv")}>
+        CSV
+      </button>
+      <span className="muted">
+        includes its {d.origin === "demo" ? "Demo" : "Live"} origin and experimental
+        {d.origin === "demo" ? " and simulated" : ""} flags
+      </span>
+    </div>
+  );
+}
 
 /** A queued job normally starts within a poll or two; longer means no explanation worker runs. */
 export const STALE_EXPLANATION_SECONDS = 30;

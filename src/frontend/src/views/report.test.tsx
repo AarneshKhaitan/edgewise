@@ -1,5 +1,5 @@
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import detail from "@fixtures/discrepancy.detail.json";
 import explained from "@fixtures/discrepancy.explained.json";
 import unresolved from "@fixtures/discrepancy.explained-unresolved.json";
@@ -142,5 +142,35 @@ describe("report (UC2)", () => {
     mockApi({ [at("d-1006")]: fail(403) });
     renderAt("/d/d-1006");
     expect(await screen.findByRole("alert")).toHaveTextContent("You do not have access");
+  });
+});
+
+describe("export report (revision 2.14)", () => {
+  it("downloads the report as JSON and CSV with its origin in the file name", async () => {
+    const saved: { name: string; text: string }[] = [];
+    let blob: Blob | undefined;
+    const create = URL.createObjectURL;
+    const revoke = URL.revokeObjectURL;
+    URL.createObjectURL = (b: Blob) => ((blob = b), "blob:x");
+    URL.revokeObjectURL = () => {};
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push({ name: this.download, text: "" });
+    });
+    mockApi({ [at("d-2001")]: ok(explained) });
+    renderAt("/d/d-2001");
+    const group = await screen.findByRole("group", { name: "Export report" });
+    fireEvent.click(within(group).getByRole("button", { name: "JSON" }));
+    const json = JSON.parse(await blob!.text());
+    fireEvent.click(within(group).getByRole("button", { name: "CSV" }));
+    const csv = await blob!.text();
+    expect(saved.map((s) => s.name)).toEqual([
+      `edgewise-discrepancy-${explained.id}-live.json`,
+      `edgewise-discrepancy-${explained.id}-live.csv`,
+    ]);
+    expect(json).toMatchObject({ discrepancy_id: explained.id, origin: "live", flags: { experimental: true } });
+    expect(csv.split("\r\n")[0]).toContain("classification");
+    click.mockRestore();
+    URL.createObjectURL = create;
+    URL.revokeObjectURL = revoke;
   });
 });
