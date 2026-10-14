@@ -2,17 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#e9edf3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#05070d" media="(prefers-color-scheme: dark)" />
     <title>EDGEWISE</title>
-    <!-- Atkinson Hyperlegible Next: designed for character legibility (1/l/I, 0/O), which matters in a
-         page of prices. If it cannot load (offline demo), the system sans-serif is used instead. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap"
-    />
+    <!-- No web font: the type is the platform's own (SF Pro on Apple devices, Segoe UI Variable on
+         Windows), which is what the glass language is drawn in, and nothing has to load for a demo. -->
   </head>
   <body>
     <div id="root"></div>

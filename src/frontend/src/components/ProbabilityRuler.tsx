@@ -34,6 +34,9 @@ export function ProbabilityRuler({
         <div
           className="ruler-gap"
           data-flip={high > 0.85 ? "" : undefined}
+          // Presentational: the lens is tinted from the lowest venue's colour to the highest's.
+          data-low={sorted.length ? venueSlot(sorted[0].venue) : undefined}
+          data-high={sorted.length ? venueSlot(sorted[sorted.length - 1].venue) : undefined}
           style={{ left: `${low * 100}%`, width: `${Math.max((high - low) * 100, 0.4)}%` } as CSSProperties}
         >
           <span className="ruler-gap-label">{formatPoints(divergence)}</span>

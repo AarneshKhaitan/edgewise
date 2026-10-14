@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type CSSProperties, type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   RUN_IN_FLIGHT,
@@ -61,8 +61,17 @@ const FIGURES: { key: keyof AnalyticsFigures; label: string; definition: string 
 
 function FigureCard({ label, definition, figure }: { label: string; definition: string; figure: Figure }) {
   const counts = figure.numerator === null ? null : `${figure.numerator} of ${figure.denominator}`;
+  // Presentational: each figure is a ratio, drawn as a ring. Only an available value fills it; an
+  // unavailable or insufficient figure gets an empty, hatched ring rather than a ring at zero.
+  const ratio = figure.state === "available" && figure.value !== null ? Math.min(Math.max(figure.value, 0), 1) : null;
   return (
-    <article className={`figure-card is-${figure.state}`} data-testid="figure" data-state={figure.state}>
+    <article
+      className={`figure-card is-${figure.state}`}
+      data-testid="figure"
+      data-state={figure.state}
+      style={ratio === null ? undefined : ({ "--ratio": ratio } as CSSProperties)}
+    >
+      <span className="figure-ring" aria-hidden="true" />
       <h3>{label}</h3>
       {figure.state === "available" ? (
         <p className="figure-value">{formatPercent(figure.value, 1)}</p>
