@@ -79,7 +79,13 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
           </div>
           <p className="muted table-note">Implied probability after removing the venue margin (de-vig).</p>
 
-          <ExplanationPanel state={d.explanation_state} attribution={d.attribution} polling={polling} />
+          <ExplanationPanel
+            state={d.explanation_state}
+            attribution={d.attribution}
+            polling={polling}
+            queuedSince={d.detected_at}
+            fetchedAt={updatedAt}
+          />
         </section>
 
         <aside className="report-side">
@@ -127,15 +133,26 @@ const STATE_DETAIL: Record<Exclude<ExplanationState, "done">, string> = {
   deferred: "The budget guard or a provider limit held the job back. A deferral is not a finding: the cause of the gap is still unknown.",
 };
 
+/** A queued job normally starts within a poll or two; longer means no explanation worker runs. */
+export const STALE_EXPLANATION_SECONDS = 30;
+
 function ExplanationPanel({
   state,
   attribution,
   polling,
+  queuedSince,
+  fetchedAt,
 }: {
   state: ExplanationState;
   attribution: ExplanationAttribution | null;
   polling: boolean;
+  queuedSince: string;
+  fetchedAt: number;
 }) {
+  // The job is queued with its episode revision, never after this discrepancy's detection, so
+  // measuring from detected_at can only understate how long it has waited.
+  const stale =
+    state === "queued" && (fetchedAt - Date.parse(queuedSince)) / 1000 > STALE_EXPLANATION_SECONDS;
   // B19: a result exists exactly when the job is done. Anything else is an operational state.
   if (state === "done" && attribution) return <Explanation a={attribution} />;
   return (
@@ -146,6 +163,13 @@ function ExplanationPanel({
         {EXPLANATION_COPY[state]}
       </p>
       <p>{state === "done" ? "The job is done but no committed explanation was returned." : STATE_DETAIL[state]}</p>
+      {stale && (
+        <p className="source-note" data-testid="no-explain-worker">
+          Still queued after {STALE_EXPLANATION_SECONDS} seconds: no explanation worker has picked this up yet.
+          Explanations are produced by the explanation worker, which the operator runs in its own window; this page
+          shows the result as soon as it does.
+        </p>
+      )}
     </div>
   );
 }

@@ -87,6 +87,31 @@ describe("report (UC2)", () => {
     expect(screen.queryByTestId("classification")).toBeNull();
   });
 
+  it("says no explanation worker has picked up a job still queued after 30 seconds", async () => {
+    const old = new Date(Date.now() - 5 * 60_000).toISOString();
+    mockApi({ [at("d-1006")]: ok({ ...detail, explanation_state: "queued", detected_at: old }) });
+    renderAt("/d/d-1006");
+    expect(await screen.findByTestId("no-explain-worker")).toHaveTextContent(
+      "no explanation worker has picked this up yet",
+    );
+  });
+
+  it("shows no worker warning while a job is freshly queued or in any other state", async () => {
+    const now = new Date().toISOString();
+    mockApi({ [at("d-1006")]: ok({ ...detail, explanation_state: "queued", detected_at: now }) });
+    renderAt("/d/d-1006");
+    await screen.findByText(/Explanation queued/);
+    expect(screen.queryByTestId("no-explain-worker")).toBeNull();
+  });
+
+  it("never warns about the worker when the job is running, even late", async () => {
+    const old = new Date(Date.now() - 5 * 60_000).toISOString();
+    mockApi({ [at("d-1006")]: ok({ ...detail, explanation_state: "running", detected_at: old }) });
+    renderAt("/d/d-1006");
+    await screen.findByText(/Explanation in progress/);
+    expect(screen.queryByTestId("no-explain-worker")).toBeNull();
+  });
+
   it("labels first-party market evidence as context, not proof (revision 2.13)", async () => {
     const attribution = {
       ...explained.attribution,
