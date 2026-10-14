@@ -145,14 +145,15 @@ describe("report: every explanation state has its own panel (D-2, OUT-05)", () =
     expect(await screen.findByTestId("explanation-state")).toHaveTextContent("No explanation job exists");
   });
 
-  it("shows unrecorded versions as not recorded, never blank or zero", async () => {
+  it("shows the configuration version and no row for versions no route records", async () => {
     mockApi({ "/api/discrepancies/d-1006": ok(detail) });
     renderAt("/d/d-1006");
     await screen.findByTestId("explanation-state");
     const value = (term: string) => screen.getByText(term, { selector: "dt" }).nextElementSibling!.textContent;
     expect(value("Configuration")).toBe("cfg-1");
-    expect(value("Detector")).toBe("Not recorded yet");
-    expect(value("Derivation")).toBe("Not recorded yet");
+    for (const absent of ["Detector", "Derivation", "Identity"]) {
+      expect(screen.queryByText(absent, { selector: "dt" })).toBeNull();
+    }
   });
 
   it("draws the divergence on the probability scale with the same numbers as the table", async () => {

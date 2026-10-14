@@ -34,14 +34,12 @@ export function PageHeader({
   );
 }
 
-/** ResponseMetadata (Record 2.2): the versions a response was produced under. Null is not zero. */
+/** ResponseMetadata (Record 2.2): what a response was produced under. The derivation, identity
+ * and detector versions are not recorded by any route yet, so they are not shown. */
 export function Provenance({ metadata }: { metadata: ResponseMetadata }) {
   const rows: [string, string][] = [
     ["Generated", formatTime(metadata.generated_at)],
     ["Configuration", formatVersion(metadata.config_version)],
-    ["Derivation", formatVersion(metadata.derivation_version)],
-    ["Identity", formatVersion(metadata.identity_version)],
-    ["Detector", formatVersion(metadata.detector_version)],
   ];
   if (metadata.run_id !== null) rows.push(["Run", String(metadata.run_id)]);
   if (metadata.manifest_ref !== null) rows.push(["Manifest", metadata.manifest_ref]);

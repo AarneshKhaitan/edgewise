@@ -55,12 +55,9 @@ const FIGURES: { key: keyof AnalyticsFigures; label: string; definition: string 
     label: "Model unresolved",
     definition: "Cases where the model's own answer was unresolved, out of every case. Not the same as ambiguity.",
   },
-  {
-    key: "clv",
-    label: "Closing-line value",
-    definition: "Shown for completeness; it is never reported as a number in this release.",
-  },
 ];
+// Closing-line value is not computed in Wave 4 (decision 2.12): the API still reports it as
+// unavailable, but the dashboard shows only the figures that are computed.
 
 function FigureCard({ label, definition, figure }: { label: string; definition: string; figure: Figure }) {
   const counts = figure.numerator === null ? null : `${figure.numerator} of ${figure.denominator}`;

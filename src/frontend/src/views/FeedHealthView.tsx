@@ -3,7 +3,7 @@ import { useApiStatus, useFeedHealth } from "../api/queries";
 import { EmptyState, ErrorState, LoadingState, StaleNotice } from "../components/ErrorState";
 import { PageHeader, Provenance } from "../components/Provenance";
 import { FEED_HEALTH_IS_FIXTURE } from "../lib/dataSource";
-import { UNAVAILABLE, formatClock, formatPercent, formatTime } from "../lib/format";
+import { UNAVAILABLE, formatClock, formatTime } from "../lib/format";
 import { HealthView } from "../HealthView";
 
 const STATE_LABEL: Record<VenueState, string> = {
@@ -89,7 +89,6 @@ export function FeedHealthView() {
                   <th scope="col">Venue</th>
                   <th scope="col">State</th>
                   <th scope="col">Last success</th>
-                  <th scope="col">Rejection rate</th>
                   <th scope="col">Recent events</th>
                 </tr>
               </thead>
@@ -102,11 +101,6 @@ export function FeedHealthView() {
           </div>
         </>
       )}
-      <p className="muted" data-testid="rejection-rate-meaning">
-        Rejection rate is market-level: the share of markets excluded at derivation among the markets
-        parsed from responses received in the health policy's rolling window. It is not a per-quote
-        rate, and it is shown as unavailable when no market was parsed, never as 0%.
-      </p>
       {health.data && <Provenance metadata={health.data.metadata} />}
       <ApiStatus />
     </section>
@@ -127,7 +121,6 @@ function VenueRow({ v }: { v: VenueHealth }) {
         )}
       </td>
       <td className={v.last_success_at === null ? "is-unavailable" : undefined}>{formatTime(v.last_success_at)}</td>
-      <td className={v.rejection_rate === null ? "is-unavailable num" : "num"}>{formatPercent(v.rejection_rate)}</td>
       <td>
         {v.recent_events.length === 0 ? (
           <span className="muted">None recorded</span>

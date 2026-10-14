@@ -78,16 +78,14 @@ describe("feed health (UC10)", () => {
     const unknown = (await screen.findAllByTestId("venue"))[2];
     const cells = within(unknown).getAllByRole("cell");
     expect(cells[1]).toHaveTextContent("Unavailable"); // last success
-    expect(cells[2]).toHaveTextContent("Unavailable"); // rejection rate
     expect(unknown).not.toHaveTextContent(/\b0(\.0)?%/);
   });
 
-  it("shows a real zero as zero, because it is one", async () => {
-    const data: FeedsHealth = structuredClone(feeds) as FeedsHealth;
-    data.venues[0].rejection_rate = 0;
-    mockApi({ "/api/feeds/health": ok(data) });
+  it("shows no rejection-rate column: it is not reported on the dashboard", async () => {
+    mockApi({ "/api/feeds/health": ok(feeds) });
     renderAt("/feed-health");
-    expect((await screen.findAllByTestId("venue"))[0]).toHaveTextContent("0.0%");
+    await screen.findAllByTestId("venue");
+    expect(screen.queryByRole("columnheader", { name: "Rejection rate" })).toBeNull();
   });
 
   it("renders the API's own liveness alongside", async () => {
@@ -177,15 +175,6 @@ describe("demonstration label scope (BR-08)", () => {
 });
 
 describe("persisted feed health (Wave 3 H-14, R-2)", () => {
-  it("states the rejection rate's market-level meaning", async () => {
-    mockApi({ "/api/feeds/health": ok(feeds) });
-    renderAt("/feed-health");
-    const note = await screen.findByTestId("rejection-rate-meaning");
-    expect(note).toHaveTextContent("market-level");
-    expect(note).toHaveTextContent("not a per-quote");
-    expect(note).toHaveTextContent("never as 0%");
-  });
-
   it("shows a dropped feed as down with the transition history", async () => {
     const data: FeedsHealth = {
       ...(feeds as FeedsHealth),
@@ -209,7 +198,6 @@ describe("persisted feed health (Wave 3 H-14, R-2)", () => {
     expect(row).toHaveAttribute("data-state", "down");
     expect(row).toHaveTextContent("Down");
     expect(row).toHaveTextContent("degraded → down (elapsed_time)");
-    expect(row).toHaveTextContent("Unavailable");
   });
 });
 

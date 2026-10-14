@@ -24,19 +24,17 @@ describe("analytics (UC4, OUT-03)", () => {
     mockApi({ "/api/analytics": ok(analyticsOk as Analytics) });
     renderAt("/analytics");
     const figures = await screen.findAllByTestId("figure");
-    expect(figures).toHaveLength(5);
+    expect(figures).toHaveLength(4);
     const labels = figures.map((f) => within(f).getByRole("heading").textContent);
     expect(labels).toEqual([
       "Attribution coverage",
       "Explanation accuracy",
       "Reference ambiguity",
       "Model unresolved",
-      "Closing-line value",
-    ]);
+    ]); // closing-line value is not computed in Wave 4, so it has no card
     expect(figures[1]).toHaveTextContent("70.0%");
     expect(figures[1]).toHaveTextContent("63 of 90");
-    expect(figures[4]).toHaveAttribute("data-state", "unavailable"); // CLV: never a number
-    expect(figures[4]).toHaveTextContent("closing-line value is not computed in Wave 4");
+    expect(screen.queryByText(/Closing-line value/)).toBeNull();
     expect(screen.getByTestId("analytics-source")).toHaveTextContent("the latest completed run");
     expect(screen.getByText(/no significance, calibration or final accuracy is claimed/)).toBeInTheDocument();
   });
@@ -159,7 +157,7 @@ describe("backtests (PROC-06, revision 2.14)", () => {
   it("a completed run shows its own figures; a failed run shows why", async () => {
     mockApi({ "/api/backtests/12": ok(backtestCompleted as BacktestDetail) });
     renderAt("/backtests/12");
-    expect(await screen.findAllByTestId("figure")).toHaveLength(5);
+    expect(await screen.findAllByTestId("figure")).toHaveLength(4);
     mockApi({ "/api/backtests/15": ok(backtestFailed as BacktestDetail) });
     renderAt("/backtests/15");
     expect(await screen.findByText(/Failed: /)).toBeInTheDocument();
