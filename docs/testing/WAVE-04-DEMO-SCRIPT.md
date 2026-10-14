@@ -55,8 +55,8 @@ $env:EDGEWISE_EVALUATION_READER = "postgres"
 
 Window 2 — the controlled explanation worker. It explains each new episode a session produces and
 executes backtests started on screen, with the model **on** under a hard call cap: a session that
-finds one episode costs 1 request to Groq and a run of the 2-case holdout costs 2, so a cap of 4 allows
-one session, one backtest and one retry, and nothing more. `EDGEWISE_EXPLAIN_PACE_SECONDS = 15` shortens the
+finds one episode costs 1 request to Groq and a run of the 2-case holdout costs 2, so a cap of 15 allows
+several sessions and backtests plus retries, and nothing more. `EDGEWISE_EXPLAIN_PACE_SECONDS = 15` shortens the
 gap between requests from the default 65 s (the worker refuses anything under 10 s), so a run takes
 about 25 s. The administrator's ledger allows 10 calls a day within its cent cap. If the network or the
 budget is not available, start it with `EDGEWISE_LLM_ENABLED = "false"` instead: a run then completes
@@ -67,7 +67,7 @@ Set-Location C:\Users\HP\Desktop\sc3040\edgewise\src\backend
 $env:EDGEWISE_EXPLAIN_MODE = "live"
 $env:EDGEWISE_LLM_ENABLED = "true"
 $env:EDGEWISE_LLM_MAX_CONCURRENCY = "1"
-$env:EDGEWISE_EXPLAIN_MAX_CALLS = "4"
+$env:EDGEWISE_EXPLAIN_MAX_CALLS = "15"
 $env:EDGEWISE_EXPLAIN_PACE_SECONDS = "15"
 & .\.venv\Scripts\python.exe -m app.workers.explain
 ```
