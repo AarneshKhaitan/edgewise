@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Button } from "../components/ui/button";
 
 /**
  * Development only, and only under `npm run dev:fixtures`: choose what the fixture API answers, to
@@ -91,9 +92,9 @@ export function ScenarioPanel() {
               </select>
             </label>
           ))}
-          <button type="button" className="button button-quiet" onClick={() => update({})}>
+          <Button type="button" variant="outline" size="sm" onClick={() => update({})}>
             Reset to defaults
-          </button>
+          </Button>
         </form>
       )}
     </aside>

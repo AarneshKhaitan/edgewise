@@ -5,6 +5,7 @@ import { PageHeader, Provenance } from "../components/Provenance";
 import { FEED_HEALTH_IS_FIXTURE } from "../lib/dataSource";
 import { UNAVAILABLE, formatClock, formatTime } from "../lib/format";
 import { HealthView } from "../HealthView";
+import { Table } from "../components/ui/table";
 
 const STATE_LABEL: Record<VenueState, string> = {
   up: "Up",
@@ -83,7 +84,7 @@ export function FeedHealthView() {
             })}
           </ul>
           <div className="table-scroll">
-            <table aria-label="Venue health" className="data-table health-table">
+            <Table aria-label="Venue health" className="data-table health-table">
               <thead>
                 <tr>
                   <th scope="col">Venue</th>
@@ -97,7 +98,7 @@ export function FeedHealthView() {
                   <VenueRow key={v.venue} v={v} />
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
         </>
       )}

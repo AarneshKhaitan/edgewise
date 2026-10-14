@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { BackArrow, BackLabel } from "../components/BackArrow";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   RUN_IN_FLIGHT,
@@ -27,6 +28,9 @@ import { EXPLANATION_COPY } from "../components/ScreeningBadge";
 import { Explanation } from "./ReportView";
 import { PageHeader, Provenance } from "../components/Provenance";
 import { formatCount, formatPercent, formatTime } from "../lib/format";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Table } from "../components/ui/table";
 
 const cases = (n: number) => `${n} ${n === 1 ? "case" : "cases"}`;
 
@@ -213,16 +217,16 @@ function StartBacktest({ fixedDatasetId, fixedDatasetName }: { fixedDatasetId?: 
         ) : (
           <label>
             Frozen dataset id
-            <input value={datasetId} onChange={(e) => setDatasetId(e.target.value)} required inputMode="numeric" />
+            <Input value={datasetId} onChange={(e) => setDatasetId(e.target.value)} required inputMode="numeric" />
           </label>
         )}
         <label>
           Note (optional)
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
+          <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} />
         </label>
-        <button type="submit" className="button" disabled={start.isPending}>
+        <Button type="submit" disabled={start.isPending}>
           {start.isPending ? "Starting…" : "Start backtest"}
-        </button>
+        </Button>
       </div>
       {datasets.isSuccess && frozen.length === 0 && (
         <p className="muted">No dataset is frozen yet. Freeze one under Datasets first.</p>
@@ -252,7 +256,7 @@ export function BacktestsView() {
       )}
       {items.length > 0 && (
         <div className="table-scroll">
-          <table aria-label="Backtests" className="data-table">
+          <Table aria-label="Backtests" className="data-table">
             <thead>
               <tr>
                 <th scope="col">Run</th>
@@ -284,13 +288,13 @@ export function BacktestsView() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       {runs.hasNextPage && (
-        <button type="button" className="button button-wide" onClick={() => runs.fetchNextPage()}>
+        <Button type="button" variant="outline" size="wide" onClick={() => runs.fetchNextPage()}>
           Load more
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -447,14 +451,14 @@ function CreateDataset() {
       </p>
       <label className="field">
         Name
-        <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+        <Input value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
       </label>
       {cases.map((c, i) => (
         <fieldset className="case-row" key={i} aria-label={`Case ${i + 1}`}>
           <legend>Case {i + 1}</legend>
           <label>
             Discrepancy
-            <input
+            <Input
               value={c.discrepancy_id}
               onChange={(e) => set(i, { discrepancy_id: e.target.value })}
               required
@@ -473,30 +477,30 @@ function CreateDataset() {
           </label>
           <label className="wide">
             Rationale
-            <input value={c.rationale} onChange={(e) => set(i, { rationale: e.target.value })} required />
+            <Input value={c.rationale} onChange={(e) => set(i, { rationale: e.target.value })} required />
           </label>
           <label>
             Evidence reference
-            <input value={c.evidence_ref} onChange={(e) => set(i, { evidence_ref: e.target.value })} required />
+            <Input value={c.evidence_ref} onChange={(e) => set(i, { evidence_ref: e.target.value })} required />
           </label>
           <label>
             Version
-            <input value={c.case_version} onChange={(e) => set(i, { case_version: e.target.value })} required />
+            <Input value={c.case_version} onChange={(e) => set(i, { case_version: e.target.value })} required />
           </label>
           {cases.length > 1 && (
-            <button type="button" className="button button-quiet" onClick={() => setCases((all) => all.filter((_, j) => j !== i))}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setCases((all) => all.filter((_, j) => j !== i))}>
               Remove
-            </button>
+            </Button>
           )}
         </fieldset>
       ))}
       <div className="form-row">
-        <button type="button" className="button button-quiet" onClick={() => setCases((all) => [...all, blankCase()])}>
+        <Button type="button" variant="outline" size="sm" onClick={() => setCases((all) => [...all, blankCase()])}>
           Add a case
-        </button>
-        <button type="submit" className="button" disabled={create.isPending}>
+        </Button>
+        <Button type="submit" disabled={create.isPending}>
           {create.isPending ? "Creating…" : "Create draft"}
-        </button>
+        </Button>
       </div>
       {create.isError && <ErrorState error={create.error} />}
     </form>
@@ -536,7 +540,7 @@ export function DatasetsView() {
       {datasets.isSuccess && items.length === 0 && <EmptyState title="No datasets yet" />}
       {items.length > 0 && (
         <div className="table-scroll">
-          <table aria-label="Datasets" className="data-table">
+          <Table aria-label="Datasets" className="data-table">
             <thead>
               <tr>
                 <th scope="col">Dataset</th>
@@ -564,7 +568,7 @@ export function DatasetsView() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>
@@ -591,9 +595,9 @@ function Freeze({ dataset }: { dataset: EvalDataset }) {
         <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />I have checked
         the {cases(dataset.case_count)}
       </label>
-      <button type="submit" className="button" disabled={!confirmed || freeze.isPending}>
+      <Button type="submit" disabled={!confirmed || freeze.isPending}>
         {freeze.isPending ? "Freezing…" : "Freeze dataset"}
-      </button>
+      </Button>
       {freeze.isError && <ErrorState error={freeze.error} />}
     </form>
   );
@@ -606,7 +610,9 @@ export function DatasetView() {
   return (
     <section className="view view-dataset">
       <Link className="back" to="/datasets">
-        ← Datasets
+        <BackArrow />
+        <BackLabel />
+        Datasets
       </Link>
       {detail.isPending && <LoadingState what="the dataset" />}
       {detail.isError && (
@@ -637,7 +643,7 @@ export function DatasetView() {
             </dl>
           </div>
           <div className="table-scroll">
-            <table aria-label="Cases" className="data-table">
+            <Table aria-label="Cases" className="data-table">
               <thead>
                 <tr>
                   <th scope="col">Discrepancy</th>
@@ -662,7 +668,7 @@ export function DatasetView() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
           {data.dataset.state === "draft" ? <Freeze dataset={data.dataset} /> : <StartBacktest fixedDatasetId={data.dataset.id} fixedDatasetName={data.dataset.name} />}
           <Provenance metadata={data.metadata} />

@@ -5,6 +5,7 @@ import { useFeed, type FeedFilters } from "../api/queries";
 import { EmptyState, ErrorState, LoadingState, StaleNotice } from "../components/ErrorState";
 import { EpisodeBadge, OriginTag } from "../components/EpisodeBadge";
 import { ProbabilityRuler } from "../components/ProbabilityRuler";
+import { NoteMark, Notes } from "../components/Notes";
 import { PageHeader } from "../components/Provenance";
 import { ExperimentalLabel, EXPLANATION_COPY, ExplanationChip, ThresholdRef } from "../components/ScreeningBadge";
 import {
@@ -16,6 +17,9 @@ import {
   localInputToUtc,
   utcToLocalInput,
 } from "../lib/format";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Table } from "../components/ui/table";
 
 /** Group qualifying observations into their episodes, keeping the feed order of first appearance. */
 export function byEpisode(items: DiscrepancySummary[]): DiscrepancySummary[][] {
@@ -90,7 +94,7 @@ export function FeedView() {
       >
         <div className="field field-wide">
           <label>
-            Event <input name="event" defaultValue={filters.event ?? ""} aria-describedby="event-hint" />
+            Event <Input name="event" defaultValue={filters.event ?? ""} aria-describedby="event-hint" />
           </label>
           <span id="event-hint" className="field-hint">
             Exact name, any case
@@ -98,27 +102,27 @@ export function FeedView() {
         </div>
         <div className="field">
           <label>
-            Market <input name="market" defaultValue={filters.market ?? ""} />
+            Market <Input name="market" defaultValue={filters.market ?? ""} />
           </label>
         </div>
         <div className="field">
           <label>
-            From (UTC) <input type="datetime-local" name="from" defaultValue={utcToLocalInput(filters.from ?? null)} />
+            From (UTC) <Input type="datetime-local" name="from" defaultValue={utcToLocalInput(filters.from ?? null)} />
           </label>
         </div>
         <div className="field">
           <label>
-            To (UTC) <input type="datetime-local" name="to" defaultValue={utcToLocalInput(filters.to ?? null)} />
+            To (UTC) <Input type="datetime-local" name="to" defaultValue={utcToLocalInput(filters.to ?? null)} />
           </label>
         </div>
         <div className="filter-actions">
-          <button type="submit" className="button">
+          <Button type="submit">
             Apply filters
-          </button>
+          </Button>
           {filtered && (
-            <button type="button" className="button button-quiet" onClick={() => setParams(new URLSearchParams())}>
+            <Button type="button" variant="outline" size="sm" onClick={() => setParams(new URLSearchParams())}>
               Clear filters
-            </button>
+            </Button>
           )}
         </div>
       </form>
@@ -168,17 +172,39 @@ export function FeedView() {
 
       {feed.isFetchNextPageError && <ErrorState error={feed.error} onRetry={restart} />}
       {feed.hasNextPage && !feed.isFetchNextPageError && (
-        <button
-          type="button"
-          className="button button-wide"
+        <Button
+          type="button" variant="outline" size="wide"
           onClick={() => feed.fetchNextPage()}
           disabled={feed.isFetchingNextPage}
         >
           {feed.isFetchingNextPage ? "Loading more…" : "Load more"}
-        </button>
+        </Button>
       )}
+      {items.length > 0 && <FeedNotes items={items} />}
     </section>
   );
+}
+
+/** The release notes under the feed: what the gap is, which thresholds screened it, and the demo note. */
+function FeedNotes({ items }: { items: DiscrepancySummary[] }) {
+  const refs = Array.from(new Set(items.map((d) => d.threshold_ref))).sort();
+  const notes = [
+    "Gap: the absolute difference in implied probability between the venues, in percentage points, after removing each venue's margin.",
+    <>
+      Screened against {refs.length === 1 ? "threshold" : "thresholds"}{" "}
+      {refs.map((r, i) => (
+        <span key={r}>
+          {i > 0 && ", "}
+          <code>{r}</code>
+        </span>
+      ))}
+      . A screen flags a gap for review and has not been calibrated.
+    </>,
+  ];
+  if (items.some((d) => d.origin === "demo")) {
+    notes.push("Demo episodes come from simulated order books for demo markets, generated with no network call. They are not live captures.");
+  }
+  return <Notes scope="feed" notes={notes} label="Feed notes" />;
 }
 
 function EpisodeGroup({ group }: { group: DiscrepancySummary[] }) {
@@ -186,20 +212,21 @@ function EpisodeGroup({ group }: { group: DiscrepancySummary[] }) {
   return (
     <li className="episode-card" data-testid="episode-card" data-state={head.episode_state}>
       <header className="episode-head">
-        <div>
-          <h2>{head.event}</h2>
-          <p className="episode-outcome">{head.outcome}</p>
-        </div>
+        <h2>{head.event}</h2>
         <span className="episode-tags">
           <OriginTag origin={head.origin} />
+          {head.origin === "demo" && <NoteMark n={3} scope="feed" />}
           <span className={`episode-pill is-${head.episode_state}`}>
             {head.episode_state === "open" ? "Episode open" : "Episode closed"}
           </span>
         </span>
       </header>
-      <p className="muted episode-count">
-        Episode {head.episode_id}: {group.length} qualifying observation
-        {group.length === 1 ? "" : "s"} on this page
+      <p className="episode-meta">
+        <span className="episode-outcome">{head.outcome}</span>
+        <span className="muted episode-count">
+          Episode {head.episode_id}: {group.length} qualifying observation
+          {group.length === 1 ? "" : "s"} on this page
+        </span>
       </p>
       <ul className="observations" aria-label={`Observations in episode ${head.episode_id}`}>
         <Observation d={head} />
@@ -219,7 +246,7 @@ function EarlierObservations({ rows }: { rows: DiscrepancySummary[] }) {
         {rows.length} earlier observation{rows.length === 1 ? "" : "s"} in this episode
       </summary>
       <div className="table-scroll">
-        <table className="data-table earlier-table" aria-label="Earlier observations">
+        <Table className="data-table earlier-table" aria-label="Earlier observations">
           <thead>
             <tr>
               <th scope="col">Observation</th>
@@ -248,7 +275,7 @@ function EarlierObservations({ rows }: { rows: DiscrepancySummary[] }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </Table>
       </div>
     </details>
   );
@@ -261,7 +288,10 @@ function Observation({ d }: { d: DiscrepancySummary }) {
         <h3>
           <Link to={`/d/${d.id}`}>{d.id}</Link>
         </h3>
-        <span className="observation-gap">{formatPoints(d.divergence)}</span>
+        <span className="observation-gap">
+          {formatPoints(d.divergence)}
+          <NoteMark n={1} scope="feed" />
+        </span>
         <span className="muted">observed {formatTime(d.observed_at)}</span>
       </div>
 
@@ -285,6 +315,7 @@ function Observation({ d }: { d: DiscrepancySummary }) {
         <ExperimentalLabel label={d.screening_label} />
         <span className="muted">
           <ThresholdRef value={d.threshold_ref} />
+          <NoteMark n={2} scope="feed" />
         </span>
       </div>
       <EpisodeBadge

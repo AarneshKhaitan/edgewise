@@ -46,7 +46,7 @@ describe("feed (UC1)", () => {
     mockApi({ "/api/discrepancies": ok({ ...page, next_cursor: null }) });
     renderAt("/");
     const first = (await screen.findAllByTestId("discrepancy"))[0];
-    expect(within(first).getByRole("link")).toHaveAttribute("href", "/d/d-1006");
+    expect(within(first).getByRole("link", { name: "d-1006" })).toHaveAttribute("href", "/d/d-1006");
   });
 
   it("labels demonstration data on screen (D-5)", async () => {

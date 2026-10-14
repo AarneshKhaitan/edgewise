@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { FIXTURE_API } from "../lib/dataSource";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { Button } from "./ui/button";
 
 interface Described {
   title: string;
@@ -87,20 +89,20 @@ export function describeError(error: unknown): Described & { e: ApiError } {
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const { e, title, detail, devHint, retryable, showMessage } = describeError(error);
   return (
-    <section role="alert" className="state state-error" data-status={e.status} data-code={e.code}>
-      <h2>{title}</h2>
-      <p>{detail}</p>
+    <Alert className="state state-error" data-status={e.status} data-code={e.code}>
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription>{detail}</AlertDescription>
       {showMessage && e.message && <p className="state-specifics">{e.message}</p>}
       {import.meta.env.DEV && devHint && <p className="dev-hint">{devHint}</p>}
       <div className="state-footer">
         {retryable && onRetry && (
-          <button type="button" className="button" onClick={onRetry}>
+          <Button type="button" onClick={onRetry}>
             {e.code === "invalid_cursor" ? "Reload from the newest" : "Try again"}
-          </button>
+          </Button>
         )}
         {e.requestId && <span className="muted">Reference: {e.requestId}</span>}
       </div>
-    </section>
+    </Alert>
   );
 }
 
@@ -119,17 +121,17 @@ export function StaleNotice({
 }) {
   const { e, title } = describeError(error);
   return (
-    <div role="alert" className="stale-notice" data-testid="stale" data-code={e.code}>
+    <Alert className="stale-notice border-[var(--caution-rule)] bg-[var(--caution-bg)] text-[var(--caution-ink)] flex-row flex-wrap items-center justify-between" data-testid="stale" data-code={e.code}>
       <p>
         <strong>Showing data from {updatedAt}.</strong> The latest refresh failed ({title.toLowerCase()}), so
         this may no longer be current.
       </p>
       {onRetry && (
-        <button type="button" className="button button-quiet" onClick={onRetry}>
+        <Button type="button" variant="outline" size="sm" onClick={onRetry}>
           {e.code === "invalid_cursor" ? "Reload from the newest" : "Try again"}
-        </button>
+        </Button>
       )}
-    </div>
+    </Alert>
   );
 }
 

@@ -1,4 +1,5 @@
 import type { ExplanationState, ScreeningLabel } from "../api/types";
+import { Badge } from "./ui/badge";
 
 // OUT-05: each operational state has its own copy; none of them reads as an analytical result.
 export const EXPLANATION_COPY: Record<ExplanationState, string> = {
@@ -23,9 +24,9 @@ export const EXPLANATION_TONE: Record<ExplanationState, "idle" | "pending" | "re
 /** The experimental-screening label (B9/B15). It is shown on every discrepancy, everywhere. */
 export function ExperimentalLabel({ label }: { label: ScreeningLabel }) {
   return (
-    <span className="badge badge-experimental" title="Provisional screening against a fixed threshold; not calibrated">
+    <Badge variant="caution" title="Provisional screening against a fixed threshold; not calibrated">
       {label === "experimental" ? "Experimental screening" : label}
-    </span>
+    </Badge>
   );
 }
 
@@ -57,9 +58,9 @@ export function ScreeningBadge({
 }) {
   return (
     <div className="screening-status">
-      <span className="badge badge-experimental" data-kind={explanationState}>
+      <Badge variant="caution" data-kind={explanationState}>
         {label === "experimental" ? "Experimental screening" : label}
-      </span>
+      </Badge>
       <span className="muted">
         <ThresholdRef value={thresholdRef} />
         {showExplanation && ` · ${EXPLANATION_COPY[explanationState]}`}
@@ -76,9 +77,9 @@ export function ThresholdRef({ value }: { value: string }) {
     <>
       Threshold: <span className="mono">{value}</span>
       {isDemoThreshold(value) && (
-        <span className="badge badge-aside threshold-tag" data-testid="demo-threshold">
+        <Badge variant="muted" className="threshold-tag" data-testid="demo-threshold">
           Demo threshold
-        </span>
+        </Badge>
       )}
     </>
   );

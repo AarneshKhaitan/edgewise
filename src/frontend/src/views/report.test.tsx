@@ -135,7 +135,7 @@ describe("report (UC2)", () => {
     mockApi({ [at("nope")]: fail(404) });
     renderAt("/d/nope");
     expect(await screen.findByRole("alert")).toHaveTextContent("Not found");
-    expect(screen.getByRole("link", { name: "← Feed" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Back to Feed" })).toHaveAttribute("href", "/");
   });
 
   it("renders 403 as an access state", async () => {

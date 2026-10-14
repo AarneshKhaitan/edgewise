@@ -1,6 +1,7 @@
 import type { EpisodeCloseReason, EpisodeState, Mode, Origin } from "../api/types";
 import { DEMO_DATA } from "../lib/dataSource";
 import { formatTime } from "../lib/format";
+import { Badge } from "./ui/badge";
 
 /** Close reasons in words. scope_finalized is NOT a resolution: processing ended while the
  * divergence persisted (Wave 3 §3.6), so it must never read like "resolved". */
@@ -14,13 +15,12 @@ export const CLOSE_REASON_TEXT: Record<EpisodeCloseReason, string> = {
 export function OriginTag({ origin }: { origin: Origin }) {
   if (origin !== "demo") return null;
   return (
-    <span
-      className="badge badge-demo"
+    <Badge variant="demo"
       data-testid="origin-demo"
       title="Demo session: simulated order books for demo markets, with no network call"
     >
       Demo
-    </span>
+    </Badge>
   );
 }
 
@@ -36,12 +36,12 @@ export function DemoNote({ what = "These prices" }: { what?: string }) {
 
 /** The live/replay mode and the origin, from the payload and never inferred (BR-08, PROC-03). */
 export function ModeTag({ mode, origin = "live", demo = DEMO_DATA }: { mode: Mode; origin?: Origin; demo?: boolean }) {
-  if (mode === "replay") return <span className="badge badge-replay">Replay — not live</span>;
+  if (mode === "replay") return <Badge variant="caution">Replay — not live</Badge>;
   if (origin === "demo") return <OriginTag origin={origin} />;
   return (
-    <span className="badge badge-live" title={demo ? "Recorded as live in a published fixture" : undefined}>
+    <Badge variant="live" title={demo ? "Recorded as live in a published fixture" : undefined}>
       Live{demo && <span className="badge-aside"> (fixture record)</span>}
-    </span>
+    </Badge>
   );
 }
 

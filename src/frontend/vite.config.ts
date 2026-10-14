@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { PROXIED } from "./src/api/proxied.ts";
 import { createFixtureApi } from "./dev/fixtureApi.ts";
@@ -21,7 +22,7 @@ function fixtureApi(): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), ...(mode === "fixtures" ? [fixtureApi()] : [])],
+  plugins: [react(), tailwindcss(), ...(mode === "fixtures" ? [fixtureApi()] : [])],
   resolve: {
     // The published contract's fixtures (docs/api/fixtures) drive the tests.
     alias: { "@fixtures": FIXTURES },

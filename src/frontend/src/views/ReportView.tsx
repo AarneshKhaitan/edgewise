@@ -1,14 +1,18 @@
 import { Link, useParams } from "react-router-dom";
+import { BackArrow, BackLabel } from "../components/BackArrow";
 import type { DiscrepancyDetail, ExplanationAttribution, ExplanationState } from "../api/types";
 import { IN_FLIGHT, useDiscrepancy } from "../api/queries";
 import { ErrorState, LoadingState, StaleNotice } from "../components/ErrorState";
 import { DemoNote, EpisodeBadge } from "../components/EpisodeBadge";
+import { NoteMark, Notes } from "../components/Notes";
 import { ProbabilityRuler } from "../components/ProbabilityRuler";
 import { PageHeader, Provenance } from "../components/Provenance";
 import { EXPLANATION_COPY, EXPLANATION_TONE, ScreeningBadge } from "../components/ScreeningBadge";
 import { IN_FLIGHT_POLL_SECONDS } from "../lib/dataSource";
 import { formatAge, formatClock, formatPercent, formatPoints, formatTime } from "../lib/format";
 import { download, exportFilename, reportCsv, reportJson, reportRecord } from "../lib/reportExport";
+import { Button } from "../components/ui/button";
+import { Table } from "../components/ui/table";
 
 /** UC2: the report. Screening provenance stays visible; an explanation appears only once committed. */
 export function ReportView() {
@@ -18,7 +22,11 @@ export function ReportView() {
   return (
     <section className="view view-report">
       <p className="back">
-        <Link to="/">← Feed</Link>
+        <Link to="/">
+          <BackArrow />
+          <BackLabel />
+          Feed
+        </Link>
       </p>
       {report.isPending && <LoadingState what="the report" />}
       {report.isError && !report.data && <ErrorState error={report.error} onRetry={() => void report.refetch()} />}
@@ -34,6 +42,18 @@ export function ReportView() {
   );
 }
 
+/** The release notes for one report, numbered in the order their marks appear. */
+function reportNotes(d: DiscrepancyDetail) {
+  const notes = [
+    <>
+      Divergence is the absolute gap in implied probability between the venues, screened against the threshold
+      under Screening. The screen is provisional and has not been calibrated; it flags a gap for review.
+    </>,
+    "Each venue's price with its margin removed (de-vig), so the venues compare on the same scale.",
+  ];
+  return notes;
+}
+
 function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt: number; refreshing: boolean }) {
   const polling = IN_FLIGHT.has(d.explanation_state);
   return (
@@ -45,7 +65,10 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
       <div className="report-grid">
         <section className="report-main">
           <div className="gap-figure">
-            <p className="gap-value">{formatPoints(d.divergence)}</p>
+            <p className="gap-value">
+              {formatPoints(d.divergence)}
+              <NoteMark n={1} scope="report" />
+            </p>
             <p className="gap-caption">
               <span>Divergence: {formatPoints(d.divergence)}</span>
               <span className="muted" data-testid="observed">
@@ -58,11 +81,14 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
 
           <h2>Compared prices</h2>
           <div className="table-scroll">
-            <table aria-label="Compared prices" className="data-table">
+            <Table aria-label="Compared prices" className="data-table">
               <thead>
                 <tr>
                   <th scope="col">Venue</th>
-                  <th scope="col">Implied probability</th>
+                  <th scope="col">
+                    Implied probability
+                    <NoteMark n={2} scope="report" />
+                  </th>
                   <th scope="col">Observed</th>
                   <th scope="col">Age at observation</th>
                 </tr>
@@ -77,7 +103,7 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </Table>
           </div>
           <p className="muted table-note">Implied probability after removing the venue margin (de-vig).</p>
 
@@ -88,6 +114,7 @@ function Report({ d, updatedAt, refreshing }: { d: DiscrepancyDetail; updatedAt:
             queuedSince={d.detected_at}
             fetchedAt={updatedAt}
           />
+          <Notes scope="report" label="Report notes" notes={reportNotes(d)} />
         </section>
 
         <aside className="report-side">
@@ -146,12 +173,12 @@ function ExportReport({ d }: { d: DiscrepancyDetail }) {
   return (
     <div className="report-export" role="group" aria-label="Export report">
       <span className="muted">Export report</span>
-      <button type="button" className="button button-quiet" onClick={() => save("json")}>
+      <Button type="button" variant="outline" size="sm" onClick={() => save("json")}>
         JSON
-      </button>
-      <button type="button" className="button button-quiet" onClick={() => save("csv")}>
+      </Button>
+      <Button type="button" variant="outline" size="sm" onClick={() => save("csv")}>
         CSV
-      </button>
+      </Button>
       <span className="muted">
         includes its {d.origin === "demo" ? "Demo" : "Live"} origin and experimental
         {d.origin === "demo" ? " and simulated" : ""} flags
@@ -184,11 +211,13 @@ function ExplanationPanel({
   if (state === "done" && attribution) return <Explanation a={attribution} />;
   return (
     <div className={`explain-panel tone-${EXPLANATION_TONE[state]}`} data-testid="explanation-state" data-kind={state}>
-      <h2>Explanation</h2>
-      <p className="explain-state">
-        {polling && <span className="spinner" aria-hidden="true" />}
-        {EXPLANATION_COPY[state]}
-      </p>
+      <div className="explain-head">
+        <h2>Explanation</h2>
+        <p className="explain-state">
+          {polling && <span className="spinner" aria-hidden="true" />}
+          {EXPLANATION_COPY[state]}
+        </p>
+      </div>
       <p>{state === "done" ? "The job is done but no committed explanation was returned." : STATE_DETAIL[state]}</p>
       {stale && (
         <p className="source-note" data-testid="no-explain-worker">
@@ -224,8 +253,10 @@ export function Explanation({ a }: { a: ExplanationAttribution }) {
   const unresolved = a.classification === "unresolved";
   return (
     <section aria-label="Explanation" className={`explain-panel tone-result${unresolved ? " is-unresolved" : ""}`}>
-      <h2>Explanation</h2>
-      <p className="explain-state">{EXPLANATION_COPY.done}</p>
+      <div className="explain-head">
+        <h2>Explanation</h2>
+        <p className="explain-state">{EXPLANATION_COPY.done}</p>
+      </div>
       <p data-testid="classification" className="classification">
         {CATEGORY[a.classification]}
         {a.confidence !== null && ` · confidence ${(a.confidence * 100).toFixed(0)}% (experimental)`}

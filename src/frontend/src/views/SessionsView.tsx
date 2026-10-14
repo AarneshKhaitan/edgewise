@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { BackArrow, BackLabel } from "../components/BackArrow";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { CAPTURE_OPEN, useCaptureRequests, useRequestCapture, useSession, useSessions } from "../api/queries";
@@ -8,6 +9,8 @@ import { DemoNote, OriginTag } from "../components/EpisodeBadge";
 import { EmptyState, ErrorState, LoadingState } from "../components/ErrorState";
 import { PageHeader, Provenance } from "../components/Provenance";
 import { UNAVAILABLE, formatCount, formatTime } from "../lib/format";
+import { Button } from "../components/ui/button";
+import { Table } from "../components/ui/table";
 
 const STATE_LABEL: Record<SessionSummary["state"], string> = {
   planned: "Planned",
@@ -91,9 +94,9 @@ function StartSession({ open }: { open: boolean }) {
             ))}
           </select>
         </label>
-        <button type="submit" className="button" disabled={open || request.isPending}>
+        <Button type="submit" disabled={open || request.isPending}>
           {request.isPending ? "Requesting…" : "Start session"}
-        </button>
+        </Button>
       </div>
       {open && <p className="muted">A session is already requested or running; wait for it to finish.</p>}
       {request.isError && <ErrorState error={request.error} />}
@@ -159,7 +162,7 @@ export function SessionsView() {
       )}
       {items.length > 0 && (
         <div className="table-scroll">
-          <table aria-label="Sessions" className="data-table sessions-table">
+          <Table aria-label="Sessions" className="data-table sessions-table">
             <thead>
               <tr>
                 <th scope="col">Session</th>
@@ -187,18 +190,17 @@ export function SessionsView() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
       {sessions.hasNextPage && (
-        <button
-          type="button"
-          className="button button-wide"
+        <Button
+          type="button" variant="outline" size="wide"
           onClick={() => sessions.fetchNextPage()}
           disabled={sessions.isFetchingNextPage}
         >
           {sessions.isFetchingNextPage ? "Loading more…" : "Load more"}
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -261,7 +263,11 @@ export function SessionView() {
   return (
     <section className="view view-session">
       <p className="back">
-        <Link to="/sessions">← Sessions</Link>
+        <Link to="/sessions">
+          <BackArrow />
+          <BackLabel />
+          Sessions
+        </Link>
       </p>
       {detail.isPending && <LoadingState what="the session" />}
       {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />}
